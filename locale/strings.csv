@@ -68,7 +68,7 @@ MENU_CONTINUE,Continue,Pokračovať
 MENU_SCENARIOS,Colony map,Mapa kolónií
 MENU_STARS,Stars: {stars} / {max},Hviezdy: {stars} / {max}
 GAME_RESTART,Restart,Odznova
-HINT_PLAY_PAUSE,Run / stop,Spustiť / zastaviť
+HINT_PLAY_PAUSE,Run / stop,Štart / stop
 HINT_FASTER,Faster,Rýchlejšie
 HINT_RESTART,Restart,Odznova
 HUD_FOOD,Food,Jedlo
@@ -99,7 +99,7 @@ CARD_SMELLS_B,Smells B,Cíti B
 CARD_SMELLS_B_TIP,true when trail B is under the ant.,"platí, keď je pod mravcom stopa B."
 CARD_SMELLS_C,Smells C,Cíti C
 CARD_SMELLS_C_TIP,true when trail C is under the ant.,"platí, keď je pod mravcom stopa C."
-CARD_SEES_ENEMY,Sees foe,Vidí votrelca
+CARD_SEES_ENEMY,Sees foe,Votrelec
 CARD_SEES_ENEMY_TIP,true when a beetle or raider is within six steps.,"platí, keď je chrobák alebo nájazdník do šiestich krokov."
 CARD_HUNGRY,Hungry,Hladný
 CARD_HUNGRY_TIP,true when the ant is running out of energy. Ants eat at the nest.,"platí, keď mravcovi dochádza energia. Mravce jedia v hniezde."
@@ -201,4 +201,4 @@ DEMO_END_LIST,"The full game: 30+ scenarios, new castes, digging, the sandbox an
 DEMO_END_WISHLIST,Wishlist the full game,Pridať plnú hru do zoznamu želaní
 DEMO_END_BACK,Back to the colony map,Späť na mapu kolónií
 DEMO_END_NO_STORE,The store page opens on Steam.,Stránka obchodu sa otvára v Steame.
-HINT_CASTE,Workers / soldiers,Robotnice / vojaci
+HINT_CASTE,Caste,Kasta

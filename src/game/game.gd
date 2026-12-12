@@ -458,7 +458,7 @@ func _build_top_bar() -> Control:
 	var food_chip: HBoxContainer = _chip(bar, "HUD_FOOD")
 	_food_label = _value_label(food_chip)
 	_food_bar = ProgressBar.new()
-	_food_bar.custom_minimum_size = Vector2(150.0, 18.0)
+	_food_bar.custom_minimum_size = Vector2(100.0, 18.0)
 	_food_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_food_bar.show_percentage = false
 	var back: StyleBoxFlat = StyleBoxFlat.new()
@@ -530,9 +530,6 @@ func _build_bottom_bar() -> Control:
 	again.focus_mode = Control.FOCUS_NONE
 	again.pressed.connect(restart)
 	bar.add_child(again)
-	var gap: Control = Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(gap)
 	_hints = HintBar.new()
 	var actions: Array[StringName] = [&"run_stop", &"speed_up", &"restart"]
 	var texts: Array[String] = ["HINT_PLAY_PAUSE", "HINT_FASTER", "HINT_RESTART"]
@@ -540,5 +537,13 @@ func _build_bottom_bar() -> Control:
 		actions[2] = &"switch_caste"
 		texts[2] = "HINT_CASTE"
 	_hints.set_hints(actions, texts)
-	bar.add_child(_hints)
+	# The hints may be wider than the room that is left (long languages): clip, never push
+	# the rules panel off the screen.
+	var clip: Control = Control.new()
+	clip.clip_contents = true
+	clip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clip.custom_minimum_size = Vector2(0.0, 52.0)
+	bar.add_child(clip)
+	clip.add_child(_hints)
+	_hints.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return bar
