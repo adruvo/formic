@@ -1,0 +1,91 @@
+class_name ScenarioDef
+extends RefCounted
+## Everything that describes one scenario: the map, the colony, the goal, the cards the
+## player may use and the cards already on the board. Filled in by Scenarios.
+
+const ENEMY_BEETLE: int = 0
+const ENEMY_RAIDER: int = 1
+
+var id: String = ""
+var index: int = 0
+var title_key: String = ""
+var brief_key: String = ""
+var seed_value: int = 1
+
+var nest: Vector2i = Vector2i(16, 30)
+var rock_rects: Array[Rect2i] = []
+## (center x, center y, radius)
+var rock_circles: Array[Vector3i] = []
+var flood_rects: Array[Rect2i] = []
+var pebbles: int = 0
+## (center x, center y, radius)
+var food: Array[Vector3i] = []
+var food_per_cell: int = 6
+
+var workers: int = 40
+var soldiers: int = 0
+var max_ants: int = 60
+## Food delivered per new worker, 0 = the colony does not grow.
+var brood_cost: int = 0
+var start_stock: int = 0
+var hunger: bool = false
+## How long an ant lasts without a meal when hunger is on.
+var energy_seconds: int = 90
+## Seconds between floods and how long one lasts, 0 = no rain.
+var flood_period: int = 0
+var flood_duration: int = 0
+## (second, kind, x, y)
+var enemies: Array[Vector4i] = []
+var stock_low_limit: int = 20
+## Sandbox: seconds between new food piles, 0 = food never comes back.
+var regrow_seconds: int = 0
+
+## Win when the stock reaches goal_food and goal_kills enemies are dead.
+var goal_food: int = 0
+var goal_kills: int = 0
+## Lose when this many seconds have passed. 0 = no limit (sandbox).
+var time_limit: int = 180
+## Lose when more ants than this have died. 0 = losses do not matter.
+var max_deaths: int = 0
+var par_time: int = 90
+var par_cards: int = 10
+
+## Cards in the tray.
+var cards: PackedInt32Array = PackedInt32Array()
+## Cards shown as new when the scenario is won.
+var unlocks: PackedInt32Array = PackedInt32Array()
+## Flat [caste, rule, slot, card] groups: on the board at the start, cannot be moved.
+var preset_locked: PackedInt32Array = PackedInt32Array()
+## The same, but the player may move them.
+var preset_free: PackedInt32Array = PackedInt32Array()
+## Cards a reference player adds to win. Used by the balance test and the autoplay.
+var solution: PackedInt32Array = PackedInt32Array()
+## Guided steps shown by the ghost hand, flat [caste, rule, slot, card] groups.
+var hints: PackedInt32Array = PackedInt32Array()
+var uses_soldiers: bool = false
+var is_sandbox: bool = false
+
+
+## The board as the player first sees it.
+func starting_rules() -> RuleSet:
+	var rules: RuleSet = RuleSet.new()
+	rules.apply_list(preset_locked, true)
+	rules.apply_list(preset_free, false)
+	return rules
+
+
+## The board after the reference solution was added.
+func solved_rules() -> RuleSet:
+	var rules: RuleSet = starting_rules()
+	rules.apply_list(solution, false)
+	return rules
+
+
+func hint_count() -> int:
+	@warning_ignore("integer_division")
+	return hints.size() / 4
+
+
+## The tutorial line shown while a hint step is still open.
+func hint_key() -> String:
+	return "TUTOR_" + id.to_upper()

@@ -1,0 +1,339 @@
+class_name WorldMap
+extends RefCounted
+## The ground of one scenario on a fixed grid: rocks, flood plains, food and the
+## precomputed way home for every cell. Built from a ScenarioDef.
+
+const W: int = 96
+const H: int = 60
+const CELLS: int = W * H
+const OPEN: int = 0
+const ROCK: int = 1
+const FLOODPLAIN: int = 2
+## Cells this close to the nest (in steps) count as "at the nest".
+const NEST_RADIUS: int = 2
+const SIGHT: int = 3
+const FAR: int = 1000000
+## Rock rim around the map. Ants sense two cells ahead, so it must be this thick.
+const BORDER: int = 3
+
+var terrain: PackedByteArray = PackedByteArray()
+var food: PackedInt32Array = PackedInt32Array()
+## Nearest food cell an ant standing here can see, -1 when none.
+var food_near: PackedInt32Array = PackedInt32Array()
+var food_total: int = 0
+## Goes up when any food cell changes, the view redraws the crumbs then.
+var food_version: int = 0
+var nest: Vector2i = Vector2i(48, 30)
+var flooded: bool = false
+
+## The arrays the simulation reads right now (dry or flooded variant).
+var blocked: PackedByteArray = PackedByteArray()
+var home_dist: PackedInt32Array = PackedInt32Array()
+var home_angle: PackedFloat32Array = PackedFloat32Array()
+
+var _blocked_dry: PackedByteArray = PackedByteArray()
+var _blocked_wet: PackedByteArray = PackedByteArray()
+var _dist_dry: PackedInt32Array = PackedInt32Array()
+var _dist_wet: PackedInt32Array = PackedInt32Array()
+var _angle_dry: PackedFloat32Array = PackedFloat32Array()
+var _angle_wet: PackedFloat32Array = PackedFloat32Array()
+var _has_floodplain: bool = false
+
+
+func _init() -> void:
+	terrain.resize(CELLS)
+	food.resize(CELLS)
+	food_near.resize(CELLS)
+	food_near.fill(-1)
+
+
+static func build(def: ScenarioDef, rng: SimRng) -> WorldMap:
+	var map: WorldMap = WorldMap.new()
+	map.nest = def.nest
+	for rect: Rect2i in def.flood_rects:
+		map.fill_rect(rect, FLOODPLAIN)
+	for rect: Rect2i in def.rock_rects:
+		map.fill_rect(rect, ROCK)
+	for circle: Vector3i in def.rock_circles:
+		map.fill_circle(circle, ROCK)
+	map._scatter_pebbles(def, rng)
+	map._wall_border()
+	map._clear_around_nest()
+	for pile: Vector3i in def.food:
+		map.add_pile(pile, def.food_per_cell)
+	map.finish()
+	return map
+
+
+static func cell_of(x: int, y: int) -> int:
+	return y * W + x
+
+
+static func inside(x: int, y: int) -> bool:
+	return x >= 0 and y >= 0 and x < W and y < H
+
+
+func fill_rect(rect: Rect2i, kind: int) -> void:
+	for y: int in range(maxi(rect.position.y, 0), mini(rect.end.y, H)):
+		for x: int in range(maxi(rect.position.x, 0), mini(rect.end.x, W)):
+			terrain[y * W + x] = kind
+
+
+## circle is (center x, center y, radius).
+func fill_circle(circle: Vector3i, kind: int) -> void:
+	var radius: int = circle.z
+	for y: int in range(circle.y - radius, circle.y + radius + 1):
+		for x: int in range(circle.x - radius, circle.x + radius + 1):
+			if not inside(x, y):
+				continue
+			var dx: int = x - circle.x
+			var dy: int = y - circle.y
+			if dx * dx + dy * dy <= radius * radius:
+				terrain[y * W + x] = kind
+
+
+## pile is (center x, center y, radius). Food only lands on open ground.
+func add_pile(pile: Vector3i, per_cell: int) -> void:
+	var radius: int = pile.z
+	for y: int in range(pile.y - radius, pile.y + radius + 1):
+		for x: int in range(pile.x - radius, pile.x + radius + 1):
+			if not inside(x, y) or terrain[y * W + x] != OPEN:
+				continue
+			var dx: int = x - pile.x
+			var dy: int = y - pile.y
+			if dx * dx + dy * dy <= radius * radius:
+				food[y * W + x] += per_cell
+				food_total += per_cell
+
+
+## Call after editing terrain or food by hand: rebuilds everything that is derived.
+func finish() -> void:
+	_blocked_dry.resize(CELLS)
+	_blocked_wet.resize(CELLS)
+	_has_floodplain = false
+	for cell: int in CELLS:
+		var kind: int = terrain[cell]
+		_blocked_dry[cell] = 1 if kind == ROCK else 0
+		_blocked_wet[cell] = 1 if kind != OPEN else 0
+		if kind == FLOODPLAIN:
+			_has_floodplain = true
+	_dist_dry = _distances(_blocked_dry)
+	_angle_dry = _angles(_blocked_dry, _dist_dry)
+	if _has_floodplain:
+		_dist_wet = _distances(_blocked_wet)
+		_angle_wet = _angles(_blocked_wet, _dist_wet)
+		_patch_wet_angles()
+	else:
+		_dist_wet = _dist_dry
+		_angle_wet = _angle_dry
+	set_flooded(flooded)
+	finish_food()
+
+
+## Rebuilds what ants see of the food after piles were added by hand.
+func finish_food() -> void:
+	food_near.fill(-1)
+	for cell: int in CELLS:
+		if food[cell] > 0:
+			_stamp_food(cell)
+	food_version += 1
+
+
+func has_floodplain() -> bool:
+	return _has_floodplain
+
+
+## Switches between the dry and the flooded world. Returns true when it changed.
+func set_flooded(value: bool) -> bool:
+	var changed: bool = value != flooded
+	flooded = value
+	blocked = _blocked_wet if flooded else _blocked_dry
+	home_dist = _dist_wet if flooded else _dist_dry
+	home_angle = _angle_wet if flooded else _angle_dry
+	return changed
+
+
+## While a storm is coming the way home already avoids the ground that will flood.
+func set_storm(value: bool) -> void:
+	if not flooded:
+		home_angle = _angle_wet if value else _angle_dry
+
+
+func is_blocked(x: int, y: int) -> bool:
+	return not inside(x, y) or blocked[y * W + x] != 0
+
+
+func at_nest(cell: int) -> bool:
+	return home_dist[cell] <= NEST_RADIUS
+
+
+## Takes one food from a cell. Returns false when the cell is empty.
+func take_food(cell: int) -> bool:
+	if food[cell] <= 0:
+		return false
+	food[cell] -= 1
+	food_total -= 1
+	food_version += 1
+	if food[cell] == 0:
+		_forget_food(cell)
+	return true
+
+
+## Puts one food on the ground (an ant dropped it outside the nest).
+func add_food(cell: int) -> void:
+	food[cell] += 1
+	food_total += 1
+	food_version += 1
+	if food[cell] == 1:
+		_stamp_food(cell)
+
+
+func _scatter_pebbles(def: ScenarioDef, rng: SimRng) -> void:
+	for index: int in def.pebbles:
+		var x: int = rng.range_int(BORDER, W - BORDER - 1)
+		var y: int = rng.range_int(BORDER, H - BORDER - 1)
+		var radius: int = rng.range_int(1, 2)
+		var near_food: bool = false
+		for pile: Vector3i in def.food:
+			var reach: int = pile.z + radius + 3
+			if absi(pile.x - x) <= reach and absi(pile.y - y) <= reach:
+				near_food = true
+		if near_food or absi(def.nest.x - x) + absi(def.nest.y - y) < 10:
+			continue
+		fill_circle(Vector3i(x, y, radius), ROCK)
+
+
+func _wall_border() -> void:
+	for y: int in H:
+		for x: int in W:
+			if x < BORDER or y < BORDER or x >= W - BORDER or y >= H - BORDER:
+				terrain[y * W + x] = ROCK
+
+
+func _clear_around_nest() -> void:
+	for y: int in range(nest.y - 3, nest.y + 4):
+		for x: int in range(nest.x - 3, nest.x + 4):
+			if x >= BORDER and y >= BORDER and x < W - BORDER and y < H - BORDER:
+				terrain[y * W + x] = OPEN
+
+
+## Steps to the nest for every cell (four directions), FAR when it cannot be reached.
+func _distances(walls: PackedByteArray) -> PackedInt32Array:
+	var dist: PackedInt32Array = PackedInt32Array()
+	dist.resize(CELLS)
+	dist.fill(FAR)
+	var queue: PackedInt32Array = PackedInt32Array()
+	queue.resize(CELLS)
+	var head: int = 0
+	var tail: int = 0
+	var start: int = nest.y * W + nest.x
+	dist[start] = 0
+	queue[tail] = start
+	tail += 1
+	while head < tail:
+		var cell: int = queue[head]
+		head += 1
+		var next_dist: int = dist[cell] + 1
+		for offset: int in [-1, 1, -W, W]:
+			var other: int = cell + offset
+			if other < 0 or other >= CELLS:
+				continue
+			if walls[other] != 0 or dist[other] <= next_dist:
+				continue
+			dist[other] = next_dist
+			queue[tail] = other
+			tail += 1
+	return dist
+
+
+## Direction of the best next step home. Diagonal steps never cut a corner.
+func _angles(walls: PackedByteArray, dist: PackedInt32Array) -> PackedFloat32Array:
+	var angles: PackedFloat32Array = PackedFloat32Array()
+	angles.resize(CELLS)
+	for y: int in range(1, H - 1):
+		for x: int in range(1, W - 1):
+			var cell: int = y * W + x
+			var best: float = float(dist[cell])
+			var best_dx: int = nest.x - x
+			var best_dy: int = nest.y - y
+			if dist[cell] < FAR and dist[cell] > 0:
+				for dy: int in range(-1, 2):
+					for dx: int in range(-1, 2):
+						if dx == 0 and dy == 0:
+							continue
+						var other: int = cell + dy * W + dx
+						if walls[other] != 0:
+							continue
+						if dx != 0 and dy != 0:
+							if walls[cell + dx] != 0 or walls[cell + dy * W] != 0:
+								continue
+						# A diagonal step saves two straight steps, so it may cost a bit more.
+						var cost: float = float(dist[other]) + (0.4 if dx != 0 and dy != 0 else 0.0)
+						if cost < best:
+							best = cost
+							best_dx = dx
+							best_dy = dy
+			angles[cell] = atan2(float(best_dy), float(best_dx))
+	return angles
+
+
+## The flooded way home for cells that are cut off from the nest: ants on the flood plain
+## keep walking out the dry way, ants beyond it wait at the shore instead of walking in.
+func _patch_wet_angles() -> void:
+	for y: int in range(BORDER, H - BORDER):
+		for x: int in range(BORDER, W - BORDER):
+			var cell: int = y * W + x
+			if _dist_wet[cell] < FAR or terrain[cell] == ROCK:
+				continue
+			var angle: float = _angle_dry[cell]
+			if terrain[cell] == OPEN:
+				var next_x: int = x + roundi(cos(angle))
+				var next_y: int = y + roundi(sin(angle))
+				if terrain[next_y * W + next_x] == FLOODPLAIN:
+					angle += PI
+			_angle_wet[cell] = angle
+
+
+func _stamp_food(food_cell: int) -> void:
+	@warning_ignore("integer_division")
+	var fy: int = food_cell / W
+	var fx: int = food_cell % W
+	for y: int in range(maxi(fy - SIGHT, 0), mini(fy + SIGHT + 1, H)):
+		for x: int in range(maxi(fx - SIGHT, 0), mini(fx + SIGHT + 1, W)):
+			var cell: int = y * W + x
+			var seen: int = food_near[cell]
+			if seen < 0 or _gap(cell, food_cell) < _gap(cell, seen):
+				food_near[cell] = food_cell
+
+
+func _forget_food(food_cell: int) -> void:
+	@warning_ignore("integer_division")
+	var fy: int = food_cell / W
+	var fx: int = food_cell % W
+	for y: int in range(maxi(fy - SIGHT, 0), mini(fy + SIGHT + 1, H)):
+		for x: int in range(maxi(fx - SIGHT, 0), mini(fx + SIGHT + 1, W)):
+			var cell: int = y * W + x
+			if food_near[cell] == food_cell:
+				food_near[cell] = _nearest_food(x, y)
+
+
+func _nearest_food(cx: int, cy: int) -> int:
+	var best: int = -1
+	var best_gap: int = FAR
+	for y: int in range(maxi(cy - SIGHT, 0), mini(cy + SIGHT + 1, H)):
+		for x: int in range(maxi(cx - SIGHT, 0), mini(cx + SIGHT + 1, W)):
+			var cell: int = y * W + x
+			if food[cell] <= 0:
+				continue
+			var gap: int = (x - cx) * (x - cx) + (y - cy) * (y - cy)
+			if gap < best_gap:
+				best_gap = gap
+				best = cell
+	return best
+
+
+func _gap(cell_a: int, cell_b: int) -> int:
+	@warning_ignore("integer_division")
+	var dy: int = cell_a / W - cell_b / W
+	var dx: int = cell_a % W - cell_b % W
+	return dx * dx + dy * dy

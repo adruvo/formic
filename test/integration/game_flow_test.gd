@@ -1,0 +1,284 @@
+extends GdUnitTestSuite
+## Plays the real game scene, the colony map and the demo end with simulated input.
+
+const GAME: String = "res://src/game/game.tscn"
+const MAP: String = "res://src/ui/scenario_select/scenario_select.tscn"
+const DEMO_END: String = "res://src/ui/demo_end/demo_end.tscn"
+const W: int = RuleSet.WORKER
+
+var _dir: String
+
+
+func before() -> void:
+	_dir = create_temp_dir("game_flow")
+
+
+func before_test() -> void:
+	var settings_path: String = _dir.path_join("settings.cfg")
+	if FileAccess.file_exists(settings_path):
+		DirAccess.remove_absolute(settings_path)
+	Settings.use_path(settings_path)
+	Settings.set_language("en")
+	Settings.set_reduced_motion(true)
+	var save_path: String = _dir.path_join("save.json")
+	for path: String in [save_path, save_path + ".bak"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	Save.use_path(save_path)
+	GameSession.select("crumbs")
+	InputHints.set_device(InputGlyphs.Device.KEYBOARD)
+
+
+func after_test() -> void:
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+
+
+func after() -> void:
+	Settings.set_reduced_motion(false)
+	GameSession.select("crumbs")
+
+
+func _key(runner: GdUnitSceneRunner, key: Key) -> void:
+	runner.simulate_key_pressed(key)
+	await runner.await_input_processed()
+	await runner.simulate_frames(2)
+
+
+func _start(id: String) -> GdUnitSceneRunner:
+	GameSession.select(id)
+	var runner: GdUnitSceneRunner = scene_runner(GAME)
+	await runner.simulate_frames(3)
+	return runner
+
+
+func _finish(runner: GdUnitSceneRunner) -> ResultOverlay:
+	var sim: ColonySim = runner.scene().get("sim")
+	while sim.outcome == ColonySim.Outcome.RUNNING:
+		sim.step()
+	await runner.simulate_frames(3)
+	var result: ResultOverlay = runner.scene().call("result")
+	return result
+
+
+func test_first_scenario_is_solved_with_two_key_presses() -> void:
+	var runner: GdUnitSceneRunner = await _start("crumbs")
+	var panel: RulesPanel = runner.scene().call("panel")
+	var hand: HintHand = runner.find_child("HintHand")
+	var strip: Label = runner.find_child("Strip")
+	assert_bool(hand.visible).is_true()
+	assert_str(strip.text).is_equal("TUTOR_CRUMBS")
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(panel.tray_tile(Cards.A_WANDER))
+	await _key(runner, KEY_ENTER)
+	assert_int(panel.held_card).is_equal(Cards.A_WANDER)
+	assert_bool(panel.slot_tile(3, RuleSet.SLOT_ACTION).inviting).is_true()
+	assert_bool(panel.slot_tile(3, RuleSet.SLOT_MARKER).inviting).is_false()
+	await _key(runner, KEY_ENTER)
+	assert_int(panel.held_card).is_equal(Cards.NONE)
+	assert_int(panel.rules.card_at(W, 3, RuleSet.SLOT_ACTION)).is_equal(Cards.A_WANDER)
+	assert_bool(hand.visible).is_false()
+	assert_str(strip.text).is_equal("SCENARIO_CRUMBS_BRIEF")
+	assert_bool(ColonyProgress.has_saved_rules(Save.data, "crumbs")).is_true()
+	var result: ResultOverlay = await _finish(runner)
+	assert_object(result).is_not_null()
+	assert_bool(result.won).is_true()
+	assert_int(result.stars).is_between(1, 3)
+	assert_bool(get_tree().paused).is_true()
+	assert_int(ColonyProgress.stars(Save.data, "crumbs")).is_equal(result.stars)
+	assert_int(ColonyProgress.jelly(Save.data)).is_equal(result.jelly_gain)
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(result.first_button())
+	result.show_rank(3)
+	result.retry_requested.emit()
+	await runner.simulate_frames(2)
+
+
+func test_doing_nothing_loses_and_again_restarts() -> void:
+	var runner: GdUnitSceneRunner = await _start("crumbs")
+	var result: ResultOverlay = await _finish(runner)
+	assert_bool(result.won).is_false()
+	assert_int(result.lose_reason).is_equal(ColonySim.LoseReason.TIME)
+	assert_int(ColonyProgress.stars(Save.data, "crumbs")).is_equal(0)
+	assert_str(result.first_button().text).is_equal("RESULT_RETRY")
+	await _key(runner, KEY_ENTER)
+	await runner.simulate_frames(3)
+	assert_object(runner.scene().call("result")).is_null()
+	assert_bool(get_tree().paused).is_false()
+	var sim: ColonySim = runner.scene().get("sim")
+	assert_int(sim.outcome).is_equal(ColonySim.Outcome.RUNNING)
+	assert_float(sim.seconds()).is_less(5.0)
+
+
+func test_speed_keys_and_restart() -> void:
+	var runner: GdUnitSceneRunner = await _start("highway")
+	var game: Node = runner.scene()
+	assert_int(game.call("speed")).is_equal(1)
+	await _key(runner, KEY_E)
+	assert_int(game.call("speed")).is_equal(4)
+	await _key(runner, KEY_E)
+	await _key(runner, KEY_E)
+	assert_int(game.call("speed")).is_equal(16)
+	await runner.simulate_frames(20)
+	var sim: ColonySim = game.get("sim")
+	assert_int(sim.tick).is_greater(20)
+	await _key(runner, KEY_Q)
+	assert_int(game.call("speed")).is_equal(4)
+	await _key(runner, KEY_SPACE)
+	assert_int(game.call("speed")).is_equal(0)
+	var tick: int = sim.tick
+	await runner.simulate_frames(5)
+	assert_int(sim.tick).is_equal(tick)
+	await _key(runner, KEY_SPACE)
+	assert_int(game.call("speed")).is_equal(4)
+	await _key(runner, KEY_R)
+	var fresh: ColonySim = game.get("sim")
+	assert_int(fresh.tick).is_less(tick)
+	var speed_button: Button = runner.find_child("Speed16")
+	speed_button.pressed.emit()
+	assert_int(game.call("speed")).is_equal(16)
+
+
+func test_pause_menu_opens_and_resumes() -> void:
+	var runner: GdUnitSceneRunner = await _start("highway")
+	var game: Node = runner.scene()
+	await _key(runner, KEY_ESCAPE)
+	assert_bool(game.call("is_pause_open")).is_true()
+	assert_bool(get_tree().paused).is_true()
+	assert_object(runner.find_child("PauseMenu", true, false)).is_not_null()
+	await _key(runner, KEY_ESCAPE)
+	await runner.simulate_frames(3)
+	assert_bool(game.call("is_pause_open")).is_false()
+	assert_bool(get_tree().paused).is_false()
+
+
+func test_rules_panel_edits_tabs_and_highlight() -> void:
+	var runner: GdUnitSceneRunner = await _start("beetles")
+	var panel: RulesPanel = runner.scene().call("panel")
+	var changes: Array[int] = [0]
+	panel.rules_changed.connect(func() -> void: changes[0] += 1)
+	var count: int = panel.rules.card_count()
+	assert_bool(panel.place_card(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION, Cards.A_ATTACK)).is_true()
+	assert_int(panel.caste_shown).is_equal(RuleSet.SOLDIER)
+	assert_int(panel.slot_tile(0, RuleSet.SLOT_ACTION).card).is_equal(Cards.A_ATTACK)
+	(
+		assert_bool(panel.place_card(RuleSet.SOLDIER, 0, RuleSet.SLOT_MARKER, Cards.A_ATTACK))
+		. is_false()
+	)
+	panel.place_card(RuleSet.SOLDIER, 1, RuleSet.SLOT_ACTION, Cards.A_WANDER)
+	panel.move_rule_up(1)
+	assert_int(panel.rules.card_at(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION)).is_equal(
+		Cards.A_WANDER
+	)
+	panel.move_rule_up(0)
+	assert_bool(panel.remove_card(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION)).is_true()
+	assert_bool(panel.remove_card(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION)).is_false()
+	assert_int(panel.rules.card_count()).is_equal(count + 1)
+	assert_int(changes[0]).is_equal(4)
+	await _key(runner, KEY_TAB)
+	assert_int(panel.caste_shown).is_equal(W)
+	panel.set_running_rule(W, 1)
+	var row: PanelContainer = runner.find_child("Rule1")
+	assert_bool(row.self_modulate != Color.WHITE).is_true()
+	panel.set_running_rule(RuleSet.SOLDIER, 1)
+	assert_bool(row.self_modulate == Color.WHITE).is_true()
+	var hits: PackedInt32Array = PackedInt32Array()
+	hits.resize(RuleSet.CASTES * ColonySim.HIT_STRIDE)
+	hits[2] = 5
+	panel.set_activity(hits)
+	# A tile in the tray picks up, the same tile again puts the card back.
+	var tile: CardTile = panel.tray_tile(Cards.A_WANDER)
+	tile.activated.emit(tile)
+	assert_int(panel.held_card).is_equal(Cards.A_WANDER)
+	tile.activated.emit(tile)
+	assert_int(panel.held_card).is_equal(Cards.NONE)
+	tile.activated.emit(tile)
+	await _key(runner, KEY_ESCAPE)
+	assert_int(panel.held_card).is_equal(Cards.NONE)
+	assert_bool(runner.scene().call("is_pause_open")).is_false()
+	# A drag that ends outside every slot takes the card off the board.
+	panel.place_card(W, 5, RuleSet.SLOT_ACTION, Cards.A_WANDER)
+	panel.begin_drag(Cards.A_WANDER, panel.slot_tile(5, RuleSet.SLOT_ACTION))
+	panel.end_drag()
+	assert_int(panel.rules.card_at(W, 5, RuleSet.SLOT_ACTION)).is_equal(Cards.NONE)
+
+
+func test_clicking_the_world_selects_an_ant_and_lights_its_rule() -> void:
+	var runner: GdUnitSceneRunner = await _start("highway")
+	await runner.simulate_frames(30)
+	var view: WorldView = runner.scene().call("world")
+	var sim: ColonySim = runner.scene().get("sim")
+	assert_int(view.selected).is_greater_equal(0)
+	var target: int = sim.count - 1
+	var at: Vector2 = view.from_world(Vector2(sim.x[target], sim.y[target]))
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = at
+	view.gui_input.emit(click)
+	assert_int(view.selected).is_greater_equal(0)
+	var found: Vector2 = Vector2(sim.x[view.selected], sim.y[view.selected])
+	assert_float(found.distance_to(Vector2(sim.x[target], sim.y[target]))).is_less(3.5)
+	assert_bool(view.world_rect().has_point(at)).is_true()
+	assert_float(view.to_world(at).distance_to(Vector2(sim.x[target], sim.y[target]))).is_less(0.1)
+
+
+func test_colony_map_locks_and_hatchery_sells() -> void:
+	ColonyProgress.record_win(Save.data, "crumbs", 3, 9, 20)
+	var runner: GdUnitSceneRunner = scene_runner(MAP)
+	await runner.simulate_frames(3)
+	var map: Node = runner.scene()
+	var first: ScenarioTile = map.call("tile", 0)
+	var second: ScenarioTile = map.call("tile", 1)
+	var third: ScenarioTile = map.call("tile", 2)
+	var sandbox: ScenarioTile = map.call("sandbox_tile")
+	assert_bool(first.disabled).is_false()
+	assert_int(first.stars).is_equal(3)
+	assert_bool(second.disabled).is_false()
+	assert_bool(third.disabled).is_true()
+	assert_bool(sandbox.disabled).is_true()
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(second)
+	map.call("open_hatchery")
+	await runner.simulate_frames(3)
+	var hatchery: Hatchery = runner.find_child("Hatchery", true, false)
+	assert_object(hatchery).is_not_null()
+	hatchery.use_item("sandbox")
+	assert_bool(ColonyProgress.owns(Save.data, "sandbox")).is_false()
+	hatchery.use_item("skin_moss")
+	assert_bool(ColonyProgress.owns(Save.data, "skin_moss")).is_true()
+	assert_str(ColonyProgress.skin(Save.data)).is_equal("skin_moss")
+	hatchery.use_item("skin_moss")
+	assert_str(ColonyProgress.skin(Save.data)).is_equal("")
+	assert_int(ColonyProgress.jelly(Save.data)).is_equal(1)
+	await _key(runner, KEY_ESCAPE)
+	await runner.simulate_frames(3)
+	assert_object(runner.find_child("Hatchery", true, false)).is_null()
+	assert_object(get_viewport().gui_get_focus_owner()).is_not_null()
+
+
+func test_demo_end_offers_the_wishlist() -> void:
+	var runner: GdUnitSceneRunner = scene_runner(DEMO_END)
+	await runner.simulate_frames(3)
+	var wishlist: Button = runner.find_child("Wishlist")
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(wishlist)
+	wishlist.pressed.emit()
+	await runner.simulate_frames(2)
+	assert_str(wishlist.text).is_equal("DEMO_END_WISHLIST")
+
+
+func test_widgets_draw_without_errors() -> void:
+	var row: StarRow = auto_free(StarRow.new(40.0))
+	add_child(row)
+	row.set_filled(2)
+	assert_int(row.filled).is_equal(2)
+	var tween: Tween = row.reveal(5)
+	assert_int(row.filled).is_equal(3)
+	tween.kill()
+	var holder: Control = auto_free(Control.new())
+	add_child(holder)
+	for card: int in Cards.all_ids():
+		var tile: CardTile = CardTile.new()
+		tile.in_tray = true
+		tile.card = card
+		holder.add_child(tile)
+		assert_bool(CardArt.kind_color(card).a > 0.0).is_true()
+	await await_idle_frame()
+	await await_idle_frame()

@@ -1,0 +1,204 @@
+keys,en,sk
+GAME_TITLE,Formic,Formic
+GAME_TAGLINE,Rule the colony. One card at a time.,Vládni kolónii. Kartu po karte.
+MENU_PLAY,Play,Hrať
+MENU_SETTINGS,Settings,Nastavenia
+MENU_QUIT,Quit,Ukončiť
+MENU_DEMO_BADGE,Demo,Demo
+COMMON_BACK,Back,Späť
+COMMON_CANCEL,Cancel,Zrušiť
+QUIT_TITLE,Quit the game?,Ukončiť hru?
+QUIT_TEXT,Your progress is saved.,Tvoj postup je uložený.
+QUIT_CONFIRM,Quit,Ukončiť
+HINT_SELECT,Select,Vybrať
+HINT_BACK,Back,Späť
+HINT_QUIT,Quit,Ukončiť
+HINT_CHANGE,Change,Zmeniť
+HINT_RESUME,Resume,Pokračovať
+HINT_PAUSE,Pause,Pauza
+HINT_LEFT,Left,Vľavo
+HINT_RIGHT,Right,Vpravo
+HINT_UP,Up,Hore
+HINT_DOWN,Down,Dole
+SETTINGS_TITLE,Settings,Nastavenia
+SETTINGS_AUDIO,Audio,Zvuk
+SETTINGS_MASTER,Master volume,Celková hlasitosť
+SETTINGS_MUSIC,Music,Hudba
+SETTINGS_SFX,Sound effects,Zvukové efekty
+SETTINGS_DISPLAY,Display,Obraz
+SETTINGS_WINDOW_MODE,Window mode,Režim okna
+SETTINGS_WINDOW_WINDOWED,Windowed,V okne
+SETTINGS_WINDOW_BORDERLESS,Borderless,Bez okrajov
+SETTINGS_WINDOW_FULLSCREEN,Fullscreen,Celá obrazovka
+SETTINGS_VSYNC,Vertical sync,Vertikálna synchronizácia
+SETTINGS_UI_SCALE,Interface size,Veľkosť rozhrania
+SETTINGS_ACCESSIBILITY,Game and accessibility,Hra a prístupnosť
+SETTINGS_LANGUAGE,Language,Jazyk
+SETTINGS_LANGUAGE_SYSTEM,System,Podľa systému
+SETTINGS_REDUCED_MOTION,Reduced motion,Obmedziť pohyb
+SETTINGS_SCREEN_SHAKE,Screen shake,Otrasy obrazovky
+SETTINGS_COLOR_SAFE,Color-safe palette,Paleta pre farbosleposť
+SETTINGS_CONTROLS,Controls,Ovládanie
+SETTINGS_PRESS_KEY,Press a key...,Stlač kláves...
+SETTINGS_RESET_CONTROLS,Reset controls,Obnoviť ovládanie
+SETTINGS_RESET,Reset all,Obnoviť všetko
+SETTINGS_RESET_TITLE,Reset all settings?,Obnoviť všetky nastavenia?
+SETTINGS_RESET_TEXT,"Volume, display, language and controls return to their defaults.","Hlasitosť, obraz, jazyk aj ovládanie sa vrátia na pôvodné hodnoty."
+SETTINGS_RESET_CONFIRM,Reset,Obnoviť
+ACTION_MOVE_UP,Move up,Pohyb hore
+ACTION_MOVE_DOWN,Move down,Pohyb dole
+ACTION_MOVE_LEFT,Move left,Pohyb vľavo
+ACTION_MOVE_RIGHT,Move right,Pohyb vpravo
+ACTION_ACTION_PRIMARY,Primary action,Hlavná akcia
+ACTION_ACTION_SECONDARY,Secondary action,Vedľajšia akcia
+ACTION_PAUSE,Pause,Pauza
+PAUSE_TITLE,Paused,Pauza
+PAUSE_RESUME,Resume,Pokračovať
+PAUSE_TO_MENU,Colony map,Mapa kolónií
+PAUSE_TO_MENU_TITLE,Leave this scenario?,Odísť zo scenára?
+PAUSE_TO_MENU_TEXT,Your cards are saved.,Tvoje karty sa uložia.
+PAUSE_TO_MENU_CONFIRM,Leave,Odísť
+GAME_PAUSE,Menu,Menu
+TOAST_SAVE_RECOVERED,Save restored from backup.,Uložená hra obnovená zo zálohy.
+TOAST_SAVE_RESET,The save file was damaged. Starting fresh.,Uložená hra bola poškodená. Začíname odznova.
+TOAST_SAVE_FAILED,Saving failed.,Ukladanie zlyhalo.
+TOAST_SETTINGS_RESET,Settings reset.,Nastavenia obnovené.
+TOAST_CONTROLS_RESET,Controls reset.,Ovládanie obnovené.
+MENU_CONTINUE,Continue,Pokračovať
+MENU_SCENARIOS,Colony map,Mapa kolónií
+MENU_STARS,Stars: {stars} / {max},Hviezdy: {stars} / {max}
+GAME_RESTART,Restart,Odznova
+HINT_PLAY_PAUSE,Run / stop,Spustiť / zastaviť
+HINT_FASTER,Faster,Rýchlejšie
+HINT_RESTART,Restart,Odznova
+HUD_FOOD,Food,Jedlo
+HUD_TIME,Time,Čas
+HUD_ANTS,Ants,Mravce
+HUD_LOSSES,Lost {count} / {limit},Straty {count} / {limit}
+HUD_KILLS,Beetles {count} / {goal},Chrobáky {count} / {goal}
+HUD_FLOOD,Flood!,Záplava!
+HUD_FLOOD_IN,Flood in {seconds} s,Záplava o {seconds} s
+RULES_TITLE,Rules,Pravidlá
+RULES_CARDS,Cards: {count},Karty: {count}
+RULES_PAR,star at {par},hviezda do {par}
+RULES_HELP,Each ant uses the first rule from the top that is true. Drag cards into the slots.,Každý mravec použije prvé platné pravidlo zhora. Ťahaj karty do políčok.
+RULES_MOVE_UP,Move this rule up,Posunúť pravidlo vyššie
+CASTE_WORKERS,Workers,Robotnice
+CASTE_SOLDIERS,Soldiers,Vojaci
+CARD_CARRYING,Has food,Má jedlo
+CARD_CARRYING_TIP,true while the ant carries a crumb.,"platí, kým mravec nesie omrvinku."
+CARD_NOT_CARRYING,No food,Bez jedla
+CARD_NOT_CARRYING_TIP,true while the ant carries nothing.,"platí, kým mravec nič nenesie."
+CARD_SEES_FOOD,Sees food,Vidí jedlo
+CARD_SEES_FOOD_TIP,true when food lies within three steps.,"platí, keď je jedlo do troch krokov."
+CARD_AT_NEST,At nest,V hniezde
+CARD_AT_NEST_TIP,true on the nest mound.,platí na kôpke hniezda.
+CARD_SMELLS_A,Smells A,Cíti A
+CARD_SMELLS_A_TIP,true when trail A is under the ant.,"platí, keď je pod mravcom stopa A."
+CARD_SMELLS_B,Smells B,Cíti B
+CARD_SMELLS_B_TIP,true when trail B is under the ant.,"platí, keď je pod mravcom stopa B."
+CARD_SMELLS_C,Smells C,Cíti C
+CARD_SMELLS_C_TIP,true when trail C is under the ant.,"platí, keď je pod mravcom stopa C."
+CARD_SEES_ENEMY,Sees foe,Vidí votrelca
+CARD_SEES_ENEMY_TIP,true when a beetle or raider is within six steps.,"platí, keď je chrobák alebo nájazdník do šiestich krokov."
+CARD_HUNGRY,Hungry,Hladný
+CARD_HUNGRY_TIP,true when the ant is running out of energy. Ants eat at the nest.,"platí, keď mravcovi dochádza energia. Mravce jedia v hniezde."
+CARD_CHANCE,1 in 4,1 zo 4
+CARD_CHANCE_TIP,"true for one ant in four, changing every few seconds.","platí pre jedného mravca zo štyroch, mení sa každých pár sekúnd."
+CARD_STOCK_LOW,Low stock,Málo zásob
+CARD_STOCK_LOW_TIP,true while the nest holds fewer than 20 food.,"platí, kým má hniezdo menej ako 20 jedla."
+CARD_STORM,Storm,Búrka
+CARD_STORM_TIP,true from the first thunder until the flood is gone.,"platí od prvého hromu, kým záplava neopadne."
+CARD_WANDER,Wander,Túlaj sa
+CARD_WANDER_TIP,walk around at random.,choď náhodne po okolí.
+CARD_GRAB,Grab,Zober
+CARD_GRAB_TIP,walk to the food in sight and pick it up.,choď k jedlu na dohľad a zober ho.
+CARD_DROP,Drop,Polož
+CARD_DROP_TIP,put the crumb down. On the nest it goes into the stock.,polož omrvinku. V hniezde pribudne do zásob.
+CARD_GO_HOME,Go home,Domov
+CARD_GO_HOME_TIP,take the shortest way to the nest.,choď najkratšou cestou do hniezda.
+CARD_FOLLOW_A,Follow A,Sleduj A
+CARD_FOLLOW_A_TIP,walk along trail A towards where it is strongest.,"choď po stope A tam, kde je najsilnejšia."
+CARD_FOLLOW_B,Follow B,Sleduj B
+CARD_FOLLOW_B_TIP,walk along trail B towards where it is strongest.,"choď po stope B tam, kde je najsilnejšia."
+CARD_FOLLOW_C,Follow C,Sleduj C
+CARD_FOLLOW_C_TIP,walk along trail C towards where it is strongest.,"choď po stope C tam, kde je najsilnejšia."
+CARD_ATTACK,Attack,Útoč
+CARD_ATTACK_TIP,run at the enemy in sight and bite. Soldiers bite hardest.,bež na votrelca na dohľad a hryz. Vojaci hryzú najsilnejšie.
+CARD_FLEE,Flee,Uteč
+CARD_FLEE_TIP,run away from the enemy in sight.,uteč pred votrelcom na dohľad.
+CARD_LAY_A,Trail A,Stopa A
+CARD_LAY_A_TIP,leave trail A while doing this rule. Strongest where the ant started.,"nechávaj stopu A počas tohto pravidla. Najsilnejšia je tam, kde mravec začal."
+CARD_LAY_B,Trail B,Stopa B
+CARD_LAY_B_TIP,leave trail B while doing this rule.,nechávaj stopu B počas tohto pravidla.
+CARD_LAY_C,Trail C,Stopa C
+CARD_LAY_C_TIP,leave trail C while doing this rule.,nechávaj stopu C počas tohto pravidla.
+SCENARIO_CRUMBS,First Crumbs,Prvé omrvinky
+SCENARIO_CRUMBS_BRIEF,Bring 40 food to the nest.,Prines do hniezda 40 jedla.
+TUTOR_CRUMBS,"Your ants know how to carry food, but they just stand there. Give them the Wander card.","Mravce vedia nosiť jedlo, ale len stoja. Daj im kartu Túlaj sa."
+SCENARIO_HIGHWAY,The Highway,Diaľnica
+SCENARIO_HIGHWAY_BRIEF,The food is far away. Bring 60 home.,Jedlo je ďaleko. Prines ho 60 domov.
+TUTOR_HIGHWAY,Finding the far pile by luck takes forever. Let ants that walk home leave Trail A.,Nájsť vzdialenú kôpku náhodou trvá večnosť. Nech mravce cestou domov nechávajú Stopu A.
+SCENARIO_ROAD,Your Own Road,Vlastná cesta
+SCENARIO_ROAD_BRIEF,Build the trail rules yourself. Bring 70 food.,Postav pravidlá stopy sám. Prines 70 jedla.
+TUTOR_ROAD,"Three rules: carry food home with a trail, follow the trail, otherwise wander.","Tri pravidlá: nes jedlo domov so stopou, sleduj stopu, inak sa túlaj."
+SCENARIO_SCRATCH,From Scratch,Od nuly
+SCENARIO_SCRATCH_BRIEF,An empty board. Bring 160 food.,Prázdna doska. Prines 160 jedla.
+TUTOR_SCRATCH,"Start with the basics: grab food you see, drop it at the nest. Then build the road.","Začni základom: zober jedlo, ktoré vidíš, polož ho v hniezde. Potom postav cestu."
+SCENARIO_BEETLES,Beetle Road,Chrobačia cesta
+SCENARIO_BEETLES_BRIEF,Kill both beetles and bring 60 food.,Zabi oboch chrobákov a prines 60 jedla.
+TUTOR_BEETLES,Beetles sit on the road. Open the Soldiers tab and teach them to attack what they see.,"Na ceste sedia chrobáky. Otvor záložku Vojaci a nauč ich útočiť na to, čo vidia."
+SCENARIO_ALARM,Alarm!,Poplach!
+SCENARIO_ALARM_BRIEF,Bring 140 food. Lose no more than 25 ants.,Prines 140 jedla. Nestrať viac ako 25 mravcov.
+TUTOR_ALARM,"Workers should flee and mark the danger with Trail B, so soldiers can find it.","Robotnice nech utekajú a označia nebezpečenstvo Stopou B, aby ho vojaci našli."
+SCENARIO_HAUL,The Long Haul,Dlhá púť
+SCENARIO_HAUL_BRIEF,Bring the stock to 90. Lose no more than 6 ants.,Dostaň zásoby na 90. Nestrať viac ako 6 mravcov.
+TUTOR_HAUL,Ants starve far from home. Send the hungry ones back to the nest to eat.,Ďaleko od domova mravce hladujú. Pošli hladné späť do hniezda najesť sa.
+SCENARIO_STORM,Storm Season,Obdobie búrok
+SCENARIO_STORM_BRIEF,The river bed floods. Bring 160 food and lose no more than 4 ants.,Koryto sa zaplavuje. Prines 160 jedla a nestrať viac ako 4 mravce.
+TUTOR_STORM,"When the storm comes, everyone caught in the river bed drowns. Call them home in time.","Keď príde búrka, v koryte sa každý utopí. Zavolaj ich včas domov."
+SCENARIO_SANDBOX,Sandbox,Pieskovisko
+SCENARIO_SANDBOX_BRIEF,No goal. Grow the colony as far as it goes and try every card.,Žiadny cieľ. Rozrastaj kolóniu a vyskúšaj každú kartu.
+RESULT_WON,The colony thrives!,Kolónia prosperuje!
+RESULT_LOST,The colony failed,Kolónia neuspela
+RESULT_LOST_TIME,Time ran out before the goal was reached.,"Čas vypršal skôr, než si splnil cieľ."
+RESULT_LOST_EXTINCT,No ant is left alive.,Nezostal nažive ani jeden mravec.
+RESULT_LOST_LOSSES,Too many ants died.,Zomrelo priveľa mravcov.
+RESULT_LOST_TIP,"Your cards stay on the board. Watch which rule the ants use, change one thing and try again.","Karty ostávajú na doske. Sleduj, ktoré pravidlo mravce používajú, zmeň jednu vec a skús to znova."
+RESULT_STAR_GOAL,Goal reached,Cieľ splnený
+RESULT_STAR_TIME,Fast enough,Dosť rýchlo
+RESULT_STAR_CARDS,Few cards,Málo kariet
+RESULT_JELLY,+{amount} royal jelly,+{amount} materskej kašičky
+RESULT_CARDS_USED,Your program: {cards} cards,Tvoj program: {cards} kariet
+RESULT_RANK,"Fewest cards board: {cards} cards, rank {rank}","Rebríček kariet: {cards} kariet, miesto {rank}"
+RESULT_NEW_CARDS,Cards learned,Naučené karty
+RESULT_NEXT,Next,Ďalej
+RESULT_DONE,Finish,Dokončiť
+RESULT_RETRY,Again,Znova
+RESULT_MAP,Map,Mapa
+MAP_TITLE,Colony map,Mapa kolónií
+MAP_HATCHERY,Hatchery,Liaheň
+MAP_BEST_CARDS,best: {cards} cards,rekord: {cards} kariet
+MAP_SANDBOX,Sandbox,Pieskovisko
+MAP_SANDBOX_LOCKED,Sandbox (hatchery),Pieskovisko (liaheň)
+MAP_SANDBOX_FULL,Sandbox (full game),Pieskovisko (plná hra)
+MAP_MORE,Chapter 2 is growing,Kapitola 2 rastie
+MAP_MORE_DEMO,More in the full game,Viac v plnej hre
+HATCHERY_TITLE,Hatchery,Liaheň
+HATCHERY_INFO,Every star you earn gives one royal jelly.,Každá získaná hviezda dá jednu materskú kašičku.
+HATCHERY_JELLY,Royal jelly: {amount},Materská kašička: {amount}
+HATCHERY_BUY,Hatch for {price},Vyliahnuť za {price}
+HATCHERY_OWNED,Hatched,Vyliahnuté
+HATCHERY_WEAR,Use,Použiť
+HATCHERY_TAKE_OFF,In use,Používa sa
+SHOP_SANDBOX,"Sandbox: endless colony, up to 2000 ants","Pieskovisko: nekonečná kolónia, až 2000 mravcov"
+SHOP_SKIN_EMBER,Ember ants,Žeravé mravce
+SHOP_SKIN_MOSS,Moss ants,Machové mravce
+SHOP_SKIN_FROST,Frost ants,Ľadové mravce
+DEMO_END_TITLE,That was the demo. Thank you for playing!,To bolo demo. Ďakujeme za hru!
+DEMO_END_TEXT,Your colony has only learned its first tricks.,Tvoja kolónia sa naučila len prvé triky.
+DEMO_END_LIST,"The full game: 30+ scenarios, new castes, digging, the sandbox and colony codes to share.","Plná hra: 30+ scenárov, nové kasty, kopanie, pieskovisko a kódy kolónií na zdieľanie."
+DEMO_END_WISHLIST,Wishlist the full game,Pridať plnú hru do zoznamu želaní
+DEMO_END_BACK,Back to the colony map,Späť na mapu kolónií
+DEMO_END_NO_STORE,The store page opens on Steam.,Stránka obchodu sa otvára v Steame.
+HINT_CASTE,Workers / soldiers,Robotnice / vojaci

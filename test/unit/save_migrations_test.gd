@@ -1,0 +1,87 @@
+extends GdUnitTestSuite
+
+
+func test_defaults_are_current_version() -> void:
+	var data: Dictionary = SaveMigrations.defaults()
+	assert_int(SaveMigrations.version_of(data)).is_equal(SaveMigrations.CURRENT_VERSION)
+	assert_bool(SaveMigrations.can_migrate(data)).is_true()
+	assert_int(SaveProfile.best_score(data)).is_equal(0)
+
+
+func test_version_of_handles_json_numbers_and_garbage() -> void:
+	assert_int(SaveMigrations.version_of({"version": 2.0})).is_equal(2)
+	assert_int(SaveMigrations.version_of({"version": 2})).is_equal(2)
+	assert_int(SaveMigrations.version_of({"version": 2.5})).is_equal(0)
+	assert_int(SaveMigrations.version_of({"version": "3"})).is_equal(0)
+	assert_int(SaveMigrations.version_of({})).is_equal(0)
+
+
+func test_v1_migrates_through_every_step() -> void:
+	var data: Dictionary = SaveMigrations.migrate({"version": 1.0, "score": 42.0})
+	assert_int(SaveMigrations.version_of(data)).is_equal(SaveMigrations.CURRENT_VERSION)
+	assert_int(SaveProfile.best_score(data)).is_equal(42)
+	assert_int(SaveProfile.runs(data)).is_equal(1)
+	assert_int(SaveProfile.pickups(data)).is_equal(0)
+	assert_bool(data.has("score")).is_false()
+	assert_bool(data.has("unlocked")).is_true()
+
+
+func test_v1_with_zero_score_has_no_runs() -> void:
+	var data: Dictionary = SaveMigrations.migrate({"version": 1, "score": 0})
+	assert_int(SaveProfile.runs(data)).is_equal(0)
+
+
+func test_v2_migrates() -> void:
+	var data: Dictionary = SaveMigrations.migrate({"version": 2, "best_score": 17, "runs": 5})
+	assert_int(SaveMigrations.version_of(data)).is_equal(SaveMigrations.CURRENT_VERSION)
+	assert_int(SaveProfile.best_score(data)).is_equal(17)
+	assert_int(SaveProfile.runs(data)).is_equal(5)
+
+
+func test_current_version_is_kept_and_missing_keys_filled() -> void:
+	var source: Dictionary = {"version": 3, "profile": {"best_score": 9}, "extra": "kept"}
+	var data: Dictionary = SaveMigrations.migrate(source)
+	assert_int(SaveProfile.best_score(data)).is_equal(9)
+	assert_int(SaveProfile.runs(data)).is_equal(0)
+	assert_str(str(data["extra"])).is_equal("kept")
+	assert_bool(data.has("daily")).is_true()
+	assert_bool(source.has("daily")).is_false()
+
+
+func test_unknown_versions_are_rejected() -> void:
+	assert_dict(SaveMigrations.migrate({"version": 99})).is_empty()
+	assert_dict(SaveMigrations.migrate({"version": 0})).is_empty()
+	assert_dict(SaveMigrations.migrate({"score": 5})).is_empty()
+	assert_bool(SaveMigrations.can_migrate({"version": 99})).is_false()
+
+
+func test_wrong_value_types_do_not_crash() -> void:
+	var data: Dictionary = SaveMigrations.migrate({"version": 1, "score": "many"})
+	assert_int(SaveProfile.best_score(data)).is_equal(0)
+
+
+func test_profile_record_run() -> void:
+	var data: Dictionary = SaveMigrations.defaults()
+	assert_bool(SaveProfile.record_run(data, 5, 5)).is_true()
+	assert_bool(SaveProfile.record_run(data, 3, 3)).is_false()
+	assert_bool(SaveProfile.record_run(data, 5, -2)).is_false()
+	assert_int(SaveProfile.best_score(data)).is_equal(5)
+	assert_int(SaveProfile.runs(data)).is_equal(3)
+	assert_int(SaveProfile.pickups(data)).is_equal(8)
+
+
+func test_profile_reads_from_broken_data() -> void:
+	assert_int(SaveProfile.best_score({})).is_equal(0)
+	assert_int(SaveProfile.best_score({"profile": "nope"})).is_equal(0)
+	assert_int(SaveProfile.runs({"profile": {"runs": "x"}})).is_equal(0)
+	var data: Dictionary = {}
+	SaveProfile.record_run(data, 2, 2)
+	assert_int(SaveProfile.best_score(data)).is_equal(2)
+
+
+func test_v3_gains_an_empty_colony() -> void:
+	var data: Dictionary = SaveMigrations.migrate({"version": 3, "profile": {"best_score": 9}})
+	assert_int(SaveMigrations.version_of(data)).is_equal(4)
+	assert_int(ColonyProgress.total_stars(data)).is_equal(0)
+	assert_str(ColonyProgress.skin(data)).is_equal("")
+	assert_int(SaveProfile.best_score(data)).is_equal(9)
