@@ -314,6 +314,7 @@ func _clock(total: int) -> String:
 func _update_hint() -> void:
 	var text: String = def.brief_key
 	_hand.point(null, null, Cards.NONE)
+	_panel.hint_card = Cards.NONE
 	for step: int in def.hint_count():
 		var at: int = step * 4
 		var caste: int = def.hints[at]
@@ -328,6 +329,8 @@ func _update_hint() -> void:
 			_hand.point(to, to, Cards.NONE)
 		else:
 			_hand.point(from, to, card)
+			_panel.hint_card = card
+			_panel.hint_slot = Vector2i(def.hints[at + 1], def.hints[at + 2])
 		break
 	_strip.text = text
 

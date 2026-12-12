@@ -11,7 +11,7 @@ const MENU_ID: String = "menu"
 static var _cache: Array[ScenarioDef] = []
 
 
-## The scenarios of the campaign in play order.
+## The scenarios of the campaign in play order. The list is a copy: callers may change it.
 static func all() -> Array[ScenarioDef]:
 	if _cache.is_empty():
 		_cache = [
@@ -26,7 +26,7 @@ static func all() -> Array[ScenarioDef]:
 		]
 		for index: int in _cache.size():
 			_cache[index].index = index
-	return _cache
+	return _cache.duplicate()
 
 
 static func ids() -> PackedStringArray:

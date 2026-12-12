@@ -185,6 +185,8 @@ func test_scenario_list_is_a_tutorial_arc() -> void:
 	)
 	assert_int(known.size()).is_greater_equal(12)
 	assert_object(Scenarios.by_id("nope")).is_null()
+	list.clear()
+	assert_int(Scenarios.all().size()).is_equal(8)
 
 
 func test_sandbox_and_menu_colony() -> void:

@@ -15,6 +15,10 @@ var def: ScenarioDef
 var caste_shown: int = RuleSet.WORKER
 ## Card picked up with accept or a click, waiting for a slot. NONE when nothing is held.
 var held_card: int = Cards.NONE
+## The tutorial's next step: this card belongs in this slot (x rule, y slot) of the shown
+## caste. Keyboard and gamepad focus goes there first.
+var hint_card: int = Cards.NONE
+var hint_slot: Vector2i = Vector2i.ZERO
 
 var _rows: Array[PanelContainer] = []
 var _meters: Array[Control] = []
@@ -209,10 +213,7 @@ func _on_tile_activated(tile: CardTile) -> void:
 		Audio.play_ui(&"card_pick")
 		_hold(tile.card)
 		tile.wobble()
-		for candidate: CardTile in _slots:
-			if candidate.inviting and candidate.card == Cards.NONE:
-				candidate.grab_focus()
-				break
+		_focus_target(tile.card)
 		return
 	if held_card != Cards.NONE:
 		var card: int = held_card
@@ -223,6 +224,18 @@ func _on_tile_activated(tile: CardTile) -> void:
 		if not remove_card(caste_shown, tile.rule, tile.slot):
 			Audio.play_ui(&"ui_error")
 			tile.wobble()
+
+
+func _focus_target(card: int) -> void:
+	if card == hint_card:
+		var hinted: CardTile = slot_tile(hint_slot.x, hint_slot.y)
+		if hinted.inviting:
+			hinted.grab_focus()
+			return
+	for candidate: CardTile in _slots:
+		if candidate.inviting and candidate.card == Cards.NONE:
+			candidate.grab_focus()
+			return
 
 
 func _on_tile_hovered(tile: CardTile) -> void:

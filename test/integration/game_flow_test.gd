@@ -108,6 +108,16 @@ func test_doing_nothing_loses_and_again_restarts() -> void:
 	assert_float(sim.seconds()).is_less(5.0)
 
 
+func test_keyboard_puts_the_hinted_card_into_the_hinted_slot() -> void:
+	var runner: GdUnitSceneRunner = await _start("highway")
+	var panel: RulesPanel = runner.scene().call("panel")
+	assert_int(panel.hint_card).is_equal(Cards.M_LAY_A)
+	await _key(runner, KEY_ENTER)
+	await _key(runner, KEY_ENTER)
+	assert_bool(panel.rules.equals(Scenarios.by_id("highway").solved_rules())).is_true()
+	assert_int(panel.hint_card).is_equal(Cards.NONE)
+
+
 func test_speed_keys_and_restart() -> void:
 	var runner: GdUnitSceneRunner = await _start("highway")
 	var game: Node = runner.scene()
