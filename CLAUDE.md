@@ -96,14 +96,18 @@ tools\steam_check.cmd                check the Steam adapter against the running
 
 ## Game specific
 
-- Card ids are literals in `ColonySim._update_ants` for speed. A new card needs: the const
+- Card ids are literals in `AntLoop.run` for speed. A new card needs: the const
   in `Cards`, the branch in the loop, art in `CardArt`, `CARD_X` and `CARD_X_TIP` in the CSV,
   and the id check in `test/unit/cards_rule_set_test.gd`.
 - A new scenario needs a reference `solution`. `test/unit/balance_test.gd` demands that the
   starting board loses and the solution wins on three seeds. Tune with `tools\sim_probe.cmd`.
 - The sim hot loop must stay free of allocations and method calls per ant. Measure with
-  `tools\sim_probe.cmd bench` before and after touching it (about 1.3 ms per tick for 2000
+  `tools\sim_probe.cmd bench` before and after touching it (about 0.8 ms per tick for 2000
   ants on the development machine).
+- The sim may run on a worker thread (`SimRunner`). Call `_runner.finish()` before any new
+  code in `game.gd` reads or changes the sim, its rules or its map.
+- A new reason to lose needs a line in `ColonyDiagnosis` (`DIAG_*` keys) and a test.
+- A new sound goes through `SfxSynth._stream` (fixed peak) and into the clipping test.
 - Game keys (run/stop, speed, restart, caste) are read in `game.gd` `_input`, before the
   focused control, because Space and Tab belong to the GUI otherwise.
 - Never write stats, achievements or scores while `GameConfig.STEAM_APP_ID` is 480.

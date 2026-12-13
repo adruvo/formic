@@ -197,7 +197,7 @@ func test_stars_are_shown_from_save_and_play_becomes_continue() -> void:
 	var runner: GdUnitSceneRunner = scene_runner(MENU)
 	await runner.simulate_frames(3)
 	var label: Label = runner.find_child("Progress")
-	assert_str(label.text).is_equal("Stars: 2 / 24")
+	assert_str(label.text).is_equal("Stars: 2 / 39")
 	var play: Button = runner.find_child("Play")
 	assert_str(play.text).is_equal("MENU_CONTINUE")
 	var backdrop: MenuBackdrop = runner.find_child("Backdrop")

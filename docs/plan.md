@@ -1,40 +1,54 @@
 # Plan and state
 
-## Done in the first playable (0.1.0)
+## Done
+
+0.1.0, the first playable:
 
 - Simulation core in `src/sim` with unit tests, determinism test and a headless balance test.
-- 8 scenarios, 24 cards, 2 castes, sandbox, hatchery, colony map, demo end screen.
+- 24 cards, 2 castes, sandbox, hatchery, colony map, demo end screen, English and Slovak.
 - Card board with drag and drop, click and click, keyboard and gamepad.
-- Tutorial hints (ghost hand), stars, royal jelly, saved programs per scenario.
-- English and Slovak.
-- Autoplay that plays the loop (win, loss, hatchery, resume from the save, 2000 ant sandbox).
 
-## Measured (development machine: desktop, RTX 3070 Ti, Windows 11)
+0.2.0, the second round:
 
-| What | Number |
-|------|--------|
-| Simulation tick, 2000 ants (headless) | about 1.3 ms, 2.6 microseconds per ant update |
-| Frame at 1x, 2000 ants, 1920x1080, vsync off | 4.3 ms average, 11 ms worst |
-| Campaign scenarios (up to 80 ants) at 16x | no measurable load |
-| Sandbox with 2000 ants at 16x | does NOT hold 16x: the frame budget caps it near 7x |
+- 13 scenarios instead of 8, one new idea each, partly filled boards until the final exam.
+- Hints that climb from words to the slot to the card; a lost run is explained in one line.
+- Crowds with lanes, two-way traffic and jostling; bigger ants, crumbs and nest activity.
+- Painted ground in six palettes, zoom and pan with mouse, touch, keys and gamepad.
+- The sim runs on a worker thread at high speed; the real speed is shown when it is lower.
+- Colony codes with a share dialog.
+- Layered synthesized sounds with three ambience loops.
+
+## Measured (development machine: desktop, RTX 3070 Ti, 16 CPU threads, Windows 11)
+
+| What | 0.1.0 | 0.2.0 |
+|------|-------|-------|
+| Simulation tick, 2000 ants, headless | 1.12 ms | 0.80 ms |
+| Sandbox, 2000 ants, 16x, editor build | near 7x | 13.4x to 15.0x |
+| Sandbox, 2000 ants, 16x, release build | not measured | 15.4x |
+| Frame at 1x, 2000 ants, 1920x1080, release build | not measured | 8.1 ms average, 14.2 ms worst (vsync on) |
+| Frame at 16x, 2000 ants, 1920x1080, release build | not measured | 11.5 ms average, 19.3 ms worst |
+| Solved campaign, all scenarios, colony time at 1x | not measured | about 27 minutes |
+
+The machine was shared with other work while measuring, so the numbers are rather high.
+The campaign scenarios (up to 140 ants) hold 16x.
 
 ## Known weak spots
 
-1. The colony at 2000 ants collapses onto a few trails; it reads as thick lines, not as a
-   crowd. Trails need lanes or crowd avoidance.
-2. 16x with a full sandbox is capped by the frame budget. The ant loop needs a move to a
-   worker thread or a compute path before the full game.
-3. Touch: drag and drop works with a mouse; it was never tried on a touch screen. The
-   card tiles are 92 px, which is on the small side for phones.
-4. No music. Sounds are short synthesized blips.
-5. Colony codes have no UI. Only the fewest cards board uses the platform.
-6. Scenario 4 (From Scratch) is a big step: six empty rules after three guided ones.
+1. A full sandbox reaches about 15x instead of 16x in a release build. A weaker CPU will show
+   a lower real speed. The next step would be splitting the ant loop into two passes (think in
+   parallel, act in order).
+2. Touch (pinch, two finger pan, drag and drop) is covered by code paths only, it was never
+   tried on a touch screen. The card tiles are 92 px, small for phones.
+3. The learning arc was checked by a bot and by following the hints, not by new players. The
+   30 minutes are an estimate.
+4. The sounds were checked for level and clipping, and never in a mix by a trained ear. There
+   is no music.
+5. Beetles and raiders have one look each and simple behavior.
 
 ## Next
 
-1. Playtest with people who have not seen it: where do they stop in scenarios 3 and 4?
-2. Chapter 2 (scenarios 9 to 16): rival ant colony, digging caste, two food kinds.
-3. Share and load colony codes; show friends' card counts on the result screen.
-4. Lanes on trails, death and carry animations, ambient sound.
-5. Steam page, own app id, then stats and achievements can be switched on
+1. Playtest with people who have not seen it: where do they ask for hints, where do they stop?
+2. Chapter 2: rival ant colony, digging caste, two food kinds.
+3. Friends' card counts on the result screen, a shared code for the daily colony.
+4. Steam page, own app id, then stats and achievements can be switched on
    (`GameConfig.STEAM_APP_ID`).

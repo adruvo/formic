@@ -13,8 +13,14 @@ const REMAPPABLE_ACTIONS: Array[StringName] = [
 	&"move_down",
 	&"move_left",
 	&"move_right",
-	&"action_primary",
-	&"action_secondary",
+	&"zoom_in",
+	&"zoom_out",
+	&"run_stop",
+	&"speed_up",
+	&"speed_down",
+	&"restart",
+	&"hint",
+	&"switch_caste",
 	&"pause",
 ]
 

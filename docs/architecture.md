@@ -30,7 +30,7 @@ Everything that decides the outcome of the game lives in `src/sim/` as `RefCount
 
 - no `Node`, no autoload access, no `Input`, no `Time`, no global `randi()`;
 - randomness only through `SimRng` (seeded, state can be saved and restored);
-- time only through `step()` calls. The view turns frame time into steps with `FixedTick`.
+- time only through `step()` calls. The view turns frame time into steps.
 
 This makes a run reproducible from its seed (daily runs, replays, bug reports) and lets unit
 tests run thousands of ticks in milliseconds. `ColonySim` is the
@@ -148,16 +148,22 @@ are stored as `InputEvent` objects in the config file, only for actions the play
 ## Dev tools
 
 `DevTools` reads arguments after `--` and attaches a tool node from `tools/`:
-`--autoplay=smoke` (scripted playtest with screenshots) and `--bench=N` (performance bench).
+`--autoplay=smoke` (scripted playtest with screenshots), `--autoplay=perf` (only the sandbox
+with 2000 ants: frame time and the speed that is really reached) and `--bench=N` (performance bench).
 The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from exports.
 
 ## The colony simulation
 
 - `ColonySim` holds every ant in packed arrays (position, heading, caste, cargo, energy,
-  the rule it ran last). There is no object per ant. One flat loop updates a quarter of the
-  ants per tick (each ant thinks at 15 Hz), with an inline random generator seeded from
-  `SimRng`. Card ids are literals in that loop; `cards_rule_set_test.gd` pins them to
-  `Cards`.
+  the rule it ran last). There is no object per ant.
+- `AntLoop` is the hot loop: one flat function that updates a quarter of the ants per tick
+  (each ant thinks at 15 Hz), with an inline random generator seeded from `SimRng`. What an
+  ant perceives becomes a bit mask (one bit per condition card); which rule that mask
+  triggers is looked up in a table that fills itself and is thrown away when the board
+  changes. Card ids are literals in that loop; `cards_rule_set_test.gd` pins them to `Cards`.
+- Lanes: every ant has a personal offset. Going home it swings to one side, following a
+  trail it prefers the other, and the spread grows with the size of the colony. `crowd`
+  counts ants per cell; in a full cell ants step aside.
 - A rule is four slots: two conditions (both must hold, empty means always), one action,
   one optional trail marker. The first active rule from the top whose conditions hold is
   the one the ant performs. `RuleSet` stores both castes in one `PackedInt32Array` and
@@ -166,20 +172,43 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
   multiplier (`scale`), not a pass over the grid; diffusion handles one row of one channel
   per tick. The view uploads the array as one RGB float texture.
 - `WorldMap` precomputes the way home as a flow field (distance and angle per cell), once
-  for dry ground and once for the flood, so `Go home` costs one array read.
+  for dry ground and once for the flood, so `Go home` costs one array read. The angles point
+  at the farthest corner in sight, so ways are straight instead of eight-directional.
 - `EnemySwarm` owns beetles and raiders and a coarse grid that ants use to see enemies.
 - `ScenarioDef` is plain data: map shapes, goals, par values, the cards offered, the locked
-  preset, a reference solution (used by the balance test and the autoplay) and tutorial
-  hints.
+  preset and a reference solution (used by the balance test, the hints and the autoplay).
+  `RuleLists` builds its rules.
+- `ColonyDiagnosis` explains a lost run in one translated line. `HintLadder` finds the next
+  open step towards the reference solution. Both are plain classes with tests.
+- `ColonyCode` packs a program into base 32 with a checksum and treats every text it reads
+  as hostile: it returns a checked `RuleSet` or null. `RuleSet.apply_shared` then respects
+  locked slots, the cards of the scenario and its castes.
 
 ## The game screen
 
-`game.gd` builds the screen in code: `WorldView` on the left, `RulesPanel` on the right.
-`WorldView` only reads the sim: ants, enemies and food are three `MultiMesh` batches, the
-ground and the trails are two shader quads. Ant motion between two thinks is interpolated
-in the vertex shader, so the CPU writes an ant's instance data only when it thought.
-At 4x and 16x the screen steps the sim several times per frame under a time budget
-(`FRAME_BUDGET_USEC`); when the budget is used up the speed drops instead of the frame rate.
+`game.gd` connects the parts: `GameHud` (numbers, map, text line, speed buttons) on the left,
+`RulesPanel` on the right, overlays on top.
+
+- `WorldView` only reads the sim: ants, enemies and food are three `MultiMesh` batches, the
+  ground and the trails are two shader quads. Ant motion between two thinks is interpolated
+  in the vertex shader, so `AntBuffer` writes an ant's instance data only when it thought.
+  The batches have a fixed `custom_aabb`; without it Godot culls them by the bounds of the
+  first frame.
+- `GroundPainter` is a `SubViewport` that renders once per map: an expensive soil shader plus
+  roots, leaves, stones and grass. The runtime ground shader only adds light, rain and water.
+- `MapCamera` is pure math for zoom and pan, `WorldControls` feeds it with mouse, touch, keys
+  and gamepad and reports which ant was picked.
+- `SimRunner` steps the sim. From three steps per frame on it uses one task of the
+  `WorkerThreadPool`, so drawing and simulating overlap. There is never more than one batch
+  and the sim itself stays single threaded, so a run does not depend on the speed or on the
+  thread (tested). `game.gd` calls `finish()` before it reads or changes anything: first in
+  `_process`, first in `_input`, and before every overlay.
+- A batch stops after 16 ms. If the computer cannot keep up, the game runs slower instead of
+  dropping frames, and the real speed is shown next to the speed buttons.
+
+Sounds: `SfxSynth` renders everything in code. Short sounds are made at boot, long ones and
+the ambience loops on a worker thread. `Audio.set_ambience` fades the loops; `game.gd` derives
+the levels from the number of ants and the share that follows a trail.
 
 Progress (`ColonyProgress`) is the `colony` section of the save: stars, best card counts,
 the player's program per scenario, hatchery purchases. Royal jelly is earned stars minus

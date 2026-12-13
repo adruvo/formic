@@ -38,6 +38,8 @@ var _dist_wet: PackedInt32Array = PackedInt32Array()
 var _angle_dry: PackedFloat32Array = PackedFloat32Array()
 var _angle_wet: PackedFloat32Array = PackedFloat32Array()
 var _has_floodplain: bool = false
+## Cells in the order the last flood fill reached them, nearest to the nest first.
+var _last_order: PackedInt32Array = PackedInt32Array()
 
 
 func _init() -> void:
@@ -243,38 +245,76 @@ func _distances(walls: PackedByteArray) -> PackedInt32Array:
 			dist[other] = next_dist
 			queue[tail] = other
 			tail += 1
+	_last_order = queue.slice(0, tail)
 	return dist
 
 
-## Direction of the best next step home. Diagonal steps never cut a corner.
+## Direction home for every cell. Each cell aims at the farthest point of the shortest way
+## that it can see in a straight line (its anchor), so paths are straight in the open and
+## bend only around rocks.
 func _angles(walls: PackedByteArray, dist: PackedInt32Array) -> PackedFloat32Array:
 	var angles: PackedFloat32Array = PackedFloat32Array()
 	angles.resize(CELLS)
-	for y: int in range(1, H - 1):
-		for x: int in range(1, W - 1):
-			var cell: int = y * W + x
-			var best: float = float(dist[cell])
-			var best_dx: int = nest.x - x
-			var best_dy: int = nest.y - y
-			if dist[cell] < FAR and dist[cell] > 0:
-				for dy: int in range(-1, 2):
-					for dx: int in range(-1, 2):
-						if dx == 0 and dy == 0:
-							continue
-						var other: int = cell + dy * W + dx
-						if walls[other] != 0:
-							continue
-						if dx != 0 and dy != 0:
-							if walls[cell + dx] != 0 or walls[cell + dy * W] != 0:
-								continue
-						# A diagonal step saves two straight steps, so it may cost a bit more.
-						var cost: float = float(dist[other]) + (0.4 if dx != 0 and dy != 0 else 0.0)
-						if cost < best:
-							best = cost
-							best_dx = dx
-							best_dy = dy
-			angles[cell] = atan2(float(best_dy), float(best_dx))
+	var start: int = nest.y * W + nest.x
+	var anchor: PackedInt32Array = PackedInt32Array()
+	anchor.resize(CELLS)
+	anchor.fill(start)
+	for cell: int in _last_order:
+		if cell != start:
+			var next: int = _best_step(cell, walls, dist)
+			anchor[cell] = anchor[next] if _clear_line(cell, anchor[next], walls) else next
+	for cell: int in CELLS:
+		@warning_ignore("integer_division")
+		var dy: int = anchor[cell] / W - cell / W
+		angles[cell] = atan2(float(dy), float(anchor[cell] % W - cell % W))
 	return angles
+
+
+## Neighbor that is closest to the nest. Diagonal steps never cut a corner.
+func _best_step(cell: int, walls: PackedByteArray, dist: PackedInt32Array) -> int:
+	var best: int = cell
+	var best_cost: float = float(dist[cell])
+	for dy: int in [-W, 0, W]:
+		for dx: int in [-1, 0, 1]:
+			var other: int = cell + dy + dx
+			if other < 0 or other >= CELLS or other == cell or walls[other] != 0:
+				continue
+			var diagonal: bool = dx != 0 and dy != 0
+			if diagonal and (mini(cell + dx, cell + dy) < 0 or maxi(cell + dx, cell + dy) >= CELLS):
+				continue
+			if diagonal and (walls[cell + dx] != 0 or walls[cell + dy] != 0):
+				continue
+			# A diagonal step saves two straight steps, so it may cost a bit more.
+			var cost: float = float(dist[other]) + (0.4 if diagonal else 0.0)
+			if cost < best_cost:
+				best_cost = cost
+				best = other
+	return best
+
+
+## True when the straight line between two cells, two thirds of a cell wide, hits no wall.
+func _clear_line(from: int, to: int, walls: PackedByteArray) -> bool:
+	@warning_ignore("integer_division")
+	var y: float = float(from / W) + 0.5
+	var x: float = float(from % W) + 0.5
+	@warning_ignore("integer_division")
+	var dy: float = float(to / W) + 0.5 - y
+	var dx: float = float(to % W) + 0.5 - x
+	var length: float = sqrt(dx * dx + dy * dy)
+	if length < 1.5:
+		return true
+	var step_x: float = dx / length * 0.8
+	var step_y: float = dy / length * 0.8
+	var side_x: float = -dy / length * 0.34
+	var side_y: float = dx / length * 0.34
+	for step: int in int(length / 0.8):
+		x += step_x
+		y += step_y
+		if walls[int(y + side_y) * W + int(x + side_x)] != 0:
+			return false
+		if walls[int(y - side_y) * W + int(x - side_x)] != 0:
+			return false
+	return true
 
 
 ## The flooded way home for cells that are cut off from the nest: ants on the flood plain

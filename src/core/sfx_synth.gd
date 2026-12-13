@@ -1,9 +1,12 @@
 class_name SfxSynth
 extends RefCounted
-## Tiny procedural sounds so the template has audio feedback with zero asset files.
-## Replace the entries in Audio with real streams per game.
+## All sounds of the game, synthesized in code. Simple ones are one tone(); richer ones mix
+## layers (tones, filtered noise) into a float buffer that is scaled to a fixed peak, so
+## nothing can clip. Ambience loops use a lower rate, they take long to compute and are
+## rendered on a worker thread by Audio.
 
 const MIX_RATE: int = 44100
+const LOOP_RATE: int = 22050
 
 
 ## One enveloped tone that can glide from freq_start to freq_end. 16 bit mono.
@@ -62,20 +65,36 @@ static func error() -> AudioStreamWAV:
 	return tone(180.0, 120.0, 0.18, 0.34, 0.25)
 
 
+## Paper sliding off a pile.
 static func card_pick() -> AudioStreamWAV:
-	return tone(420.0, 640.0, 0.05, 0.3, 0.15, 3)
+	var mix: PackedFloat32Array = _buffer(0.11, MIX_RATE)
+	_add_noise(mix, 0.0, 0.1, 0.5, 0.35, 3, MIX_RATE)
+	_add_tone(mix, 0.02, 0.07, Vector2(520.0, 760.0), 0.4, MIX_RATE)
+	return _stream(mix, 0.3, MIX_RATE)
 
 
+## A wooden tile that snaps into its slot: click, knock and a short low body.
 static func card_snap() -> AudioStreamWAV:
-	return tone(300.0, 150.0, 0.07, 0.42, 0.35, 4)
+	var mix: PackedFloat32Array = _buffer(0.2, MIX_RATE)
+	_add_noise(mix, 0.0, 0.018, 1.0, 0.9, 4, MIX_RATE)
+	_add_tone(mix, 0.0, 0.06, Vector2(1240.0, 980.0), 0.5, MIX_RATE)
+	_add_tone(mix, 0.004, 0.11, Vector2(430.0, 300.0), 0.8, MIX_RATE)
+	_add_tone(mix, 0.006, 0.18, Vector2(150.0, 95.0), 0.9, MIX_RATE)
+	_add_noise(mix, 0.055, 0.02, 0.3, 0.7, 6, MIX_RATE)
+	return _stream(mix, 0.5, MIX_RATE)
 
 
 static func card_remove() -> AudioStreamWAV:
 	return tone(520.0, 240.0, 0.09, 0.26, 0.2, 5)
 
 
+## A seed dropping into the store: a tiny woody plop.
 static func deliver() -> AudioStreamWAV:
-	return tone(900.0, 1350.0, 0.06, 0.16)
+	var mix: PackedFloat32Array = _buffer(0.14, MIX_RATE)
+	_add_tone(mix, 0.0, 0.05, Vector2(620.0, 1180.0), 0.9, MIX_RATE)
+	_add_tone(mix, 0.012, 0.12, Vector2(1180.0, 1175.0), 0.5, MIX_RATE)
+	_add_noise(mix, 0.0, 0.012, 0.4, 0.6, 8, MIX_RATE)
+	return _stream(mix, 0.17, MIX_RATE)
 
 
 static func hatch() -> AudioStreamWAV:
@@ -86,8 +105,29 @@ static func star() -> AudioStreamWAV:
 	return tone(880.0, 1760.0, 0.22, 0.34)
 
 
+## The success chord: a soft major chord that opens note by note, each with bell partials.
 static func win() -> AudioStreamWAV:
-	return tone(392.0, 1175.0, 0.5, 0.34)
+	var mix: PackedFloat32Array = _buffer(2.1, LOOP_RATE)
+	var notes: PackedFloat32Array = [196.0, 293.66, 392.0, 493.88, 587.33, 880.0]
+	for index: int in notes.size():
+		var start: float = float(index) * 0.085
+		var pitch: float = notes[index]
+		var length: float = 2.05 - start
+		_add_tone(mix, start, length, Vector2(pitch, pitch), 1.0, LOOP_RATE)
+		_add_tone(mix, start, length * 0.6, Vector2(pitch, pitch) * 2.0, 0.35, LOOP_RATE)
+		_add_tone(mix, start, length * 0.25, Vector2(pitch, pitch) * 3.01, 0.22, LOOP_RATE)
+	_add_noise(mix, 0.0, 0.5, 0.06, 0.8, 21, LOOP_RATE)
+	return _stream(mix, 0.5, LOOP_RATE)
+
+
+## Somebody laid the first drops of a trail.
+static func trail() -> AudioStreamWAV:
+	var mix: PackedFloat32Array = _buffer(0.9, LOOP_RATE)
+	var notes: PackedFloat32Array = [1174.7, 1568.0, 1760.0, 2349.3, 3136.0]
+	for index: int in notes.size():
+		var pitch: Vector2 = Vector2(notes[index], notes[index] * 1.003)
+		_add_tone(mix, float(index) * 0.07, 0.5, pitch, 0.7, LOOP_RATE)
+	return _stream(mix, 0.2, LOOP_RATE)
 
 
 static func lose() -> AudioStreamWAV:
@@ -104,3 +144,151 @@ static func crunch() -> AudioStreamWAV:
 
 static func thunder() -> AudioStreamWAV:
 	return tone(90.0, 40.0, 1.1, 0.5, 0.75, 13)
+
+
+## Loop: the breath of the soil and crickets far away.
+static func soil_bed() -> AudioStreamWAV:
+	var seconds: float = 8.0
+	var mix: PackedFloat32Array = _buffer(seconds, LOOP_RATE)
+	_add_rumble(mix, 0.5, 31)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 77
+	for cricket: int in 3:
+		var pitch: float = 3300.0 + 520.0 * float(cricket)
+		var at: float = rng.randf_range(0.1, 0.9)
+		while at < seconds - 0.4:
+			var loud: float = rng.randf_range(0.06, 0.12)
+			for pulse: int in rng.randi_range(3, 5):
+				var start: float = at + float(pulse) * 0.052
+				_add_tone(mix, start, 0.045, Vector2(pitch, pitch * 0.985), loud, LOOP_RATE)
+			at += rng.randf_range(0.55, 1.7)
+	return _loop(mix, 0.34)
+
+
+## Loop: hundreds of tiny feet. Audio turns it up with the number of ants.
+static func patter() -> AudioStreamWAV:
+	var seconds: float = 3.0
+	var mix: PackedFloat32Array = _buffer(seconds, LOOP_RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 5
+	for step: int in 210:
+		var start: float = rng.randf_range(0.0, seconds - 0.03)
+		var loud: float = 0.2 + 0.8 * pow(rng.randf(), 3.0)
+		_add_noise(mix, start, rng.randf_range(0.004, 0.011), loud, 0.85, step, LOOP_RATE)
+		var pitch: float = rng.randf_range(900.0, 2400.0)
+		_add_tone(mix, start, 0.009, Vector2(pitch, pitch * 0.7), loud * 0.35, LOOP_RATE)
+	return _loop(mix, 0.4)
+
+
+## Loop: glassy tones that swell while ants follow a trail. Every partial makes a whole
+## number of turns per loop, so there is no seam.
+static func shimmer() -> AudioStreamWAV:
+	var seconds: float = 4.0
+	var mix: PackedFloat32Array = _buffer(seconds, LOOP_RATE)
+	var partials: PackedFloat32Array = [587.25, 880.0, 1174.5, 1760.0, 2349.25]
+	for index: int in partials.size():
+		var turn: float = TAU * partials[index] / float(LOOP_RATE)
+		var swell: float = TAU * float(index + 1) / float(mix.size())
+		var loud: float = 1.0 / float(index + 2)
+		for frame: int in mix.size():
+			var wave: float = 0.5 - 0.5 * cos(float(frame) * swell)
+			mix[frame] += sin(float(frame) * turn) * wave * loud
+	return _loop(mix, 0.22)
+
+
+## Highest absolute sample of a 16 bit stream, 0..32767.
+static func peak_of(stream: AudioStreamWAV) -> int:
+	var peak: int = 0
+	var bytes: PackedByteArray = stream.data
+	@warning_ignore("integer_division")
+	for frame: int in bytes.size() / 2:
+		peak = maxi(peak, absi(bytes.decode_s16(frame * 2)))
+	return peak
+
+
+static func _buffer(seconds: float, rate: int) -> PackedFloat32Array:
+	var mix: PackedFloat32Array = PackedFloat32Array()
+	mix.resize(maxi(int(seconds * float(rate)), 1))
+	return mix
+
+
+## Adds a decaying sine that glides from pitch.x to pitch.y.
+static func _add_tone(
+	mix: PackedFloat32Array, start: float, seconds: float, pitch: Vector2, loud: float, rate: int
+) -> void:
+	var first: int = int(start * float(rate))
+	var frames: int = mini(int(seconds * float(rate)), mix.size() - first)
+	var attack: float = maxf(minf(0.004 * float(rate), float(frames) * 0.25), 1.0)
+	var phase: float = 0.0
+	for frame: int in frames:
+		var progress: float = float(frame) / float(frames)
+		phase += TAU * lerpf(pitch.x, pitch.y, progress) / float(rate)
+		var fade: float = 1.0 - progress
+		mix[first + frame] += sin(phase) * loud * fade * fade * minf(float(frame) / attack, 1.0)
+
+
+## Adds a decaying burst of noise. bright 0..1: low pass, 1 lets everything through.
+static func _add_noise(
+	mix: PackedFloat32Array,
+	start: float,
+	seconds: float,
+	loud: float,
+	bright: float,
+	seed_value: int,
+	rate: int
+) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var first: int = int(start * float(rate))
+	var frames: int = mini(int(seconds * float(rate)), mix.size() - first)
+	var smooth: float = 0.0
+	for frame: int in frames:
+		smooth += (rng.randf_range(-1.0, 1.0) - smooth) * bright
+		var fade: float = 1.0 - float(frame) / float(frames)
+		mix[first + frame] += smooth * loud * fade * fade
+
+
+## Fills the buffer with deep noise whose end flows into its start.
+static func _add_rumble(mix: PackedFloat32Array, loud: float, seed_value: int) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	@warning_ignore("integer_division")
+	var overlap: int = mix.size() / 8
+	var low: float = 0.0
+	var lower: float = 0.0
+	for frame: int in mix.size() + overlap:
+		low += (rng.randf_range(-1.0, 1.0) - low) * 0.06
+		lower += (low - lower) * 0.05
+		var value: float = (lower * 5.0 + low * 0.35) * loud
+		if frame < overlap:
+			mix[frame] += value * float(frame) / float(overlap)
+		elif frame < mix.size():
+			mix[frame] += value
+		else:
+			mix[frame - mix.size()] += value * (1.0 - float(frame - mix.size()) / float(overlap))
+
+
+## 16 bit mono stream, scaled so that the loudest sample is exactly peak (0..1).
+static func _stream(mix: PackedFloat32Array, peak: float, rate: int) -> AudioStreamWAV:
+	var loudest: float = 0.0001
+	for value: float in mix:
+		loudest = maxf(loudest, absf(value))
+	var gain: float = clampf(peak, 0.0, 1.0) / loudest * 32767.0
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(mix.size() * 2)
+	for frame: int in mix.size():
+		bytes.encode_s16(frame * 2, int(mix[frame] * gain))
+	var stream: AudioStreamWAV = AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.stereo = false
+	stream.data = bytes
+	return stream
+
+
+static func _loop(mix: PackedFloat32Array, peak: float) -> AudioStreamWAV:
+	var stream: AudioStreamWAV = _stream(mix, peak, LOOP_RATE)
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = mix.size()
+	return stream

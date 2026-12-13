@@ -1,17 +1,19 @@
 class_name StarRow
 extends Control
-## Three stars, some of them filled. Used on the result screen and the colony map.
+## Three stars (or fewer), some of them filled. Used on the result screen and the colony map.
 
 const POINTS: int = 5
 
 var filled: int = 0
 var star_size: float = 44.0
+var total: int = 3
 var _shown: PackedFloat32Array = [0.0, 0.0, 0.0]
 
 
-func _init(size_value: float = 44.0) -> void:
+func _init(size_value: float = 44.0, star_count: int = 3) -> void:
 	star_size = size_value
-	custom_minimum_size = Vector2(size_value * 3.4, size_value * 1.1)
+	total = star_count
+	custom_minimum_size = Vector2(size_value * (1.1 * float(total) + 0.1), size_value * 1.1)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -50,7 +52,7 @@ func _set_star(value: float, index: int) -> void:
 
 
 func _draw() -> void:
-	for index: int in 3:
+	for index: int in total:
 		var center: Vector2 = Vector2(star_size * (0.6 + float(index) * 1.1), size.y * 0.5)
 		draw_colored_polygon(_star(center, star_size * 0.5), Color(Palette.BACKGROUND_DEEP, 0.8))
 		draw_polyline(_star(center, star_size * 0.5, true), Palette.OUTLINE_BRIGHT, 2.0, true)

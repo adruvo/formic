@@ -17,7 +17,6 @@ const SLOT_CONDITION_B: int = 1
 const SLOT_ACTION: int = 2
 const SLOT_MARKER: int = 3
 const SIZE: int = CASTES * MAX_RULES * STRIDE
-const CODE_PREFIX: String = "FORMIC1-"
 
 var data: PackedInt32Array = PackedInt32Array()
 ## 1 where a card was placed by the scenario and cannot be moved.
@@ -199,28 +198,21 @@ func load_array(list: Array) -> void:
 	version += 1
 
 
-## Short text that describes the whole program, for sharing a colony.
-func to_code() -> String:
-	var bytes: PackedByteArray = PackedByteArray()
-	bytes.resize(SIZE)
+## Loads the program of another colony as far as this board allows it: locked slots keep
+## their cards, cards outside of allowed and the rules of missing castes are left out.
+## Returns how many cards did not make it.
+func apply_shared(other: RuleSet, allowed: PackedInt32Array, castes: int) -> int:
+	var skipped: int = 0
 	for index: int in SIZE:
-		bytes[index] = data[index]
-	return CODE_PREFIX + Marshalls.raw_to_base64(bytes)
-
-
-## Returns false and changes nothing when the text is not a valid code.
-func load_code(code: String) -> bool:
-	var text: String = code.strip_edges()
-	if not text.begins_with(CODE_PREFIX):
-		return false
-	var bytes: PackedByteArray = Marshalls.base64_to_raw(text.substr(CODE_PREFIX.length()))
-	if bytes.size() != SIZE:
-		return false
-	for index: int in SIZE:
-		var card: int = bytes[index]
-		if card == Cards.NONE:
-			continue
-		if not Cards.is_valid(card) or Cards.kind(card) != slot_kind(index % STRIDE):
-			return false
-	load_array(Array(bytes))
-	return true
+		var card: int = other.data[index]
+		@warning_ignore("integer_division")
+		var fits: bool = allowed.has(card) and index / (MAX_RULES * STRIDE) < castes
+		if locked[index] != 0:
+			skipped += 1 if card != Cards.NONE and card != data[index] else 0
+		elif card == Cards.NONE or fits:
+			data[index] = card
+		else:
+			data[index] = Cards.NONE
+			skipped += 1
+	version += 1
+	return skipped

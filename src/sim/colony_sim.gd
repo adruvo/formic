@@ -6,37 +6,23 @@ extends RefCounted
 ## PHASES), so the work is spread evenly and an ant acts 15 times per second. An ant
 ## evaluates the rules of its caste top to bottom and performs the first that matches.
 ##
-## The loop in _update_ants is written flat on purpose (no calls, local copies of the
-## arrays): it is the hot path that has to carry 2000 ants. Its random numbers come from
-## an inline generator that is seeded from SimRng, so a run still replays from its seed.
+## The ant updates live in AntLoop, the hot path that has to carry 2000 ants. Its random
+## numbers come from an inline generator that is seeded from SimRng (random_state), so a run
+## still replays from its seed.
+##
+## A ColonySim may be stepped on a worker thread (see SimRunner). Nothing here touches the
+## engine, so the result is the same on every thread.
 
 enum Outcome { RUNNING, WON, LOST }
 enum LoseReason { NONE, TIME, EXTINCT, LOSSES }
+enum DeathCause { BITTEN, STARVED, DROWNED }
 
 const TICKS_PER_SECOND: int = 60
 const PHASES: int = 4
-const SPEED: float = 0.3
-const WANDER_TURN: float = 0.9
-const SENSE_DISTANCE: float = 2.2
-const SENSE_COS: float = 0.8253
-const SENSE_SIN: float = 0.5646
-const FOLLOW_TURN: float = 0.5
-const SMELL_THRESHOLD: float = 0.03
-const DEPOSIT: float = 1.0
-const FIELD_CAP: float = 10.0
-const CHARGE_DECAY: float = 0.99
-const GRAB_REACH_SQUARED: float = 0.8
-const SEE_ENEMY_SQUARED: float = 36.0
-const BITE_REACH_SQUARED: float = 2.6
-const ATTACK_REACH_SQUARED: float = 2.0
 const MAX_HP: PackedInt32Array = [2, 14]
-const DAMAGE: PackedInt32Array = [1, 3]
 const MEALS_PER_FOOD: int = 6
-const HUNGRY_BELOW: float = 0.35
-const EAT_BELOW: float = 0.55
-const NO_RULE: int = 255
+const NO_RULE: int = AntLoop.NO_RULE
 const HIT_STRIDE: int = RuleSet.MAX_RULES + 1
-const RANDOM_SCALE: float = 1.0 / 2147483648.0
 const MAX_EVENTS: int = 300
 const ENEMY_EVERY_TICKS: int = 4
 const OUTCOME_EVERY_TICKS: int = 20
@@ -63,6 +49,11 @@ var lose_reason: LoseReason = LoseReason.NONE
 var stock: int = 0
 var delivered: int = 0
 var deaths: int = 0
+## Deaths by DeathCause.
+var deaths_by: PackedInt32Array = [0, 0, 0]
+## Food picked up, and food put down again outside the nest.
+var picked: int = 0
+var dropped: int = 0
 var kills: int = 0
 var stolen: int = 0
 var hatched: int = 0
@@ -85,20 +76,28 @@ var alive: PackedByteArray = PackedByteArray()
 var hp: PackedByteArray = PackedByteArray()
 var energy: PackedFloat32Array = PackedFloat32Array()
 var charge: PackedFloat32Array = PackedFloat32Array()
+## 0..1 for every ant: how far out on the right side of a trail it likes to walk.
+var lane: PackedFloat32Array = PackedFloat32Array()
+## Living ants in every cell of the map.
+var crowd: PackedInt32Array = PackedInt32Array()
 ## Rule each ant performed in its last update, NO_RULE when none matched.
 var rule_of: PackedByteArray = PackedByteArray()
 ## How often each rule ran since the view last took the numbers:
 ## [caste * HIT_STRIDE + rule], the last entry of a caste counts "no rule matched".
 var rule_hits: PackedInt32Array = PackedInt32Array()
+## State of the inline generator of the ant loop.
+var random_state: int = 1
 ## Things that happened, for sounds and effects: flat [kind, x, y] groups.
 var events: PackedFloat32Array = PackedFloat32Array()
 
 var _queued: PackedInt32Array = [0, 0]
 var _free: PackedInt32Array = PackedInt32Array()
-var _random: int = 1
 var _brood_progress: int = 0
 var _rng: SimRng
 var _meals: int = 0
+var _loop: AntLoop = AntLoop.new()
+## Rule counters that take_rule_hits() already handed out.
+var _hits_taken: PackedInt32Array = PackedInt32Array()
 
 
 func _init(scenario: ScenarioDef, rule_set: RuleSet, seed_override: int = -1) -> void:
@@ -110,14 +109,16 @@ func _init(scenario: ScenarioDef, rule_set: RuleSet, seed_override: int = -1) ->
 	map = WorldMap.build(scenario, rng)
 	field = PheromoneField.new(WorldMap.W, WorldMap.H)
 	enemies = EnemySwarm.new(scenario.enemies, rng.next_int())
-	_random = (rng.next_int() & 0x7fffffff) | 1
+	random_state = (rng.next_int() & 0x7fffffff) | 1
 	stock = scenario.start_stock
 	capacity = maxi(scenario.max_ants, scenario.workers + scenario.soldiers)
-	for list: PackedFloat32Array in [x, y, previous_x, previous_y, heading, energy, charge]:
+	for list: PackedFloat32Array in [x, y, previous_x, previous_y, heading, energy, charge, lane]:
 		list.resize(capacity)
 	for list: PackedByteArray in [carrying, caste, alive, hp, rule_of]:
 		list.resize(capacity)
+	crowd.resize(WorldMap.CELLS)
 	rule_hits.resize(RuleSet.CASTES * HIT_STRIDE)
+	_hits_taken.resize(RuleSet.CASTES * HIT_STRIDE)
 	_queued[RuleSet.WORKER] = scenario.workers
 	_queued[RuleSet.SOLDIER] = scenario.soldiers
 
@@ -166,7 +167,17 @@ func nearest_ant(at_x: float, at_y: float, reach: float) -> int:
 ## Returns the rule counters and starts counting from zero again.
 func take_rule_hits() -> PackedInt32Array:
 	var result: PackedInt32Array = rule_hits.duplicate()
+	for index: int in result.size():
+		_hits_taken[index] += result[index]
 	rule_hits.fill(0)
+	return result
+
+
+## The same counters for the whole run so far.
+func total_rule_hits() -> PackedInt32Array:
+	var result: PackedInt32Array = rule_hits.duplicate()
+	for index: int in result.size():
+		result[index] += _hits_taken[index]
 	return result
 
 
@@ -178,7 +189,7 @@ func take_events() -> PackedFloat32Array:
 
 ## Number that changes when anything about the run differs. For determinism tests.
 func state_hash() -> int:
-	var parts: Array = [tick, stock, delivered, deaths, kills, alive_count, _random]
+	var parts: Array = [tick, stock, delivered, deaths, kills, alive_count, random_state]
 	parts.append(x.to_byte_array())
 	parts.append(y.to_byte_array())
 	parts.append(carrying)
@@ -209,6 +220,8 @@ func spawn_ant(ant_caste: int, at_x: float, at_y: float) -> int:
 	hp[index] = MAX_HP[ant_caste]
 	energy[index] = 1.0
 	charge[index] = 1.0
+	lane[index] = _next_random()
+	crowd[int(at_y) * WorldMap.W + int(at_x)] += 1
 	rule_of[index] = NO_RULE
 	alive_count += 1
 	return index
@@ -226,7 +239,7 @@ func step() -> void:
 	_hatch_queued()
 	_update_weather()
 	field.step(map.blocked)
-	_update_ants(tick % PHASES)
+	_loop.run(self, tick % PHASES)
 	if tick % ENEMY_EVERY_TICKS == 0:
 		_update_enemies()
 	if tick % OUTCOME_EVERY_TICKS == 0:
@@ -236,11 +249,11 @@ func step() -> void:
 
 
 func _next_random() -> float:
-	_random = (_random * 1103515245 + 12345) & 0x7fffffff
-	return float(_random) * RANDOM_SCALE
+	random_state = (random_state * 1103515245 + 12345) & 0x7fffffff
+	return float(random_state) * AntLoop.RANDOM_SCALE
 
 
-func _add_event(kind: int, at_x: float, at_y: float) -> void:
+func add_event(kind: int, at_x: float, at_y: float) -> void:
 	if events.size() < MAX_EVENTS:
 		events.append(float(kind))
 		events.append(at_x)
@@ -274,27 +287,37 @@ func _update_weather() -> void:
 		return
 	if not map.flooded:
 		return
-	_add_event(EVENT_FLOOD, float(map.nest.x), float(map.nest.y))
+	add_event(EVENT_FLOOD, float(map.nest.x), float(map.nest.y))
 	field.clear_where(map.terrain, WorldMap.FLOODPLAIN)
 	for index: int in count:
 		if alive[index] == 0:
 			continue
 		if map.blocked[int(y[index]) * WorldMap.W + int(x[index])] != 0:
-			_kill_ant(index)
+			kill_ant(index, DeathCause.DROWNED)
 
 
-func _kill_ant(index: int) -> void:
+func kill_ant(index: int, cause: DeathCause) -> void:
 	alive[index] = 0
+	crowd[int(y[index]) * WorldMap.W + int(x[index])] -= 1
+	deaths_by[cause] += 1
 	alive_count -= 1
 	deaths += 1
 	_free.append(index)
-	_add_event(EVENT_ANT_DIED, x[index], y[index])
+	add_event(EVENT_ANT_DIED, x[index], y[index])
 
 
-func _deliver(at_x: float, at_y: float) -> void:
+## One ant eats at the nest. A piece of food feeds several.
+func eat_meal() -> void:
+	_meals += 1
+	if _meals >= MEALS_PER_FOOD:
+		_meals = 0
+		stock -= 1
+
+
+func deliver(at_x: float, at_y: float) -> void:
 	stock += 1
 	delivered += 1
-	_add_event(EVENT_DELIVER, at_x, at_y)
+	add_event(EVENT_DELIVER, at_x, at_y)
 	if def.brood_cost <= 0:
 		return
 	_brood_progress += 1
@@ -302,7 +325,7 @@ func _deliver(at_x: float, at_y: float) -> void:
 		_brood_progress = 0
 		hatched += 1
 		_queued[RuleSet.WORKER] += 1
-		_add_event(EVENT_HATCH, float(map.nest.x), float(map.nest.y))
+		add_event(EVENT_HATCH, float(map.nest.x), float(map.nest.y))
 
 
 func _update_enemies() -> void:
@@ -310,11 +333,11 @@ func _update_enemies() -> void:
 	var taken: int = enemies.step(tick, map, stock)
 	if enemies.count > before:
 		var last: int = enemies.count - 1
-		_add_event(EVENT_ENEMY_ARRIVED, enemies.x[last], enemies.y[last])
+		add_event(EVENT_ENEMY_ARRIVED, enemies.x[last], enemies.y[last])
 	if taken > 0:
 		stock -= taken
 		stolen += taken
-		_add_event(EVENT_STOLEN, float(map.nest.x), float(map.nest.y))
+		add_event(EVENT_STOLEN, float(map.nest.x), float(map.nest.y))
 
 
 ## Sandbox: a new food pile appears somewhere on open ground.
@@ -342,220 +365,3 @@ func _check_outcome() -> void:
 		lose_reason = LoseReason.EXTINCT
 	if lose_reason != LoseReason.NONE:
 		outcome = Outcome.LOST
-
-
-func _update_ants(phase: int) -> void:
-	var w: int = WorldMap.W
-	var scents: PackedFloat32Array = field.data
-	var blocked: PackedByteArray = map.blocked
-	var terrain: PackedByteArray = map.terrain
-	var food_near: PackedInt32Array = map.food_near
-	var home_angle: PackedFloat32Array = map.home_angle
-	var home_dist: PackedInt32Array = map.home_dist
-	var cards: PackedInt32Array = rules.data
-	var smell_min: float = SMELL_THRESHOLD / field.scale
-	var deposit: float = DEPOSIT / field.scale
-	var cap: float = FIELD_CAP / field.scale
-	var has_enemies: bool = enemies.alive_count > 0
-	var enemy_grid: PackedInt32Array = enemies.grid
-	var enemy_x: PackedFloat32Array = enemies.x
-	var enemy_y: PackedFloat32Array = enemies.y
-	var hunger: bool = def.hunger
-	var hunger_step: float = 1.0 / float(maxi(def.energy_seconds, 1) * 15)
-	var stock_low: bool = stock < def.stock_low_limit
-	var mood_tick: int = tick >> 8
-	var rain: bool = storm
-	var random: int = _random
-	for i: int in range(phase, count, PHASES):
-		if alive[i] == 0:
-			continue
-		var ax: float = x[i]
-		var ay: float = y[i]
-		var angle: float = heading[i]
-		var cell: int = int(ay) * w + int(ax)
-		var load: int = carrying[i]
-		var kind: int = caste[i]
-		var roll: float = 0.0
-
-		var enemy: int = -1
-		var enemy_dx: float = 0.0
-		var enemy_dy: float = 0.0
-		var enemy_gap: float = 1000000.0
-		if has_enemies:
-			var slot: int = enemy_grid[(int(ay) >> 2) * 24 + (int(ax) >> 2)]
-			if slot > 0:
-				enemy = slot - 1
-				enemy_dx = enemy_x[enemy] - ax
-				enemy_dy = enemy_y[enemy] - ay
-				enemy_gap = enemy_dx * enemy_dx + enemy_dy * enemy_dy
-				if enemy_gap < BITE_REACH_SQUARED:
-					random = (random * 1103515245 + 12345) & 0x7fffffff
-					if float(random) * RANDOM_SCALE < EnemySwarm.BITE_CHANCE[enemies.kind[enemy]]:
-						if hp[i] <= 1:
-							_kill_ant(i)
-							continue
-						hp[i] -= 1
-
-		var fuel: float = 1.0
-		if hunger:
-			fuel = energy[i] - hunger_step
-			if fuel < EAT_BELOW and stock > 0 and home_dist[cell] <= 2:
-				fuel = 1.0
-				_meals += 1
-				if _meals >= MEALS_PER_FOOD:
-					_meals = 0
-					stock -= 1
-			if fuel <= 0.0:
-				_kill_ant(i)
-				continue
-			energy[i] = fuel
-
-		var action: int = 0
-		var marker: int = 0
-		var chosen: int = NO_RULE
-		var base: int = kind * 24
-		for rule: int in 6:
-			var at: int = base + rule * 4
-			var rule_action: int = cards[at + 2]
-			if rule_action == 0:
-				continue
-			var holds: bool = true
-			for which: int in 2:
-				var card: int = cards[at + which]
-				if card == 0:
-					continue
-				if card == 1:
-					holds = load == 1
-				elif card == 2:
-					holds = load == 0
-				elif card == 3:
-					holds = food_near[cell] >= 0
-				elif card == 4:
-					holds = home_dist[cell] <= 2
-				elif card <= 7:
-					holds = scents[cell * 3 + card - 5] > smell_min
-				elif card == 8:
-					holds = enemy_gap < SEE_ENEMY_SQUARED
-				elif card == 9:
-					holds = hunger and fuel < HUNGRY_BELOW
-				elif card == 10:
-					holds = ((i * 7919 + (mood_tick + i) * 104729) & 1023) < 256
-				elif card == 11:
-					holds = stock_low
-				else:
-					holds = rain
-				if not holds:
-					break
-			if holds:
-				action = rule_action
-				marker = cards[at + 3]
-				chosen = rule
-				break
-
-		var moves: bool = true
-		var wary: bool = false
-		if action == 20:
-			random = (random * 1103515245 + 12345) & 0x7fffffff
-			angle += (float(random) * RANDOM_SCALE - 0.5) * WANDER_TURN
-		elif action == 23:
-			random = (random * 1103515245 + 12345) & 0x7fffffff
-			angle = home_angle[cell] + (float(random) * RANDOM_SCALE - 0.5) * 0.5
-			# An ant on its way home never steps onto ground that is about to flood.
-			wary = rain
-		elif action >= 24 and action <= 26:
-			var channel: int = action - 24
-			var ahead_x: float = cos(angle) * SENSE_DISTANCE
-			var ahead_y: float = sin(angle) * SENSE_DISTANCE
-			var front: float = scents[(int(ay + ahead_y) * w + int(ax + ahead_x)) * 3 + channel]
-			var side_x: float = ahead_x * SENSE_COS + ahead_y * SENSE_SIN
-			var side_y: float = ahead_y * SENSE_COS - ahead_x * SENSE_SIN
-			var left: float = scents[(int(ay + side_y) * w + int(ax + side_x)) * 3 + channel]
-			side_x = ahead_x * SENSE_COS - ahead_y * SENSE_SIN
-			side_y = ahead_y * SENSE_COS + ahead_x * SENSE_SIN
-			var right: float = scents[(int(ay + side_y) * w + int(ax + side_x)) * 3 + channel]
-			random = (random * 1103515245 + 12345) & 0x7fffffff
-			roll = float(random) * RANDOM_SCALE - 0.5
-			if front >= left and front >= right:
-				angle += roll * (0.25 if front > smell_min else WANDER_TURN)
-			elif left > right:
-				angle -= FOLLOW_TURN + roll * 0.2
-			else:
-				angle += FOLLOW_TURN + roll * 0.2
-		elif action == 21:
-			var target: int = food_near[cell]
-			if load != 0 or target < 0:
-				random = (random * 1103515245 + 12345) & 0x7fffffff
-				angle += (float(random) * RANDOM_SCALE - 0.5) * WANDER_TURN
-			else:
-				@warning_ignore("integer_division")
-				var food_dy: float = float(target / w) + 0.5 - ay
-				var food_dx: float = float(target % w) + 0.5 - ax
-				if food_dx * food_dx + food_dy * food_dy < GRAB_REACH_SQUARED:
-					if map.take_food(target):
-						load = 1
-						carrying[i] = 1
-						angle += PI
-						moves = false
-						_add_event(EVENT_PICKUP, ax, ay)
-				else:
-					angle = atan2(food_dy, food_dx)
-		elif action == 22:
-			moves = false
-			if load != 0:
-				load = 0
-				carrying[i] = 0
-				angle += PI
-				if home_dist[cell] <= 2:
-					_deliver(ax, ay)
-				else:
-					map.add_food(cell)
-		elif action == 27:
-			if enemy_gap < ATTACK_REACH_SQUARED:
-				moves = false
-				angle = atan2(enemy_dy, enemy_dx)
-				if enemies.hit(enemy, DAMAGE[kind]):
-					kills += 1
-					_add_event(EVENT_ENEMY_DIED, enemy_x[enemy], enemy_y[enemy])
-					has_enemies = enemies.alive_count > 0
-			elif enemy_gap < SEE_ENEMY_SQUARED:
-				angle = atan2(enemy_dy, enemy_dx)
-			else:
-				random = (random * 1103515245 + 12345) & 0x7fffffff
-				angle += (float(random) * RANDOM_SCALE - 0.5) * WANDER_TURN
-		elif action == 28:
-			random = (random * 1103515245 + 12345) & 0x7fffffff
-			roll = float(random) * RANDOM_SCALE - 0.5
-			if enemy_gap < SEE_ENEMY_SQUARED:
-				angle = atan2(-enemy_dy, -enemy_dx) + roll
-			else:
-				angle += roll * WANDER_TURN
-		else:
-			moves = false
-
-		previous_x[i] = ax
-		previous_y[i] = ay
-		if moves:
-			var next_x: float = ax + cos(angle) * SPEED
-			var next_y: float = ay + sin(angle) * SPEED
-			var next_cell: int = int(next_y) * w + int(next_x)
-			if blocked[next_cell] != 0 or (wary and terrain[next_cell] == 2 and terrain[cell] == 0):
-				random = (random * 1103515245 + 12345) & 0x7fffffff
-				angle += PI * 0.5 + float(random) * RANDOM_SCALE * PI
-			else:
-				x[i] = next_x
-				y[i] = next_y
-				cell = next_cell
-		heading[i] = angle
-
-		# A fresh streak of the same rule starts with a strong scent that then fades, so a
-		# trail is strongest where the ant began laying it. The scent goes where the ant
-		# now stands, so an ant that reacts to a scent by laying it keeps smelling it.
-		var scent: float = charge[i] if chosen == rule_of[i] else 1.0
-		if marker != 0 and home_dist[cell] > 2:
-			var index: int = cell * 3 + marker - 40
-			var stored: float = scents[index] + deposit * scent
-			scents[index] = stored if stored < cap else cap
-		charge[i] = scent * CHARGE_DECAY
-		rule_of[i] = chosen
-		rule_hits[kind * 7 + (chosen if chosen < 6 else 6)] += 1
-	_random = random

@@ -39,6 +39,9 @@ func _process(_delta: float) -> bool:
 
 func _bench() -> void:
 	var def: ScenarioDef = Scenarios.sandbox()
+	var built: int = Time.get_ticks_usec()
+	WorldMap.build(def, SimRng.new(1))
+	print("BENCH map build: %.1f ms" % (float(Time.get_ticks_usec() - built) / 1000.0))
 	var sim: ColonySim = ColonySim.new(def, def.starting_rules())
 	sim.spawn_per_tick = 50
 	sim.queue_ants(RuleSet.WORKER, 1710)

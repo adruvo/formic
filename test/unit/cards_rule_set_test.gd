@@ -151,15 +151,18 @@ func test_load_array_skips_garbage_and_locked_slots() -> void:
 	assert_int(rules.card_count()).is_equal(2)
 
 
-func test_colony_code_round_trip_and_bad_codes() -> void:
-	var rules: RuleSet = Scenarios.by_id("storm").solved_rules()
-	var code: String = rules.to_code()
-	assert_str(code).starts_with(RuleSet.CODE_PREFIX)
+func test_apply_shared_respects_locks_cards_and_castes() -> void:
+	var board: RuleSet = RuleSet.new()
+	board.preset(W, 0, RuleSet.SLOT_ACTION, Cards.A_GRAB, true)
+	board.place(W, 5, RuleSet.SLOT_ACTION, Cards.A_WANDER)
 	var other: RuleSet = RuleSet.new()
-	assert_bool(other.load_code("  " + code + "\n")).is_true()
-	assert_array(Array(other.data)).is_equal(Array(rules.data))
-	var before: Array = Array(other.data)
-	assert_bool(other.load_code("hello")).is_false()
-	assert_bool(other.load_code(RuleSet.CODE_PREFIX + "AAAA")).is_false()
-	assert_bool(other.load_code(RuleSet.CODE_PREFIX + "!!!!")).is_false()
-	assert_array(Array(other.data)).is_equal(before)
+	other.place(W, 0, RuleSet.SLOT_ACTION, Cards.A_FLEE)
+	other.place(W, 1, RuleSet.SLOT_ACTION, Cards.A_GO_HOME)
+	other.place(W, 2, RuleSet.SLOT_ACTION, Cards.A_ATTACK)
+	other.place(S, 0, RuleSet.SLOT_ACTION, Cards.A_GO_HOME)
+	var allowed: PackedInt32Array = [Cards.A_GO_HOME, Cards.A_WANDER]
+	assert_int(board.apply_shared(other, allowed, 1)).is_equal(3)
+	assert_int(board.card_at(W, 0, RuleSet.SLOT_ACTION)).is_equal(Cards.A_GRAB)
+	assert_int(board.card_at(W, 1, RuleSet.SLOT_ACTION)).is_equal(Cards.A_GO_HOME)
+	assert_int(board.card_count()).is_equal(2)
+	assert_int(board.apply_shared(board.copy(), allowed, 1)).is_equal(0)

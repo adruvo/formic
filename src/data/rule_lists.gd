@@ -1,0 +1,73 @@
+class_name RuleLists
+extends RefCounted
+## Builds flat [caste, rule, slot, card] lists for the scenario table.
+
+const W: int = RuleSet.WORKER
+const S: int = RuleSet.SOLDIER
+
+
+## One rule as a flat list, empty slots are left out.
+static func rule(
+	caste: int, row: int, when_a: int, when_b: int, action: int, marker: int = Cards.NONE
+) -> PackedInt32Array:
+	var list: PackedInt32Array = PackedInt32Array()
+	var slots: PackedInt32Array = [when_a, when_b, action, marker]
+	for slot: int in RuleSet.STRIDE:
+		if slots[slot] != Cards.NONE:
+			list.append_array(PackedInt32Array([caste, row, slot, slots[slot]]))
+	return list
+
+
+static func grab(row: int) -> PackedInt32Array:
+	return rule(W, row, Cards.C_SEES_FOOD, Cards.C_NOT_CARRYING, Cards.A_GRAB)
+
+
+static func drop(row: int) -> PackedInt32Array:
+	return rule(W, row, Cards.C_CARRYING, Cards.C_AT_NEST, Cards.A_DROP)
+
+
+## Carry food home and leave trail A.
+static func homeward(row: int) -> PackedInt32Array:
+	return rule(W, row, Cards.C_CARRYING, Cards.NONE, Cards.A_GO_HOME, Cards.M_LAY_A)
+
+
+## The complete forager program starting at a rule index.
+static func forager(first: int, trail: bool) -> PackedInt32Array:
+	var marker: int = Cards.M_LAY_A if trail else Cards.NONE
+	return (
+		grab(first)
+		+ drop(first + 1)
+		+ rule(W, first + 2, Cards.C_CARRYING, Cards.NONE, Cards.A_GO_HOME, marker)
+		+ rule(W, first + 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
+		+ rule(W, first + 4, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+	)
+
+
+## Soldiers that fight what they see and patrol the food trail.
+static func guard() -> PackedInt32Array:
+	return (
+		rule(S, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
+		+ rule(S, 2, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
+		+ rule(S, 3, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+	)
+
+
+## The cards every later scenario offers, plus the ones named.
+static func campaign_cards(extra: PackedInt32Array) -> PackedInt32Array:
+	var list: PackedInt32Array = [
+		Cards.C_CARRYING,
+		Cards.C_NOT_CARRYING,
+		Cards.C_SEES_FOOD,
+		Cards.C_AT_NEST,
+		Cards.C_SMELLS_A,
+		Cards.C_CHANCE,
+		Cards.A_WANDER,
+		Cards.A_GRAB,
+		Cards.A_DROP,
+		Cards.A_GO_HOME,
+		Cards.A_FOLLOW_A,
+		Cards.M_LAY_A,
+	]
+	list.append_array(extra)
+	list.sort()
+	return list

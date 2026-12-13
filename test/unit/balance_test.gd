@@ -29,6 +29,9 @@ func _check(id: String) -> void:
 	assert_int(wins).is_equal(SEEDS.size())
 	# The solution is a fair par: on average it is inside one and a half par times.
 	assert_float(total_seconds / float(maxi(wins, 1))).is_less(float(def.par_time) * 1.5)
+	# The failure of the untouched board has a concrete explanation.
+	var lost: ColonySim = _play(def, def.starting_rules(), SEEDS[0])
+	assert_array(["DIAG_SLOW", "DIAG_CLOSE"]).not_contains([ColonyDiagnosis.of(lost).key])
 	var cards: int = def.solved_rules().card_count()
 	assert_int(ScenarioScore.stars(def, true, 9999.0, cards)).is_equal(2)
 
@@ -37,20 +40,36 @@ func test_crumbs() -> void:
 	_check("crumbs")
 
 
+func test_homeward() -> void:
+	_check("homeward")
+
+
 func test_highway() -> void:
 	_check("highway")
+
+
+func test_scent() -> void:
+	_check("scent")
+
+
+func test_order() -> void:
+	_check("order")
+
+
+func test_twoifs() -> void:
+	_check("twoifs")
 
 
 func test_road() -> void:
 	_check("road")
 
 
-func test_scratch() -> void:
-	_check("scratch")
-
-
 func test_beetles() -> void:
 	_check("beetles")
+
+
+func test_restless() -> void:
+	_check("restless")
 
 
 func test_alarm() -> void:
@@ -63,6 +82,16 @@ func test_haul() -> void:
 
 func test_storm() -> void:
 	_check("storm")
+
+
+func test_scratch() -> void:
+	_check("scratch")
+
+
+func test_every_scenario_is_checked_here() -> void:
+	var source: String = FileAccess.get_file_as_string("res://test/unit/balance_test.gd")
+	for id: String in Scenarios.ids():
+		assert_str(source).contains('_check("%s")' % id)
 
 
 func test_first_scenario_is_won_inside_two_minutes() -> void:

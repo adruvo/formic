@@ -3,7 +3,6 @@ extends Control
 ## while it runs and ends with the result overlay. All rules live in src/sim.
 
 const SPEEDS: PackedInt32Array = [0, 1, 4, 16]
-const FRAME_BUDGET_USEC: int = 9000
 const HUD_EVERY_SECONDS: float = 0.12
 const ACTIVITY_EVERY_SECONDS: float = 0.4
 const PICK_REACH: float = 3.0
@@ -18,9 +17,13 @@ var _accumulator: float = 0.0
 var _hud_timer: float = 0.0
 var _activity_timer: float = 0.0
 var _deliver_quiet: float = 0.0
+var _asked_ticks: int = 0
+var _was_running: bool = false
+var _trail_heard: bool = false
 var _finished: bool = false
 var _leaving: bool = false
 var _pause_menu: PauseMenu
+var _share: ShareDialog
 var _result: ResultOverlay
 var _shake: ScreenShake = ScreenShake.new()
 
@@ -28,16 +31,9 @@ var _content: MarginContainer
 var _world: WorldView
 var _panel: RulesPanel
 var _hand: HintHand
-var _title: Label
-var _food_label: Label
-var _food_bar: ProgressBar
-var _time_label: Label
-var _ants_label: Label
-var _loss_label: Label
-var _status_chip: PanelContainer
-var _strip: Label
-var _speed_buttons: Array[Button] = []
-var _hints: HintBar
+var _hud: GameHud
+var _runner: SimRunner = SimRunner.new()
+var _ladder: HintLadder
 
 
 func _ready() -> void:
@@ -50,8 +46,10 @@ func _ready() -> void:
 	_panel.setup(rules, def)
 	_panel.rules_changed.connect(_on_rules_changed)
 	_panel.caste_changed.connect(_on_caste_changed)
-	_world.gui_input.connect(_on_world_input)
-	_title.text = def.title_key
+	_panel.share_pressed.connect(open_share)
+	_runner.after_steps = _world.write_ants
+	_ladder = HintLadder.new(def)
+	_ladder.update(rules)
 	_set_speed(1)
 	_update_hud()
 	_update_hint()
@@ -61,19 +59,11 @@ func _ready() -> void:
 	Juice.fade_in(_content, 0.3)
 
 
+## The sim may run on a worker thread between two frames. finish() comes first, so the rest
+## of the frame reads a sim that stands still; the next batch starts at the very end.
 func _process(delta: float) -> void:
-	var speed: int = SPEEDS[_speed_index]
-	if speed > 0 and sim.outcome == ColonySim.Outcome.RUNNING:
-		_accumulator += delta * float(ColonySim.TICKS_PER_SECOND * speed)
-		var ticks: int = mini(int(_accumulator), speed * 4)
-		_accumulator -= float(ticks)
-		var started: int = Time.get_ticks_usec()
-		for done: int in ticks:
-			sim.step()
-			if done % 4 == 3 and Time.get_ticks_usec() - started > FRAME_BUDGET_USEC:
-				_accumulator = 0.0
-				break
-		_world.tick_alpha = clampf(_accumulator, 0.0, 1.0)
+	_runner.finish()
+	_runner.measure(_runner.steps_done() if _was_running else 0, delta)
 	_handle_events(delta)
 	_shake.strength = Settings.data.screen_shake
 	_world.shake_offset = _shake.update(delta)
@@ -85,15 +75,38 @@ func _process(delta: float) -> void:
 	_activity_timer -= delta
 	if _activity_timer <= 0.0:
 		_activity_timer = ACTIVITY_EVERY_SECONDS
-		_panel.set_activity(sim.take_rule_hits())
-	if sim.outcome != ColonySim.Outcome.RUNNING and not _finished:
-		_finish()
+		_show_activity()
+	_world.refresh(delta)
+	_was_running = false
+	if sim.outcome != ColonySim.Outcome.RUNNING:
+		if not _finished:
+			_finish()
+		return
+	var chosen: int = SPEEDS[_speed_index]
+	if chosen == 0:
+		return
+	if _ladder.advance(delta):
+		_show_hint()
+	# Steps a full batch had no time for are made up later, up to a short moment.
+	_accumulator += minf(float(_asked_ticks - _runner.steps_done()), float(chosen))
+	_accumulator += delta * float(ColonySim.TICKS_PER_SECOND * chosen)
+	_asked_ticks = mini(int(_accumulator), chosen * 2)
+	_accumulator = minf(_accumulator - float(_asked_ticks), 1.0)
+	_world.tick_alpha = clampf(_accumulator, 0.0, 1.0)
+	_was_running = true
+	_runner.start(sim, _asked_ticks)
+
+
+func _exit_tree() -> void:
+	_runner.finish()
 
 
 ## Game keys are read before the focused control, because Space and Tab would otherwise
 ## be taken by it (accept and focus-next).
 func _input(event: InputEvent) -> void:
-	if _pause_menu != null or _result != null or _leaving:
+	# Anything the player does may read or change the sim and its rules.
+	_runner.finish()
+	if _pause_menu != null or _share != null or _result != null or _leaving:
 		return
 	var used: bool = true
 	if event.is_action_pressed(&"run_stop"):
@@ -104,6 +117,8 @@ func _input(event: InputEvent) -> void:
 		_set_speed(maxi(_speed_index - 1, 0))
 	elif event.is_action_pressed(&"restart"):
 		restart()
+	elif event.is_action_pressed(&"hint"):
+		ask_hint()
 	elif event.is_action_pressed(&"switch_caste") and def.uses_soldiers:
 		_panel.show_caste(1 - _panel.caste_shown)
 	else:
@@ -113,7 +128,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _pause_menu != null or _result != null:
+	if _pause_menu != null or _share != null or _result != null:
 		return
 	if event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
@@ -148,6 +163,11 @@ func result() -> ResultOverlay:
 
 ## Starts the scenario again with the rules that are on the board.
 func restart() -> void:
+	_runner.finish()
+	_runner.reset_meter()
+	_asked_ticks = 0
+	_was_running = false
+	_trail_heard = false
 	sim = ColonySim.new(def, rules)
 	_finished = false
 	_accumulator = 0.0
@@ -159,14 +179,64 @@ func restart() -> void:
 
 
 func open_pause() -> void:
-	if _pause_menu != null or _result != null or _leaving or SceneRouter.is_transitioning:
+	var busy: bool = _pause_menu != null or _share != null or _result != null or _leaving
+	if busy or SceneRouter.is_transitioning:
 		return
-	get_tree().paused = true
+	_halt()
 	Events.pause_changed.emit(true)
 	_pause_menu = PauseMenu.new()
 	_pause_menu.resumed.connect(_on_resumed)
 	_pause_menu.menu_requested.connect(_leave.bind(false))
 	UiOverlay.open(_content, _pause_menu, self)
+
+
+## Copy or load a colony code. The board changes only when a valid code is loaded.
+func open_share() -> void:
+	if _pause_menu != null or _share != null or _result != null or _leaving:
+		return
+	_halt()
+	_share = ShareDialog.new()
+	_share.rules = rules
+	_share.def = def
+	_share.loaded.connect(load_shared)
+	_share.closed.connect(_on_share_closed)
+	UiOverlay.open(_content, _share, self)
+
+
+func share_dialog() -> ShareDialog:
+	return _share
+
+
+func load_shared(other: RuleSet) -> void:
+	rules.apply_shared(other, def.cards, RuleSet.CASTES if def.uses_soldiers else 1)
+	_panel.refresh()
+	_on_rules_changed()
+	Audio.play_ui(&"card_snap")
+
+
+## More help with the next step: first words, then the slot, then the card.
+func ask_hint() -> void:
+	if _ladder.ask():
+		Audio.play_ui(&"trail")
+		_show_hint()
+	else:
+		Audio.play_ui(&"ui_error")
+
+
+func hint_ladder() -> HintLadder:
+	return _ladder
+
+
+## Stops the world for an overlay.
+func _halt() -> void:
+	_runner.finish()
+	get_tree().paused = true
+	Audio.set_ambience(0.35, 0.0, 0.0)
+
+
+func _on_share_closed() -> void:
+	_share = null
+	get_tree().paused = false
 
 
 func _on_resumed() -> void:
@@ -177,6 +247,8 @@ func _on_resumed() -> void:
 
 func _leave(to_next: bool) -> void:
 	_leaving = true
+	_runner.finish()
+	Audio.set_ambience(0.35, 0.0, 0.0)
 	ColonyProgress.save_rules(Save.data, def.id, rules)
 	Save.save_game()
 	var next: ScenarioDef = GameSession.next()
@@ -195,14 +267,17 @@ func _set_speed(index: int) -> void:
 	_speed_index = clampi(index, 0, SPEEDS.size() - 1)
 	if _speed_index > 0:
 		_last_running_speed = _speed_index
-	for button_index: int in _speed_buttons.size():
-		_speed_buttons[button_index].set_pressed_no_signal(button_index == _speed_index)
+	_runner.reset_meter()
+	_hud.show_speed(_speed_index)
 
 
 func _on_rules_changed() -> void:
 	ColonyProgress.save_rules(Save.data, def.id, rules)
 	_update_hint()
 	_update_hud()
+	if not _trail_heard and rules.data.has(Cards.M_LAY_A):
+		_trail_heard = true
+		Audio.play_sfx(&"trail")
 
 
 func _on_caste_changed(caste: int) -> void:
@@ -210,18 +285,15 @@ func _on_caste_changed(caste: int) -> void:
 	_update_hint()
 
 
-func _on_world_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		var button: InputEventMouseButton = event
-		if button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
-			var at: Vector2 = _world.to_world(button.position)
-			var found: int = sim.nearest_ant(at.x, at.y, PICK_REACH)
-			_world.selected = found
-			if found >= 0:
-				Audio.play_ui(&"ui_hover")
-				if sim.caste[found] != _panel.caste_shown and def.uses_soldiers:
-					_panel.show_caste(sim.caste[found])
-					_world.selected = found
+func _on_ant_picked(at: Vector2) -> void:
+	var found: int = sim.nearest_ant(at.x, at.y, PICK_REACH)
+	_world.selected = found
+	if found < 0:
+		return
+	Audio.play_ui(&"ui_hover")
+	if sim.caste[found] != _panel.caste_shown and def.uses_soldiers:
+		_panel.show_caste(sim.caste[found])
+		_world.selected = found
 
 
 ## Keeps one ant inspected, so a rule row is always lit and the player sees the program run.
@@ -258,9 +330,12 @@ func _handle_events(delta: float) -> void:
 			ColonySim.EVENT_DELIVER:
 				if _deliver_quiet <= 0.0:
 					_deliver_quiet = 0.09
-					Audio.play_sfx(&"deliver", 0.12)
-					_food_label.pivot_offset = _food_label.size * 0.5
-					Juice.punch(_food_label, 0.12, 0.12)
+					# The plop climbs with the goal, so the last crumbs sound like it.
+					var climb: float = sim.food_goal_progress() * 0.5 if def.goal_food > 0 else 0.0
+					Audio.play_sfx(&"deliver", 0.06, 0.9 + climb)
+					var label: Label = _hud.food_label()
+					label.pivot_offset = label.size * 0.5
+					Juice.punch(label, 0.12, 0.12)
 			ColonySim.EVENT_ENEMY_DIED:
 				Audio.play_sfx(&"crunch", 0.1)
 				_shake.add_trauma(0.5)
@@ -275,80 +350,92 @@ func _handle_events(delta: float) -> void:
 
 
 func _update_hud() -> void:
-	if def.goal_food > 0:
-		_food_label.text = "%d / %d" % [sim.stock, def.goal_food]
-		_food_bar.value = sim.food_goal_progress() * 100.0
-	else:
-		_food_label.text = str(sim.stock)
-		_food_bar.value = 100.0
-	var now: int = int(sim.seconds())
-	if def.time_limit > 0:
-		_time_label.text = "%s / %s" % [_clock(now), _clock(def.time_limit)]
-		var late: bool = now > def.time_limit - 30
-		_time_label.add_theme_color_override(
-			&"font_color", Palette.negative() if late else Palette.TEXT
-		)
-	else:
-		_time_label.text = _clock(now)
-	_ants_label.text = str(sim.colony_size())
-	var parts: PackedStringArray = PackedStringArray()
-	if def.max_deaths > 0:
-		parts.append(tr("HUD_LOSSES").format({"count": sim.deaths, "limit": def.max_deaths}))
-	if def.goal_kills > 0:
-		parts.append(tr("HUD_KILLS").format({"count": sim.kills, "goal": def.goal_kills}))
-	var to_flood: int = sim.seconds_to_flood()
-	if sim.map.flooded:
-		parts.append(tr("HUD_FLOOD"))
-	elif to_flood >= 0:
-		parts.append(tr("HUD_FLOOD_IN").format({"seconds": to_flood}))
-	_loss_label.text = "   ".join(parts)
-	_status_chip.visible = not parts.is_empty()
+	_hud.update_numbers(sim)
+	_hud.show_real_speed(SPEEDS[_speed_index], _runner.measured_speed())
 
 
-func _clock(total: int) -> String:
-	@warning_ignore("integer_division")
-	return "%d:%02d" % [total / 60, total % 60]
+## Rule meters, and the ambience that follows what the ants do.
+func _show_activity() -> void:
+	var hits: PackedInt32Array = sim.take_rule_hits()
+	_panel.set_activity(hits)
+	var total: int = 0
+	var on_trail: int = 0
+	for index: int in hits.size():
+		total += hits[index]
+		@warning_ignore("integer_division")
+		var caste: int = index / ColonySim.HIT_STRIDE
+		var rule: int = index % ColonySim.HIT_STRIDE
+		if Cards.channel(rules.card_at(caste, rule, RuleSet.SLOT_ACTION)) >= 0:
+			on_trail += hits[index]
+	var feet: float = 0.0
+	if total > 0:
+		feet = 0.08 + 0.5 * sqrt(float(sim.alive_count) / 2000.0) * (0.7 + 0.3 * _world.camera.zoom)
+	Audio.set_ambience(0.7, feet, 0.4 * float(on_trail) / float(maxi(total, 1)))
 
 
-## Points the ghost hand at the next tutorial step that is not done yet.
+## Looks at the board and shows the help for the next open step.
 func _update_hint() -> void:
-	var text: String = def.brief_key
+	_ladder.update(rules)
+	_show_hint()
+
+
+func _show_hint() -> void:
 	_hand.point(null, null, Cards.NONE)
 	_panel.hint_card = Cards.NONE
-	for step: int in def.hint_count():
-		var at: int = step * 4
-		var caste: int = def.hints[at]
-		var card: int = def.hints[at + 3]
-		if rules.card_at(caste, def.hints[at + 1], def.hints[at + 2]) == card:
-			continue
-		text = def.hint_key()
-		var from: Control = _panel.tray_tile(card)
-		var to: Control = _panel.slot_tile(def.hints[at + 1], def.hints[at + 2])
-		if caste != _panel.caste_shown:
-			to = _panel.find_child("Tab%d" % caste, true, false)
-			_hand.point(to, to, Cards.NONE)
-		else:
-			_hand.point(from, to, card)
-			_panel.hint_card = card
-			_panel.hint_slot = Vector2i(def.hints[at + 1], def.hints[at + 2])
-		break
-	_strip.text = text
+	var level: HintLadder.Level = _ladder.level
+	var can_help: bool = level != HintLadder.Level.NONE and level != HintLadder.Level.CARD
+	var moves: bool = _ladder.kind == HintLadder.Kind.MOVE_UP
+	var values: Dictionary = {"rule": _ladder.rule + 1}
+	var text: String = tr(def.brief_key)
+	if level == HintLadder.Level.NUDGE or (level != HintLadder.Level.NONE and def.hint_level == 3):
+		text = tr(def.hint_key())
+	elif level == HintLadder.Level.SLOT:
+		text = tr("HINT_MOVE_SLOT" if moves else "HINT_SLOT").format(values)
+	elif level == HintLadder.Level.CARD:
+		values["card"] = tr(Cards.name_key(_ladder.card))
+		text = tr("HINT_MOVE_CARD" if moves else "HINT_CARD").format(values)
+	_hud.show_text(text, can_help)
+	if level < HintLadder.Level.SLOT:
+		return
+	if _ladder.caste != _panel.caste_shown:
+		var tab: Button = _panel.tab_button(_ladder.caste)
+		_hud.show_text(tr("HINT_TAB"), can_help)
+		_hand.point(tab, tab, Cards.NONE)
+		return
+	var target: Control = _panel.slot_tile(_ladder.rule, _ladder.slot)
+	if moves:
+		target = _panel.up_button(_ladder.rule)
+	if level == HintLadder.Level.SLOT or moves:
+		_hand.point(target, target, Cards.NONE)
+		return
+	_hand.point(_panel.tray_tile(_ladder.card), target, _ladder.card)
+	_panel.hint_card = _ladder.card
+	_panel.hint_slot = Vector2i(_ladder.rule, _ladder.slot)
+
+
+func _diagnosis() -> String:
+	var found: ColonyDiagnosis = ColonyDiagnosis.of(sim)
+	return tr(found.key).format(found.values)
 
 
 func _finish() -> void:
 	_finished = true
+	_update_hud()
 	var won: bool = sim.outcome == ColonySim.Outcome.WON
 	var seconds: int = int(sim.seconds())
 	var cards: int = rules.card_count()
 	var stars: int = ScenarioScore.stars(def, won, float(seconds), cards)
 	var gain: int = 0
+	if not won:
+		_ladder.count_loss()
+		_show_hint()
 	ColonyProgress.save_rules(Save.data, def.id, rules)
 	if won:
 		gain = ColonyProgress.record_win(Save.data, def.id, stars, cards, seconds)
 	Save.save_game()
 	Audio.play_sfx(&"hatch" if won else &"lose")
 	_shake.add_trauma(0.35)
-	get_tree().paused = true
+	_halt()
 	_result = ResultOverlay.new()
 	_result.def = def
 	_result.won = won
@@ -358,6 +445,7 @@ func _finish() -> void:
 	_result.deaths = sim.deaths
 	_result.jelly_gain = gain
 	_result.lose_reason = sim.lose_reason
+	_result.diagnosis = "" if won else _diagnosis()
 	_result.has_next = GameSession.next() != null or Platform.entitlements.is_demo()
 	_result.retry_requested.connect(_on_result_retry)
 	_result.map_requested.connect(_on_result_leave.bind(false))
@@ -413,140 +501,18 @@ func _build() -> void:
 	var split: HBoxContainer = HBoxContainer.new()
 	split.add_theme_constant_override(&"separation", 16)
 	_content.add_child(split)
-	var left: VBoxContainer = VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override(&"separation", 8)
-	split.add_child(left)
-	left.add_child(_build_top_bar())
-	_world = WorldView.new()
-	_world.name = "World"
-	_world.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(_world)
-	_status_chip = PanelContainer.new()
-	_status_chip.name = "Status"
-	_status_chip.theme_type_variation = &"RowPanel"
-	_status_chip.z_index = 20
-	_status_chip.position = Vector2(34.0, 30.0)
-	_status_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_world.add_child(_status_chip)
-	_loss_label = Label.new()
-	_loss_label.theme_type_variation = &"HudLabel"
-	_loss_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_status_chip.add_child(_loss_label)
-	_strip = Label.new()
-	_strip.name = "Strip"
-	_strip.theme_type_variation = &"AccentLabel"
-	_strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_strip.custom_minimum_size = Vector2(0.0, 84.0)
-	_strip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	left.add_child(_strip)
-	left.add_child(_build_bottom_bar())
+	_hud = GameHud.new()
+	split.add_child(_hud)
+	_hud.build(def, SPEEDS)
+	_hud.speed_chosen.connect(_set_speed)
+	_hud.restart_pressed.connect(restart)
+	_hud.pause_pressed.connect(open_pause)
+	_hud.hint_pressed.connect(ask_hint)
+	_world = _hud.world
+	_hud.controls.picked.connect(_on_ant_picked)
 	_panel = RulesPanel.new()
 	_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	split.add_child(_panel)
 	_hand = HintHand.new()
 	_hand.name = "HintHand"
 	add_child(_hand)
-
-
-func _build_top_bar() -> Control:
-	var bar: HBoxContainer = HBoxContainer.new()
-	bar.add_theme_constant_override(&"separation", 12)
-	_title = Label.new()
-	_title.theme_type_variation = &"SubHeaderLabel"
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.clip_text = true
-	bar.add_child(_title)
-	var food_chip: HBoxContainer = _chip(bar, "HUD_FOOD")
-	_food_label = _value_label(food_chip)
-	_food_bar = ProgressBar.new()
-	_food_bar.custom_minimum_size = Vector2(100.0, 18.0)
-	_food_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_food_bar.show_percentage = false
-	var back: StyleBoxFlat = StyleBoxFlat.new()
-	back.bg_color = Palette.BACKGROUND_DEEP
-	back.set_corner_radius_all(9)
-	var fill: StyleBoxFlat = StyleBoxFlat.new()
-	fill.bg_color = Palette.ACCENT
-	fill.set_corner_radius_all(9)
-	_food_bar.add_theme_stylebox_override(&"background", back)
-	_food_bar.add_theme_stylebox_override(&"fill", fill)
-	food_chip.add_child(_food_bar)
-	_time_label = _value_label(_chip(bar, "HUD_TIME"))
-	_ants_label = _value_label(_chip(bar, "HUD_ANTS"))
-	var menu: Button = Button.new()
-	menu.name = "PauseButton"
-	menu.theme_type_variation = &"SmallButton"
-	menu.text = "GAME_PAUSE"
-	menu.focus_mode = Control.FOCUS_NONE
-	menu.pressed.connect(open_pause)
-	bar.add_child(menu)
-	return bar
-
-
-func _chip(bar: Control, caption_key: String) -> HBoxContainer:
-	var chip: PanelContainer = PanelContainer.new()
-	chip.theme_type_variation = &"RowPanel"
-	var box: HBoxContainer = HBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 10)
-	chip.add_child(box)
-	if not caption_key.is_empty():
-		var caption: Label = Label.new()
-		caption.theme_type_variation = &"DimLabel"
-		caption.text = caption_key
-		box.add_child(caption)
-	bar.add_child(chip)
-	return box
-
-
-func _value_label(box: Control) -> Label:
-	var label: Label = Label.new()
-	label.theme_type_variation = &"HudLabel"
-	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	box.add_child(label)
-	return label
-
-
-func _build_bottom_bar() -> Control:
-	var bar: HBoxContainer = HBoxContainer.new()
-	bar.add_theme_constant_override(&"separation", 8)
-	var group: ButtonGroup = ButtonGroup.new()
-	var labels: PackedStringArray = ["II", "1x", "4x", "16x"]
-	for index: int in SPEEDS.size():
-		var button: Button = Button.new()
-		button.name = "Speed%d" % SPEEDS[index]
-		button.theme_type_variation = &"SmallButton"
-		button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		button.toggle_mode = true
-		button.button_group = group
-		button.text = labels[index]
-		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(72.0, 52.0)
-		button.pressed.connect(_set_speed.bind(index))
-		bar.add_child(button)
-		_speed_buttons.append(button)
-	var again: Button = Button.new()
-	again.name = "Restart"
-	again.theme_type_variation = &"SmallButton"
-	again.text = "GAME_RESTART"
-	again.focus_mode = Control.FOCUS_NONE
-	again.pressed.connect(restart)
-	bar.add_child(again)
-	_hints = HintBar.new()
-	var actions: Array[StringName] = [&"run_stop", &"speed_up", &"restart"]
-	var texts: Array[String] = ["HINT_PLAY_PAUSE", "HINT_FASTER", "HINT_RESTART"]
-	if def.uses_soldiers:
-		actions[2] = &"switch_caste"
-		texts[2] = "HINT_CASTE"
-	_hints.set_hints(actions, texts)
-	# The hints may be wider than the room that is left (long languages): clip, never push
-	# the rules panel off the screen.
-	var clip: Control = Control.new()
-	clip.clip_contents = true
-	clip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	clip.custom_minimum_size = Vector2(0.0, 52.0)
-	bar.add_child(clip)
-	clip.add_child(_hints)
-	_hints.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	return bar

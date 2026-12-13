@@ -9,8 +9,8 @@ Godot game template; all art, sound and animation are made in code.
 
 ## The first playable
 
-- **8 scenarios** as a tutorial arc: the first is solved with one card, the last needs a
-  storm drill. Every scenario teaches new cards and has three stars: goal, time, few cards.
+- **13 scenarios** as a tutorial arc: the first is solved with one card, the last starts with
+  an empty board. Every scenario teaches one idea and has three stars: goal, time, few cards.
 - **24 rule cards**: 12 conditions, 9 actions, 3 trail markers. Two castes: workers and
   soldiers, each with six rules.
 - **Programming by touch**: drag a card into a slot, or click and click, or use keyboard or
@@ -19,8 +19,11 @@ Godot game template; all art, sound and animation are made in code.
 - **Simulation**: 96 x 60 grid, three pheromone channels that evaporate and spread, food,
   rocks, beetles, raiders, hunger and floods. Deterministic from a seed, 60 ticks a second,
   pause / 1x / 4x / 16x.
+- **Hints that climb** from a nudge to the card itself, and one concrete line that says why a
+  colony failed.
+- **Colony codes**: copy a program as a short text, paste one from a friend.
 - **Sandbox** with up to 2000 ants, bought in the hatchery with stars. Ant colors too.
-- **Demo build** (feature tag `demo`): the same eight scenarios, ends with a wishlist screen.
+- **Demo build** (feature tag `demo`): the same thirteen scenarios, ends with a wishlist screen.
 - English and Slovak.
 
 ## Layout

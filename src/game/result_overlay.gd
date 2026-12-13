@@ -16,6 +16,8 @@ var deaths: int = 0
 var jelly_gain: int = 0
 var lose_reason: ColonySim.LoseReason = ColonySim.LoseReason.NONE
 var has_next: bool = true
+## Why the colony failed, in one line. Already translated.
+var diagnosis: String = ""
 
 var _panel: PanelContainer
 var _first: Button
@@ -132,6 +134,18 @@ func _build_loss(column: VBoxContainer) -> void:
 	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reason.text = keys.get(lose_reason, "RESULT_LOST_TIME")
 	column.add_child(reason)
+	var why: PanelContainer = PanelContainer.new()
+	why.theme_type_variation = &"RowPanel"
+	column.add_child(why)
+	var line: Label = Label.new()
+	line.name = "Diagnosis"
+	line.theme_type_variation = &"AccentLabel"
+	line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size = Vector2(760.0, 0.0)
+	line.text = diagnosis
+	why.add_child(line)
 	var tip: Label = Label.new()
 	tip.theme_type_variation = &"DimLabel"
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -156,10 +170,8 @@ func _line(column: VBoxContainer, key: String, value: String, earned: bool) -> v
 		&"font_color", Palette.positive() if earned else Palette.TEXT_DIM
 	)
 	box.add_child(number)
-	var mark: StarRow = StarRow.new(30.0)
-	mark.custom_minimum_size = Vector2(40.0, 34.0)
+	var mark: StarRow = StarRow.new(30.0, 1)
 	mark.set_filled(1 if earned else 0)
-	mark.clip_contents = true
 	box.add_child(mark)
 	column.add_child(row)
 

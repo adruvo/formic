@@ -12,7 +12,8 @@ const OUT_DIR: String = "res://out/autoplay"
 const SETTINGS_PATH: String = "user://autoplay_settings.cfg"
 const SAVE_PATH: String = "user://autoplay_save.json"
 
-## Scenario name from --autoplay=NAME. Only "smoke" exists; add more as functions.
+## Scenario name from --autoplay=NAME: "smoke" plays everything, "perf" only measures the
+## sandbox with 2000 ants.
 var argument: String = "smoke"
 
 var _shot_index: int = 0
@@ -31,7 +32,12 @@ func _ready() -> void:
 	Settings.use_path(SETTINGS_PATH)
 	Settings.set_language("en")
 	Save.use_path(SAVE_PATH)
-	await _smoke()
+	if argument == "perf":
+		await _wait(1.0)
+		await _sandbox()
+		SceneRouter.quit_game()
+	else:
+		await _smoke()
 	if _failed:
 		get_tree().quit(1)
 
@@ -63,7 +69,7 @@ func _smoke() -> void:
 	await _key(KEY_ENTER)
 	await _wait(1.6)
 	_expect_scene("Game")
-	# Second scenario: lose first by doing nothing, then win with the trail card.
+	# Second scenario: lose first by doing nothing, read why, then win with the hints.
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
 	_expect_node("PauseMenu")
@@ -78,15 +84,14 @@ func _smoke() -> void:
 	await _wait(0.6)
 	await _key(KEY_Q)
 	await _key(KEY_Q)
-	await _key(KEY_ENTER)
-	await _key(KEY_ENTER)
+	await _follow_hints("hint_card")
 	await _key(KEY_E)
-	await _wait(14.0)
-	await _shot("highway_forming")
+	await _wait(6.0)
+	await _shot("homeward")
 	await _key(KEY_E)
 	await _until_result(60.0)
 	await _wait(1.8)
-	await _shot("result_highway")
+	await _shot("result_homeward")
 	# Map button, hatchery, buy an ant color with the stars earned.
 	await _key(KEY_LEFT)
 	await _key(KEY_LEFT)
@@ -123,6 +128,10 @@ func _smoke() -> void:
 	await _shot("settings")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
+	await _play_solved("scent", 1, 14.0, "scent_highway")
+	await _share_dialog()
+	await _order_hint()
+	await _play_solved("twoifs", 1, 11.0, "twoifs_sand")
 	await _play_solved("beetles", 1, 13.0, "soldiers_fight")
 	await _play_solved("storm", 1, 16.2, "storm_flood")
 	await _sandbox()
@@ -158,7 +167,50 @@ func _play_solved(id: String, speed_steps: int, seconds: float, label: String) -
 		await _key(KEY_Q)
 
 
-## The heaviest moment of the slice: the sandbox with a full colony. Measures frame time.
+## Asks for help until the ladder shows the card, then places it with Enter, Enter.
+func _follow_hints(label: String) -> void:
+	var game: Node = get_tree().current_scene
+	var ladder: HintLadder = game.call("hint_ladder")
+	var panel: RulesPanel = game.call("panel")
+	for step: int in 12:
+		if ladder.level == HintLadder.Level.NONE:
+			return
+		while ladder.level < HintLadder.Level.CARD:
+			await _key(KEY_H)
+		if step == 0:
+			await _wait(1.0)
+			await _shot(label)
+		panel.tray_tile(ladder.card).grab_focus()
+		await _key(KEY_ENTER)
+		await _key(KEY_ENTER)
+	_fail("the hints did not lead to the solution")
+
+
+func _share_dialog() -> void:
+	var game: Node = get_tree().current_scene
+	game.call("open_share")
+	await _wait(0.5)
+	var dialog: ShareDialog = game.call("share_dialog")
+	dialog.check("FORMIC-THIS-IS-NOT-A-CODE")
+	await _shot("share_bad_code")
+	dialog.check(ColonyCode.encode(Scenarios.by_id("storm").solved_rules()))
+	await _shot("share_good_code")
+	await _key(KEY_ESCAPE)
+	await _wait(0.4)
+
+
+func _order_hint() -> void:
+	GameSession.select("order")
+	SceneRouter.go_to_game()
+	await _wait(1.8)
+	await _key(KEY_H)
+	await _key(KEY_H)
+	await _wait(1.2)
+	await _shot("order_hint")
+
+
+## The heaviest moment of the slice: the sandbox with a full colony. Measures frame time
+## and the speed that is really reached.
 func _sandbox() -> void:
 	GameSession.select(Scenarios.SANDBOX_ID)
 	SceneRouter.go_to_game()
@@ -170,30 +222,62 @@ func _sandbox() -> void:
 	await _key(KEY_E)
 	await _wait(20.0)
 	await _key(KEY_Q)
-	await _wait(4.0)
+	await _wait(1.0)
 	await _shot("sandbox_2000_ants")
+	await _measure(1)
+	await _key(KEY_E)
+	await _measure(4)
+	await _key(KEY_E)
+	await _measure(16)
+	await _shot("sandbox_16x")
+	await _key(KEY_Q)
+	await _key(KEY_Q)
+	for step: int in 6:
+		await _wheel(Vector2(0.36, 0.5))
+	await _wait(0.8)
+	await _shot("sandbox_zoomed")
+
+
+func _measure(chosen: int) -> void:
+	await _wait(1.0)
+	var sim: ColonySim = get_tree().current_scene.get("sim")
 	var frames: int = 0
 	var worst: int = 0
+	var first_tick: int = sim.tick
 	var started: int = Time.get_ticks_usec()
 	var last: int = started
-	while frames < 240:
+	while last - started < 4000000:
 		await get_tree().process_frame
 		var now: int = Time.get_ticks_usec()
 		worst = maxi(worst, now - last)
 		last = now
 		frames += 1
-	var average: float = float(last - started) / float(frames) / 1000.0
+	var seconds: float = float(last - started) / 1000000.0
+	var speed: float = float(sim.tick - first_tick) / seconds / float(ColonySim.TICKS_PER_SECOND)
 	print(
 		(
-			"AUTOPLAY PERF: ants=%d speed=1x avg frame %.2f ms, worst %.2f ms, process %.2f ms"
+			"AUTOPLAY PERF: ants=%d speed=%dx real=%.1fx avg frame %.2f ms, worst %.2f ms"
 			% [
 				sim.alive_count,
-				average,
-				float(worst) / 1000.0,
-				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+				chosen,
+				speed,
+				seconds / float(frames) * 1000.0,
+				float(worst) / 1000.0
 			]
 		)
 	)
+
+
+## One notch of the mouse wheel at a point given as a fraction of the screen.
+func _wheel(at: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventMouseButton = InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_WHEEL_UP
+		event.pressed = pressed
+		event.position = at * Vector2(get_window().size)
+		event.global_position = event.position
+		Input.parse_input_event(event)
+		await _wait(0.03)
 
 
 ## Waits until the game shows the result overlay.

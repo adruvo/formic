@@ -36,6 +36,7 @@ func _ready() -> void:
 	add_child(_shade)
 	resized.connect(_layout)
 	_layout()
+	Audio.set_ambience(0.7, 0.1, 0.0)
 
 
 func colony() -> ColonySim:

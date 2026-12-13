@@ -113,12 +113,15 @@ static func last_played(data: Dictionary) -> String:
 	return ""
 
 
-## A scenario opens when the one before it was won.
+## A scenario opens when the one before it was won, and stays open once it was won itself
+## (an update may put new scenarios in between).
 static func is_open(data: Dictionary, index: int, ids: PackedStringArray) -> bool:
 	if index <= 0:
 		return true
 	if index > ids.size():
 		return false
+	if index < ids.size() and stars(data, ids[index]) > 0:
+		return true
 	return stars(data, ids[index - 1]) > 0
 
 

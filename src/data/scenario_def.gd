@@ -11,6 +11,8 @@ var index: int = 0
 var title_key: String = ""
 var brief_key: String = ""
 var seed_value: int = 1
+## Looks of the ground, see Biome.
+var biome: String = "loam"
 
 var nest: Vector2i = Vector2i(16, 30)
 var rock_rects: Array[Rect2i] = []
@@ -60,8 +62,10 @@ var preset_locked: PackedInt32Array = PackedInt32Array()
 var preset_free: PackedInt32Array = PackedInt32Array()
 ## Cards a reference player adds to win. Used by the balance test and the autoplay.
 var solution: PackedInt32Array = PackedInt32Array()
-## Guided steps shown by the ghost hand, flat [caste, rule, slot, card] groups.
-var hints: PackedInt32Array = PackedInt32Array()
+## True when the solution replaces the free cards of the board instead of adding to them.
+var solution_clears: bool = false
+## HintLadder.Level the help starts at: 1 says it in words, 3 shows card and slot at once.
+var hint_level: int = 1
 var uses_soldiers: bool = false
 var is_sandbox: bool = false
 
@@ -77,15 +81,12 @@ func starting_rules() -> RuleSet:
 ## The board after the reference solution was added.
 func solved_rules() -> RuleSet:
 	var rules: RuleSet = starting_rules()
+	if solution_clears:
+		rules.clear_unlocked()
 	rules.apply_list(solution, false)
 	return rules
 
 
-func hint_count() -> int:
-	@warning_ignore("integer_division")
-	return hints.size() / 4
-
-
-## The tutorial line shown while a hint step is still open.
+## The tutorial line shown while a step of the solution is still open.
 func hint_key() -> String:
 	return "TUTOR_" + id.to_upper()

@@ -2,8 +2,8 @@ class_name ScenarioTile
 extends Button
 ## One scenario on the colony map: a little map, its number and name, the stars earned.
 
-const TILE_SIZE: Vector2 = Vector2(410.0, 268.0)
-const MAP_HEIGHT: float = 170.0
+const TILE_SIZE: Vector2 = Vector2(346.0, 256.0)
+const MAP_HEIGHT: float = 162.0
 
 var def: ScenarioDef
 var stars: int = 0
@@ -14,7 +14,6 @@ var caption: String = ""
 
 func _init() -> void:
 	custom_minimum_size = TILE_SIZE
-	clip_contents = true
 
 
 func _ready() -> void:
@@ -47,7 +46,8 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var area: Rect2 = Rect2(Vector2(12.0, 12.0), Vector2(size.x - 24.0, MAP_HEIGHT - 12.0))
-	draw_rect(area, Palette.SOIL.lightened(0.04))
+	var look: Biome = Biome.by_id(def.biome if def != null else "loam")
+	draw_rect(area, look.soil_light)
 	if def == null:
 		_draw_mystery(area)
 		return

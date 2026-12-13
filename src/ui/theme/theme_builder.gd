@@ -24,6 +24,7 @@ static func build() -> Theme:
 	_labels(theme, medium, bold)
 	_buttons(theme, button)
 	_panels(theme)
+	_text_fields(theme)
 	_sliders(theme)
 	_switches(theme)
 	_scrolling(theme)
@@ -172,6 +173,22 @@ static func _panels(theme: Theme) -> void:
 	theme.set_constant("separation", "HSeparator", 24)
 	theme.set_constant("separation", "VBoxContainer", 14)
 	theme.set_constant("separation", "HBoxContainer", 16)
+
+
+static func _text_fields(theme: Theme) -> void:
+	theme.set_font_size("font_size", "LineEdit", FONT_SIZE_SMALL + 4)
+	theme.set_color("font_color", "LineEdit", Palette.TEXT)
+	theme.set_color("font_placeholder_color", "LineEdit", Palette.OUTLINE_BRIGHT)
+	theme.set_color("caret_color", "LineEdit", Palette.ACCENT)
+	var field: StyleBoxFlat = _box(Palette.BACKGROUND_DEEP, Palette.OUTLINE, 2)
+	field.set_corner_radius_all(14)
+	field.content_margin_left = 24.0
+	field.content_margin_right = 24.0
+	theme.set_stylebox("normal", "LineEdit", field)
+	var ring: StyleBoxFlat = _focus_ring(Palette.ACCENT)
+	ring.set_corner_radius_all(18)
+	ring.set_expand_margin_all(4.0)
+	theme.set_stylebox("focus", "LineEdit", ring)
 
 
 static func _sliders(theme: Theme) -> void:

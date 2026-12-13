@@ -38,6 +38,40 @@ func test_presets_exist() -> void:
 		assert_int(stream.data.size()).is_greater(100)
 
 
+## Every sound is loud enough to hear and no sample touches the limit.
+func test_no_sound_clips_and_loops_are_seamless() -> void:
+	var sounds: Dictionary[String, AudioStreamWAV] = {
+		"hover": SfxSynth.hover(),
+		"click": SfxSynth.click(),
+		"confirm": SfxSynth.confirm(),
+		"back": SfxSynth.back(),
+		"pickup": SfxSynth.pickup(),
+		"error": SfxSynth.error(),
+		"card_pick": SfxSynth.card_pick(),
+		"card_snap": SfxSynth.card_snap(),
+		"deliver": SfxSynth.deliver(),
+		"win": SfxSynth.win(),
+		"trail": SfxSynth.trail(),
+	}
+	var loops: Dictionary[String, AudioStreamWAV] = {
+		"soil_bed": SfxSynth.soil_bed(),
+		"patter": SfxSynth.patter(),
+		"shimmer": SfxSynth.shimmer(),
+	}
+	for sound: String in loops:
+		sounds[sound] = loops[sound]
+		assert_int(loops[sound].loop_mode).is_equal(AudioStreamWAV.LOOP_FORWARD)
+		var bytes: PackedByteArray = loops[sound].data
+		var jump: int = absi(bytes.decode_s16(0) - bytes.decode_s16(bytes.size() - 2))
+		assert_int(jump).is_less(2000)
+	for sound: String in sounds:
+		(
+			assert_int(SfxSynth.peak_of(sounds[sound]))
+			. override_failure_message("peak of " + sound)
+			. is_between(1500, 32000)
+		)
+
+
 func test_zero_duration_still_gives_a_valid_stream() -> void:
 	assert_int(SfxSynth.tone(440.0, 440.0, 0.0).data.size()).is_equal(2)
 

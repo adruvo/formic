@@ -39,7 +39,7 @@ float body(vec2 p, float beetle) {
 }
 
 void fragment() {
-	vec2 p = (UV - 0.5) * 2.0;
+	vec2 p = (UV - 0.5) * 2.1;
 	int flags = int(data.z + 0.5);
 	float carries = float(flags & 1);
 	float selected = float((flags >> 1) & 1);
@@ -58,28 +58,40 @@ void fragment() {
 	}
 	legs = min(legs, segment(p, vec2(0.36, 0.05), vec2(0.6, 0.22 + swing * 0.04)));
 	legs = min(legs, segment(p, vec2(0.36, -0.05), vec2(0.6, -0.22 - swing * 0.04)));
-	float leg_mask = 1.0 - smoothstep(0.035, 0.035 + aa, legs);
+	float leg_mask = 1.0 - smoothstep(0.03, 0.03 + aa, legs);
 
 	float d = body(p, beetle);
 	float body_mask = 1.0 - smoothstep(0.0, aa * 4.0, d);
 	float shadow = 1.0 - smoothstep(-0.1, 0.35, body(p - vec2(0.07, 0.11), beetle));
 
-	vec3 tint = COLOR.rgb;
+	// No two ants look the same: some are darker, some a little redder.
+	float shade = fract(data.w * 7.31);
+	vec3 tint = COLOR.rgb * mix(vec3(0.74, 0.68, 0.62), vec3(1.1, 1.08, 1.04), shade);
+	tint = mix(tint, COLOR.rgb, beetle);
 	vec3 color = tint * (0.78 + 0.3 * smoothstep(0.0, -0.9, d));
 	color += vec3(1.0) * smoothstep(0.25, 0.0, length(p - vec2(-0.3 + beetle * 0.1, -0.07))) * 0.3;
 	color = mix(color, tint * 0.45, beetle * smoothstep(0.03, 0.0, abs(p.y)) * step(p.x, 0.3));
-	vec3 leg_color = tint * 0.7;
+	vec3 leg_color = tint * 0.62;
+	// A dark rim keeps every ant readable on bright ground and inside a crowd.
+	float rim = 1.0 - smoothstep(0.16, 0.16 + aa * 4.0, d);
 
-	float alpha = shadow * 0.38;
+	float alpha = max(shadow * 0.42, rim * 0.5);
 	vec3 out_color = vec3(0.0);
 	out_color = mix(out_color, leg_color, leg_mask);
 	alpha = max(alpha, leg_mask);
 	out_color = mix(out_color, color, body_mask);
 	alpha = max(alpha, body_mask);
 
-	float crumb = 1.0 - smoothstep(0.17, 0.17 + aa * 3.0, length(p - vec2(0.56, 0.0)));
-	crumb *= carries;
-	out_color = mix(out_color, food_color * (0.85 + 0.3 * smoothstep(0.17, 0.0, length(p - vec2(0.52, -0.05)))), crumb);
+	// The crumb is held high in front of the head, with its own shadow and shine.
+	vec2 held = p - vec2(0.62, sin(TIME * 13.0 * (1.0 - still) + data.w * 6.283) * 0.03 * walking);
+	float lump = length(held) - 0.014 * sin(atan(held.y, held.x) * 5.0 + data.w * 20.0);
+	float under = (1.0 - smoothstep(0.2, 0.4, length(held - vec2(0.05, 0.08)))) * carries;
+	out_color = mix(out_color, vec3(0.0), under * 0.45 * (1.0 - body_mask));
+	alpha = max(alpha, under * 0.5);
+	float crumb = (1.0 - smoothstep(0.25, 0.25 + aa * 2.0, lump)) * carries;
+	vec3 food = food_color * (0.72 + 0.5 * smoothstep(0.3, 0.0, length(held + vec2(0.07, 0.08))));
+	food += vec3(0.5) * smoothstep(0.1, 0.0, length(held + vec2(0.09, 0.1)));
+	out_color = mix(out_color, food, crumb);
 	alpha = max(alpha, crumb);
 
 	float ring = smoothstep(0.08, 0.0, abs(length(p) - 0.88)) * selected;

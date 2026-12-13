@@ -1,7 +1,7 @@
 extends Control
 ## The colony map: pick a scenario, open the sandbox, visit the hatchery.
 
-const COLUMNS: int = 4
+const COLUMNS: int = 5
 
 var _content: MarginContainer
 var _grid: GridContainer
@@ -24,7 +24,7 @@ func _ready() -> void:
 	_content.name = "Content"
 	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right"]:
-		_content.add_theme_constant_override("margin_" + side, 70)
+		_content.add_theme_constant_override("margin_" + side, 50)
 	_content.add_theme_constant_override(&"margin_top", 36)
 	_content.add_theme_constant_override(&"margin_bottom", 30)
 	add_child(_content)
@@ -56,7 +56,7 @@ func _ready() -> void:
 	_grid.columns = COLUMNS
 	_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_grid.add_theme_constant_override(&"h_separation", 22)
+	_grid.add_theme_constant_override(&"h_separation", 18)
 	_grid.add_theme_constant_override(&"v_separation", 22)
 	column.add_child(_grid)
 	var hints: HintBar = HintBar.new()

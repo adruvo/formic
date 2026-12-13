@@ -45,6 +45,16 @@ func _key(runner: GdUnitSceneRunner, key: Key) -> void:
 	await runner.simulate_frames(2)
 
 
+func _pad(runner: GdUnitSceneRunner, button: JoyButton) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventJoypadButton = InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await runner.await_input_processed()
+	await runner.simulate_frames(2)
+
+
 func _start(id: String) -> GdUnitSceneRunner:
 	GameSession.select(id)
 	var runner: GdUnitSceneRunner = scene_runner(GAME)
@@ -67,7 +77,7 @@ func test_first_scenario_is_solved_with_two_key_presses() -> void:
 	var hand: HintHand = runner.find_child("HintHand")
 	var strip: Label = runner.find_child("Strip")
 	assert_bool(hand.visible).is_true()
-	assert_str(strip.text).is_equal("TUTOR_CRUMBS")
+	assert_str(strip.text).is_equal(tr("TUTOR_CRUMBS"))
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(panel.tray_tile(Cards.A_WANDER))
 	await _key(runner, KEY_ENTER)
 	assert_int(panel.held_card).is_equal(Cards.A_WANDER)
@@ -77,7 +87,7 @@ func test_first_scenario_is_solved_with_two_key_presses() -> void:
 	assert_int(panel.held_card).is_equal(Cards.NONE)
 	assert_int(panel.rules.card_at(W, 3, RuleSet.SLOT_ACTION)).is_equal(Cards.A_WANDER)
 	assert_bool(hand.visible).is_false()
-	assert_str(strip.text).is_equal("SCENARIO_CRUMBS_BRIEF")
+	assert_str(strip.text).is_equal(tr("SCENARIO_CRUMBS_BRIEF"))
 	assert_bool(ColonyProgress.has_saved_rules(Save.data, "crumbs")).is_true()
 	var result: ResultOverlay = await _finish(runner)
 	assert_object(result).is_not_null()
@@ -98,6 +108,7 @@ func test_doing_nothing_loses_and_again_restarts() -> void:
 	assert_bool(result.won).is_false()
 	assert_int(result.lose_reason).is_equal(ColonySim.LoseReason.TIME)
 	assert_int(ColonyProgress.stars(Save.data, "crumbs")).is_equal(0)
+	assert_str(result.diagnosis).is_not_empty()
 	assert_str(result.first_button().text).is_equal("RESULT_RETRY")
 	await _key(runner, KEY_ENTER)
 	await runner.simulate_frames(3)
@@ -111,7 +122,16 @@ func test_doing_nothing_loses_and_again_restarts() -> void:
 func test_keyboard_puts_the_hinted_card_into_the_hinted_slot() -> void:
 	var runner: GdUnitSceneRunner = await _start("highway")
 	var panel: RulesPanel = runner.scene().call("panel")
+	var hand: HintHand = runner.find_child("HintHand")
+	# The help climbs: words, then the slot, then the card.
+	assert_int(panel.hint_card).is_equal(Cards.NONE)
+	assert_bool(hand.visible).is_false()
+	await _key(runner, KEY_H)
+	assert_bool(hand.visible).is_true()
+	assert_int(panel.hint_card).is_equal(Cards.NONE)
+	await _pad(runner, JOY_BUTTON_RIGHT_STICK)
 	assert_int(panel.hint_card).is_equal(Cards.M_LAY_A)
+	panel.tray_tile(Cards.M_LAY_A).grab_focus()
 	await _key(runner, KEY_ENTER)
 	await _key(runner, KEY_ENTER)
 	assert_bool(panel.rules.equals(Scenarios.by_id("highway").solved_rules())).is_true()
@@ -181,7 +201,7 @@ func test_rules_panel_edits_tabs_and_highlight() -> void:
 	panel.move_rule_up(0)
 	assert_bool(panel.remove_card(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION)).is_true()
 	assert_bool(panel.remove_card(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION)).is_false()
-	assert_int(panel.rules.card_count()).is_equal(count + 1)
+	assert_int(panel.rules.card_count()).is_equal(count)
 	assert_int(changes[0]).is_equal(4)
 	await _key(runner, KEY_TAB)
 	assert_int(panel.caste_shown).is_equal(W)
@@ -223,12 +243,78 @@ func test_clicking_the_world_selects_an_ant_and_lights_its_rule() -> void:
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	click.position = at
-	view.gui_input.emit(click)
+	var controls: WorldControls = runner.find_child("WorldControls")
+	controls._gui_input(click)
+	var release: InputEventMouseButton = click.duplicate()
+	release.pressed = false
+	controls._gui_input(release)
 	assert_int(view.selected).is_greater_equal(0)
 	var found: Vector2 = Vector2(sim.x[view.selected], sim.y[view.selected])
 	assert_float(found.distance_to(Vector2(sim.x[target], sim.y[target]))).is_less(3.5)
-	assert_bool(view.world_rect().has_point(at)).is_true()
+	assert_bool(view.window_rect().has_point(at)).is_true()
 	assert_float(view.to_world(at).distance_to(Vector2(sim.x[target], sim.y[target]))).is_less(0.1)
+
+
+func test_wheel_zooms_drag_pans_and_the_map_stays_in_the_window() -> void:
+	var runner: GdUnitSceneRunner = await _start("highway")
+	var view: WorldView = runner.scene().call("world")
+	var controls: WorldControls = runner.find_child("WorldControls")
+	var before: float = view.unit()
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = view.window_rect().get_center()
+	for step: int in 6:
+		controls._gui_input(wheel)
+	await runner.simulate_frames(3)
+	assert_float(view.unit()).is_greater(before * 2.0)
+	var center: Vector2 = view.camera.center
+	var press: InputEventMouseButton = InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = wheel.position
+	controls._gui_input(press)
+	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	motion.position = press.position + Vector2(90.0, 0.0)
+	motion.relative = Vector2(90.0, 0.0)
+	controls._gui_input(motion)
+	await runner.simulate_frames(3)
+	assert_float(view.camera.center.x).is_less(center.x)
+
+
+func test_share_dialog_loads_a_code_and_refuses_garbage() -> void:
+	var runner: GdUnitSceneRunner = await _start("road")
+	var game: Node = runner.scene()
+	var panel: RulesPanel = game.call("panel")
+	game.call("open_share")
+	await runner.simulate_frames(2)
+	var dialog: ShareDialog = game.call("share_dialog")
+	assert_bool(get_tree().paused).is_true()
+	assert_object(get_viewport().gui_get_focus_owner()).is_not_null()
+	dialog.check("FORMIC-AAAA")
+	assert_bool(dialog.can_load()).is_false()
+	dialog.check(ColonyCode.encode(Scenarios.by_id("road").solved_rules()))
+	assert_bool(dialog.can_load()).is_true()
+	var load_button: Button = runner.find_child("Load", true, false)
+	load_button.pressed.emit()
+	await runner.simulate_frames(3)
+	assert_bool(get_tree().paused).is_false()
+	assert_object(game.call("share_dialog")).is_null()
+	assert_bool(panel.rules.equals(Scenarios.by_id("road").solved_rules())).is_true()
+
+
+func test_a_worker_thread_gives_the_same_colony_as_a_loop() -> void:
+	var def: ScenarioDef = Scenarios.by_id("alarm")
+	var threaded: ColonySim = ColonySim.new(def, def.solved_rules(), 4)
+	var plain: ColonySim = ColonySim.new(def, def.solved_rules(), 4)
+	var runner: SimRunner = SimRunner.new()
+	for batch: int in 60:
+		runner.start(threaded, 12)
+		runner.finish()
+	for step: int in threaded.tick:
+		plain.step()
+	assert_int(threaded.tick).is_greater(100)
+	assert_int(threaded.state_hash()).is_equal(plain.state_hash())
 
 
 func test_colony_map_locks_and_hatchery_sells() -> void:

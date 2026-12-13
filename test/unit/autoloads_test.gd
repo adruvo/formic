@@ -102,18 +102,14 @@ func test_settings_persist_and_are_applied_on_load() -> void:
 func test_rebind_replaces_only_the_same_device_kind() -> void:
 	var key: InputEventKey = InputEventKey.new()
 	key.physical_keycode = KEY_K
-	Settings.rebind(&"action_primary", key)
-	assert_str(InputGlyphs.action_text(&"action_primary", InputGlyphs.Device.KEYBOARD)).is_equal(
-		"K"
-	)
-	assert_str(InputGlyphs.action_text(&"action_primary", InputGlyphs.Device.GAMEPAD)).is_equal("A")
+	Settings.rebind(&"run_stop", key)
+	assert_str(InputGlyphs.action_text(&"run_stop", InputGlyphs.Device.KEYBOARD)).is_equal("K")
+	assert_str(InputGlyphs.action_text(&"run_stop", InputGlyphs.Device.GAMEPAD)).is_equal("X")
 	var pad: InputEventJoypadButton = InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_Y
-	Settings.rebind(&"action_primary", pad)
-	assert_str(InputGlyphs.action_text(&"action_primary", InputGlyphs.Device.GAMEPAD)).is_equal("Y")
-	assert_str(InputGlyphs.action_text(&"action_primary", InputGlyphs.Device.KEYBOARD)).is_equal(
-		"K"
-	)
+	Settings.rebind(&"run_stop", pad)
+	assert_str(InputGlyphs.action_text(&"run_stop", InputGlyphs.Device.GAMEPAD)).is_equal("Y")
+	assert_str(InputGlyphs.action_text(&"run_stop", InputGlyphs.Device.KEYBOARD)).is_equal("K")
 	Settings.rebind(&"no_such_action", key)
 
 

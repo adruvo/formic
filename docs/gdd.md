@@ -50,20 +50,43 @@ stock in scenarios that allow it.
 Each has a food goal (sometimes a kill goal), a time limit, sometimes a limit of lost ants,
 and three stars: goal reached, par time, par card count. One star gives one royal jelly.
 
-| # | Scenario | Teaches | The player adds |
-|---|----------|---------|-----------------|
-| 1 | First Crumbs | the board, Wander | one card |
-| 2 | The Highway | Trail A | one marker |
-| 3 | Your Own Road | Smells A, Follow A, Go home | three rules |
-| 4 | From Scratch | Grab, Drop, Sees food, At nest | the whole forager |
-| 5 | Beetle Road | soldiers, Sees foe, Attack | a second caste |
-| 6 | Alarm! | Flee, Trail B as an alarm | cooperation of castes |
-| 7 | The Long Haul | Hungry, Low stock | survival far from home |
-| 8 | Storm Season | Storm, the flood | an evacuation rule |
+Every scenario adds exactly one idea to a board that is already filled as far as it was
+taught before. Only the last one starts empty.
+
+| # | Scenario | The one new idea | The player adds | Ground |
+|---|----------|------------------|-----------------|--------|
+| 1 | First Crumbs | a card in a slot | Wander | loam |
+| 2 | Homeward | WHEN: a condition | Has food -> Go home | autumn |
+| 3 | The Highway | laying a trail | Trail A | sand |
+| 4 | Follow Your Nose | using a trail | Smells A -> Follow A | moss |
+| 5 | Order Matters | first match wins | no card, moves rules up | dusk |
+| 6 | Two Ifs | AND: a second condition | No food, At nest | sand |
+| 7 | Your Own Road | three rules together | home, follow, wander | loam |
+| 8 | Beetle Road | a second caste | soldiers: Sees foe -> Attack | autumn |
+| 9 | Restless Meadow | a share of the ants | 1 in 4 -> Wander | moss |
+| 10 | Alarm! | one caste signals the other | Sees foe -> Flee + Trail B | dusk |
+| 11 | The Long Haul | looking after the ants | Hungry -> Go home | sand |
+| 12 | Storm Season | reacting to the world | Storm -> Go home | river |
+| 13 | From Scratch | nothing new: the exam | the whole forager | dusk |
 
 The starting board always loses and a reference solution always wins (checked by a test).
 First win is expected inside two minutes: the first scenario needs one card, and a ghost
-hand shows where it goes.
+hand shows where it goes. Solved boards need about 27 minutes of colony time in total at
+1x; with reading, thinking and a few losses the arc is meant to fill 30 minutes or more.
+
+### Help
+
+`HintLadder` compares the board with the reference solution and finds the next open step. It
+shows it in three levels: a nudge in words, the marked slot, and the card with a ghost hand.
+It climbs when the player asks (Hint button, H, right stick click), after 40 seconds of a
+running colony without progress, and after a loss. A finished step resets it to the nudge.
+When all rules are there in the wrong order it points at the arrow that moves one up.
+
+### Why did it fail
+
+`ColonyDiagnosis` looks at the lost run (food picked up, dropped, delivered, causes of death,
+idle ants) and at the board and names the first thing that explains the result in one line,
+for example "Ants carry food, but no rule brings it home."
 
 Sandbox: all cards, both castes, beetles, a growing colony up to 2000 ants, no goal.
 
@@ -73,20 +96,36 @@ Sandbox: all cards, both castes, beetles, a growing colony up to 2000 ants, no g
 - Hatchery: royal jelly buys the sandbox (4) and ant colors (2 to 3). Fixed prices, no
   randomness, no real money.
 - Fewest cards leaderboard per scenario through `Platform.backend`.
-- Colony codes (`RuleSet.to_code`) describe a whole program as a short text. The UI for
-  sharing them is not built yet.
+- Colony codes: the Share button turns a program into a text like
+  `FORMIC-586E-0AT1-1JMF-004P-B8`. A code from somebody else is pasted from the clipboard,
+  checked (length, alphabet, version, checksum, every card) and loaded as far as the
+  scenario allows; the dialog says how many cards were left out before anything changes.
 
 ## Look and sound
 
-Warm dark soil with rocks that cast shadows, glowing translucent trails, lime food crumbs,
-cream ants whose legs move in the shader. Cards are cream tiles with a colored top edge per
-kind (blue conditions, orange actions, trail colors for markers), hand drawn icons in code,
-snap and wobble on placing. Display font Grandstander, body font Outfit. All sounds are
-synthesized. Reduced motion and screen shake settings are respected.
+The ground is painted once per map: soil grain, moss, roots, twigs, leaf litter, pebbles,
+grass, mushrooms and a nest mound, in six palettes (`Biome`: loam, moss, autumn, sand, river,
+dusk). Light drifts over it as if through leaves. Ants are cream with a dark rim and slightly
+different shades, so they stay readable on every ground and inside a crowd.
+
+Crowds: ants keep to the right, walk around each other and spread further sideways the more
+there are, so a busy trail is a road with two directions. Trails are glowing droplets, wider
+and brighter with traffic. Crumbs are carried high in front of the head and pile up around
+the entrance, which glows while food comes in. The camera zooms (wheel, triggers, pinch, the
++ and - buttons) and pans (drag, W A S D, right stick, two fingers).
+
+Cards are cream tiles with a colored top edge per kind (blue conditions, orange actions,
+trail colors for markers), hand drawn icons in code, snap and wobble on placing. Display font
+Grandstander, body font Outfit.
+
+All sounds are synthesized in layers: a bed of soil rumble and crickets, footsteps that grow
+with the number of ants, a glassy shimmer while a trail is used, a wooden card snap, a plop
+per crumb that climbs with the goal, a chord for the win. Reduced motion and screen shake
+settings are respected.
 
 ## Business model
 
 Premium on Steam with a free demo; on mobile free to try with one unlock. The demo holds
-the eight scenarios and ends with a wishlist screen; the sandbox tile leads there too. The
+the thirteen scenarios and ends with a wishlist screen; the sandbox tile leads there too. The
 full game is planned with 30+ scenarios, two more castes (nurse, digger) and digging.
 No paid random rewards, no consumables.

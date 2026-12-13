@@ -130,7 +130,7 @@ To cover a new screen add steps to `_smoke()` or a new scenario function.
 
 ## Balance and performance
 
-`test/unit/balance_test.gd` is the headless balance check: a bot plays all eight scenarios
+`test/unit/balance_test.gd` is the headless balance check: a bot plays all thirteen scenarios
 on three fixed seeds, once with the starting board (must lose) and once with the reference
 solution (must win inside the time limit, on average inside 1.5 par times).
 

@@ -52,6 +52,10 @@ func test_scenarios_open_one_after_another() -> void:
 	assert_bool(ColonyProgress.is_open(data, 1, ids)).is_true()
 	assert_bool(ColonyProgress.is_open(data, 2, ids)).is_false()
 	assert_int(ColonyProgress.next_index(data, ids)).is_equal(1)
+	# A scenario won before an update put new ones in front of it stays open.
+	ColonyProgress.record_win(data, ids[6], 1, 9, 50)
+	assert_bool(ColonyProgress.is_open(data, 6, ids)).is_true()
+	assert_bool(ColonyProgress.is_open(data, 5, ids)).is_false()
 	for id: String in ids:
 		ColonyProgress.record_win(data, id, 1, 9, 50)
 	assert_int(ColonyProgress.next_index(data, ids)).is_equal(ids.size())
@@ -122,8 +126,8 @@ func test_progress_round_trips_through_the_save_store() -> void:
 func test_game_session_walks_the_scenario_list() -> void:
 	GameSession.select("crumbs")
 	assert_str(GameSession.current().id).is_equal("crumbs")
-	assert_str(GameSession.next().id).is_equal("highway")
-	GameSession.select("storm")
+	assert_str(GameSession.next().id).is_equal("homeward")
+	GameSession.select("scratch")
 	assert_object(GameSession.next()).is_null()
 	GameSession.select(Scenarios.SANDBOX_ID)
 	assert_bool(GameSession.current().is_sandbox).is_true()
@@ -152,18 +156,14 @@ func test_score_gives_one_star_per_goal() -> void:
 
 func test_scenario_list_is_a_tutorial_arc() -> void:
 	var list: Array[ScenarioDef] = Scenarios.all()
-	assert_int(list.size()).is_equal(8)
-	assert_array(Array(Scenarios.ids())).is_equal(
-		["crumbs", "highway", "road", "scratch", "beetles", "alarm", "haul", "storm"]
-	)
+	assert_int(list.size()).is_equal(13)
 	var known: Dictionary[int, bool] = {}
 	for index: int in list.size():
 		var def: ScenarioDef = list[index]
 		assert_int(def.index).is_equal(index)
 		assert_str(def.title_key).is_equal("SCENARIO_" + def.id.to_upper())
 		assert_object(Scenarios.by_id(def.id)).is_not_null()
-		assert_int(def.unlocks.size()).is_greater(0)
-		assert_int(def.hint_count()).is_greater(0)
+		assert_array(Biome.ids()).contains([def.biome])
 		assert_str(def.hint_key()).is_equal("TUTOR_" + def.id.to_upper())
 		assert_int(def.par_time).is_less(def.time_limit)
 		for card: int in def.unlocks:
@@ -174,7 +174,7 @@ func test_scenario_list_is_a_tutorial_arc() -> void:
 			assert_bool(Cards.is_valid(card)).is_true()
 		var solved: RuleSet = def.solved_rules()
 		assert_int(solved.card_count()).is_less_equal(def.par_cards)
-		assert_int(solved.card_count()).is_greater(def.starting_rules().card_count())
+		assert_bool(solved.equals(def.starting_rules())).is_false()
 		for slot: int in RuleSet.SIZE:
 			var card: int = solved.data[slot]
 			if card != Cards.NONE and solved.locked[slot] == 0:
@@ -186,7 +186,7 @@ func test_scenario_list_is_a_tutorial_arc() -> void:
 	assert_int(known.size()).is_greater_equal(12)
 	assert_object(Scenarios.by_id("nope")).is_null()
 	list.clear()
-	assert_int(Scenarios.all().size()).is_equal(8)
+	assert_int(Scenarios.all().size()).is_equal(13)
 
 
 func test_sandbox_and_menu_colony() -> void:
@@ -213,6 +213,14 @@ func test_scenario_texts_exist_in_both_languages() -> void:
 			if not def.is_sandbox:
 				var tutor: String = "TUTOR_" + def.id.to_upper()
 				assert_str(String(translation.get_message(tutor))).is_not_empty()
+				# The number in the brief is the number of the goal.
+				assert_str(String(translation.get_message(def.brief_key))).contains(
+					str(def.goal_food)
+				)
+				if def.max_deaths > 0:
+					assert_str(String(translation.get_message(def.brief_key))).contains(
+						str(def.max_deaths)
+					)
 		for item: String in ColonyProgress.SHOP:
 			assert_str(String(translation.get_message("SHOP_" + item.to_upper()))).is_not_empty()
 

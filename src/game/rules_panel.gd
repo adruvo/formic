@@ -6,6 +6,7 @@ extends PanelContainer
 
 signal rules_changed
 signal caste_changed(caste: int)
+signal share_pressed
 
 const ROW_GAP: int = 6
 const METER_SIZE: Vector2 = Vector2(34.0, 76.0)
@@ -25,7 +26,9 @@ var _meters: Array[Control] = []
 var _slots: Array[CardTile] = []
 var _tray: Dictionary[int, CardTile] = {}
 var _tabs: Array[Button] = []
+var _ups: Array[Button] = []
 var _count_label: Label
+var _title: Label
 var _tip: Label
 var _tray_grid: GridContainer
 var _activity: PackedFloat32Array = PackedFloat32Array()
@@ -81,6 +84,8 @@ func setup(rule_set: RuleSet, scenario: ScenarioDef) -> void:
 		_tray[card] = tile
 	for tab: Button in _tabs:
 		tab.visible = def.uses_soldiers
+	# The tabs say enough and need the room.
+	_title.visible = not def.uses_soldiers
 	show_caste(RuleSet.WORKER)
 	_show_tip(Cards.NONE)
 
@@ -107,7 +112,10 @@ func refresh() -> void:
 		)
 		tile.set_card(rules.card_at(caste_shown, tile.rule, tile.slot))
 	var text: String = tr("RULES_CARDS").format({"count": rules.card_count()})
-	if def != null and not def.is_sandbox:
+	if def != null and def.uses_soldiers and not def.is_sandbox:
+		# The tabs need the room, so the limit for the star is only a number here.
+		text += " / %d" % def.par_cards
+	elif def != null and not def.is_sandbox:
 		text += "   " + tr("RULES_PAR").format({"par": def.par_cards})
 	_count_label.text = text
 
@@ -118,6 +126,14 @@ func tray_tile(card: int) -> CardTile:
 
 func slot_tile(rule: int, slot: int) -> CardTile:
 	return _slots[rule * RuleSet.STRIDE + slot]
+
+
+func up_button(rule: int) -> Button:
+	return _ups[rule]
+
+
+func tab_button(caste: int) -> Button:
+	return _tabs[caste]
 
 
 ## Puts a card into a slot of the rule set. Returns false when it does not fit.
@@ -280,16 +296,23 @@ func _build_header() -> Control:
 		tab.pressed.connect(show_caste.bind(caste))
 		header.add_child(tab)
 		_tabs.append(tab)
-	var title: Label = Label.new()
-	title.theme_type_variation = &"SectionLabel"
-	title.text = "RULES_TITLE"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
-	header.move_child(title, 0)
+	_title = Label.new()
+	_title.theme_type_variation = &"SectionLabel"
+	_title.text = "RULES_TITLE"
+	header.add_child(_title)
+	header.move_child(_title, 0)
+	var share: Button = Button.new()
+	share.name = "Share"
+	share.theme_type_variation = &"SmallButton"
+	share.text = "GAME_SHARE"
+	share.pressed.connect(share_pressed.emit)
 	_count_label = Label.new()
 	_count_label.theme_type_variation = &"DimLabel"
 	_count_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	header.add_child(_count_label)
+	header.add_child(share)
 	return header
 
 
@@ -338,6 +361,7 @@ func _build_row(rule: int) -> Control:
 	up.focus_mode = Control.FOCUS_NONE
 	up.tooltip_text = "RULES_MOVE_UP"
 	up.disabled = rule == 0
+	_ups.append(up)
 	up.draw.connect(_draw_up.bind(up))
 	up.pressed.connect(move_rule_up.bind(rule))
 	box.add_child(up)

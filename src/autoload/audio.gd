@@ -1,10 +1,18 @@
 extends Node
 ## Plays sounds through pooled players on the SFX and UI buses and one music player.
-## Buttons get hover and click sounds automatically. No game rules here.
+## Buttons get hover and click sounds automatically. Ambience loops have a level that the
+## screens set; it fades by itself. No game rules here.
 
 const SFX_PLAYERS: int = 8
 const UI_PLAYERS: int = 4
 const MUSIC_FADE_SECONDS: float = 0.6
+const LOOP_FADE_PER_SECOND: float = 1.4
+## Ambience loops and the bus they play on.
+const LOOPS: Dictionary[StringName, StringName] = {
+	&"soil_bed": &"Music",
+	&"shimmer": &"SFX",
+	&"patter": &"SFX",
+}
 
 var _streams: Dictionary[StringName, AudioStream] = {}
 var _sfx_players: Array[AudioStreamPlayer] = []
@@ -13,6 +21,9 @@ var _next_sfx: int = 0
 var _next_ui: int = 0
 var _music: AudioStreamPlayer
 var _ui_quiet_until_msec: int = 0
+var _loop_players: Dictionary[StringName, AudioStreamPlayer] = {}
+var _loop_levels: Dictionary[StringName, float] = {}
+var _render_task: int = -1
 
 
 func _ready() -> void:
@@ -25,7 +36,6 @@ func _ready() -> void:
 	for index: int in UI_PLAYERS:
 		_ui_players.append(_make_player(&"UI"))
 	_music = _make_player(&"Music")
-	# Placeholder sounds generated in code. Register real streams over the same names.
 	register(&"ui_hover", SfxSynth.hover())
 	register(&"ui_click", SfxSynth.click())
 	register(&"ui_confirm", SfxSynth.confirm())
@@ -38,12 +48,72 @@ func _ready() -> void:
 	register(&"deliver", SfxSynth.deliver())
 	register(&"hatch", SfxSynth.hatch())
 	register(&"star", SfxSynth.star())
-	register(&"win", SfxSynth.win())
 	register(&"lose", SfxSynth.lose())
 	register(&"alarm", SfxSynth.alarm())
 	register(&"crunch", SfxSynth.crunch())
 	register(&"thunder", SfxSynth.thunder())
+	for loop: StringName in LOOPS:
+		_loop_players[loop] = _make_player(LOOPS[loop])
+		_loop_players[loop].volume_linear = 0.0
+		_loop_levels[loop] = 0.0
+	# The long sounds take a moment to compute, the menu does not wait for them.
+	_render_task = WorkerThreadPool.add_task(_render_long_sounds, false, "sounds")
 	get_tree().node_added.connect(_on_node_added)
+
+
+func _exit_tree() -> void:
+	wait_for_sounds()
+
+
+func _process(delta: float) -> void:
+	for loop: StringName in LOOPS:
+		var player: AudioStreamPlayer = _loop_players[loop]
+		var level: float = _loop_levels[loop]
+		if player.stream == null:
+			continue
+		if level > 0.0 and not player.playing:
+			player.play()
+		var now: float = move_toward(player.volume_linear, level, delta * LOOP_FADE_PER_SECOND)
+		player.volume_linear = now
+		if now <= 0.0 and player.playing:
+			player.stop()
+
+
+## Blocks until the sounds that are rendered on a worker thread exist.
+func wait_for_sounds() -> void:
+	if _render_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_render_task)
+		_render_task = -1
+
+
+## Loudness 0..1 an ambience loop fades to. 0 stops it.
+func set_loop_level(loop: StringName, level: float) -> void:
+	if _loop_levels.has(loop):
+		_loop_levels[loop] = clampf(level, 0.0, 1.0)
+
+
+func loop_level(loop: StringName) -> float:
+	return _loop_levels.get(loop, 0.0)
+
+
+## Levels of soil, feet and trail in one call.
+func set_ambience(soil: float, feet: float, trail: float) -> void:
+	set_loop_level(&"soil_bed", soil)
+	set_loop_level(&"patter", feet)
+	set_loop_level(&"shimmer", trail)
+
+
+func _render_long_sounds() -> void:
+	register.call_deferred(&"trail", SfxSynth.trail())
+	register.call_deferred(&"win", SfxSynth.win())
+	_set_loop_stream.call_deferred(&"patter", SfxSynth.patter())
+	_set_loop_stream.call_deferred(&"soil_bed", SfxSynth.soil_bed())
+	_set_loop_stream.call_deferred(&"shimmer", SfxSynth.shimmer())
+
+
+func _set_loop_stream(loop: StringName, stream: AudioStream) -> void:
+	register(loop, stream)
+	_loop_players[loop].stream = stream
 
 
 func register(sound: StringName, stream: AudioStream) -> void:
@@ -54,14 +124,14 @@ func has_sound(sound: StringName) -> bool:
 	return _streams.has(sound)
 
 
-func play_sfx(sound: StringName, pitch_variation: float = 0.0) -> void:
-	_next_sfx = _play(_sfx_players, _next_sfx, sound, pitch_variation)
+func play_sfx(sound: StringName, pitch_variation: float = 0.0, pitch: float = 1.0) -> void:
+	_next_sfx = _play(_sfx_players, _next_sfx, sound, pitch_variation, pitch)
 
 
 func play_ui(sound: StringName) -> void:
 	if Time.get_ticks_msec() < _ui_quiet_until_msec:
 		return
-	_next_ui = _play(_ui_players, _next_ui, sound, 0.0)
+	_next_ui = _play(_ui_players, _next_ui, sound, 0.0, 1.0)
 
 
 ## Silences UI sounds briefly, used when a screen moves focus by itself.
@@ -85,14 +155,20 @@ func stop_music() -> void:
 
 
 func _play(
-	players: Array[AudioStreamPlayer], next: int, sound: StringName, pitch_variation: float
+	players: Array[AudioStreamPlayer],
+	next: int,
+	sound: StringName,
+	pitch_variation: float,
+	pitch: float
 ) -> int:
 	if not _streams.has(sound):
+		if _render_task >= 0:
+			return next
 		push_warning("Unknown sound: %s" % sound)
 		return next
 	var player: AudioStreamPlayer = players[next]
 	player.stream = _streams[sound]
-	player.pitch_scale = 1.0 + randf_range(-pitch_variation, pitch_variation)
+	player.pitch_scale = pitch + randf_range(-pitch_variation, pitch_variation)
 	player.play()
 	return (next + 1) % players.size()
 
