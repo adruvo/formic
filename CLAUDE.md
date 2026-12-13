@@ -38,6 +38,7 @@ tools\coverage_report.cmd            every non-view class must be named in a tes
 tools\autoplay.cmd [WxH]             scripted playtest, screenshots in out\autoplay
 tools\screenshots.cmd                the same at 1920x1080, 1280x800 and 2560x1080
 tools\sim_probe.cmd [id|bench]       bot plays the scenarios, times 2000 ants
+tools\music_export.cmd [theme]       WAV files, spectrograms and numbers in out\music
 tools\build_theme.cmd                regenerate src\ui\theme\main_theme.tres
 tools\export.cmd [demo]              release builds in build\
 tools\fetch_godotsteam.cmd           download the GodotSteam binaries (once per clone)
@@ -72,6 +73,10 @@ tools\steam_check.cmd                check the Steam adapter against the running
   test runner's scene. Scene changes are covered by the autoplay smoke run.
 - Typed parameters reject freed objects at the call site. Hold possibly freed nodes in a
   `Variant` and check `is_instance_valid` first (see `ObjectPool.acquire`).
+- Music: read `docs/music.md`. Own compositions only. `src/music/` is shared between games:
+  keep game names out of it and raise `MusicCache.VERSION` when the sound of a voice changes.
+- A constant dictionary or array of packed arrays comes out broken in 4.7.2. Use one flat
+  packed array or a function with `match` (see `MusicVoices`).
 - gdtoolkit 4.5.0 parses everything used here, including typed dictionaries. If a newer
   syntax breaks `gdformat`, avoid the syntax.
 

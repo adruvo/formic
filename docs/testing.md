@@ -144,6 +144,12 @@ The autoplay run fills the sandbox with 2000 ants and prints `AUTOPLAY PERF` wit
 average and worst frame time at 1x. Numbers measured on the development machine are kept in
 `docs/plan.md`. `tools\bench.cmd` is still the template's pooled sprite bench.
 
+## Music
+
+`test/unit/music_engine_test.gd` and `music_book_test.gd` render the music and measure it;
+`tools\music_export.cmd` writes it to `out\music` to listen to and look at. See
+`docs/music.md`, also for what these checks cannot tell.
+
 ## CI
 
 `.github/workflows/ci.yml` on every push to `main` and every pull request (Ubuntu,

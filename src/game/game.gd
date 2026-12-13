@@ -51,6 +51,7 @@ func _ready() -> void:
 	_ladder = HintLadder.new(def)
 	_ladder.update(rules)
 	_set_speed(1)
+	Audio.music.play(MusicBook.GAME)
 	_update_hud()
 	_update_hint()
 	var first: CardTile = _panel.tray_tile(def.cards[0]) if not def.cards.is_empty() else null
@@ -370,7 +371,11 @@ func _show_activity() -> void:
 	var feet: float = 0.0
 	if total > 0:
 		feet = 0.08 + 0.5 * sqrt(float(sim.alive_count) / 2000.0) * (0.7 + 0.3 * _world.camera.zoom)
-	Audio.set_ambience(0.7, feet, 0.4 * float(on_trail) / float(maxi(total, 1)))
+	var trail_share: float = float(on_trail) / float(maxi(total, 1))
+	Audio.set_ambience(0.7, feet, 0.4 * trail_share)
+	var danger: float = ColonyMood.danger(sim.storm, sim.enemies)
+	var goal: float = sim.food_goal_progress() if def.goal_food > 0 else 0.0
+	Audio.music.set_levels(ColonyMood.levels(sim.alive_count, trail_share, goal, danger))
 
 
 ## Looks at the board and shows the help for the next open step.

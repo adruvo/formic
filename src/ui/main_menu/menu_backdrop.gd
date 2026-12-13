@@ -37,6 +37,7 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	Audio.set_ambience(0.7, 0.1, 0.0)
+	Audio.music.play(MusicBook.MENU)
 
 
 func colony() -> ColonySim:

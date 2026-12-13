@@ -17,6 +17,8 @@
 - The sim runs on a worker thread at high speed; the real speed is shown when it is lower.
 - Colony codes with a share dialog.
 - Layered synthesized sounds with three ambience loops.
+- Adaptive music rendered in code: a menu theme and a colony theme with five layers
+  (`docs/music.md`).
 
 ## Measured (development machine: desktop, RTX 3070 Ti, 16 CPU threads, Windows 11)
 
@@ -41,8 +43,8 @@ The campaign scenarios (up to 140 ants) hold 16x.
    tried on a touch screen. The card tiles are 92 px, small for phones.
 3. The learning arc was checked by a bot and by following the hints, not by new players. The
    30 minutes are an estimate.
-4. The sounds were checked for level and clipping, and never in a mix by a trained ear. There
-   is no music.
+4. The sounds were checked for level and clipping, and never in a mix by a trained ear. The
+   same is true for the music: measured, never listened to.
 5. Beetles and raiders have one look each and simple behavior.
 
 ## Next

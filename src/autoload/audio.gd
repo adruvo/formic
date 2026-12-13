@@ -1,11 +1,10 @@
 extends Node
-## Plays sounds through pooled players on the SFX and UI buses and one music player.
+## Plays sounds through pooled players on the SFX and UI buses; music is a MusicPlayer.
 ## Buttons get hover and click sounds automatically. Ambience loops have a level that the
 ## screens set; it fades by itself. No game rules here.
 
 const SFX_PLAYERS: int = 8
 const UI_PLAYERS: int = 4
-const MUSIC_FADE_SECONDS: float = 0.6
 const LOOP_FADE_PER_SECOND: float = 1.4
 ## Ambience loops and the bus they play on.
 const LOOPS: Dictionary[StringName, StringName] = {
@@ -13,13 +12,22 @@ const LOOPS: Dictionary[StringName, StringName] = {
 	&"shimmer": &"SFX",
 	&"patter": &"SFX",
 }
+## Loud sounds that push the music down: how far (0..1) and for how many seconds.
+const DUCKS: Dictionary[StringName, Vector2] = {
+	&"thunder": Vector2(0.65, 0.9),
+	&"win": Vector2(0.75, 1.5),
+	&"lose": Vector2(0.75, 0.6),
+	&"alarm": Vector2(0.4, 0.2),
+	&"crunch": Vector2(0.3, 0.1),
+}
+
+var music: MusicPlayer = MusicPlayer.new()
 
 var _streams: Dictionary[StringName, AudioStream] = {}
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _ui_players: Array[AudioStreamPlayer] = []
 var _next_sfx: int = 0
 var _next_ui: int = 0
-var _music: AudioStreamPlayer
 var _ui_quiet_until_msec: int = 0
 var _loop_players: Dictionary[StringName, AudioStreamPlayer] = {}
 var _loop_levels: Dictionary[StringName, float] = {}
@@ -35,7 +43,9 @@ func _ready() -> void:
 		_sfx_players.append(_make_player(&"SFX"))
 	for index: int in UI_PLAYERS:
 		_ui_players.append(_make_player(&"UI"))
-	_music = _make_player(&"Music")
+	music.name = "Music"
+	add_child(music)
+	music.setup(MusicBook.themes())
 	register(&"ui_hover", SfxSynth.hover())
 	register(&"ui_click", SfxSynth.click())
 	register(&"ui_confirm", SfxSynth.confirm())
@@ -126,6 +136,8 @@ func has_sound(sound: StringName) -> bool:
 
 func play_sfx(sound: StringName, pitch_variation: float = 0.0, pitch: float = 1.0) -> void:
 	_next_sfx = _play(_sfx_players, _next_sfx, sound, pitch_variation, pitch)
+	if DUCKS.has(sound):
+		music.duck(DUCKS[sound].x, DUCKS[sound].y)
 
 
 func play_ui(sound: StringName) -> void:
@@ -137,21 +149,6 @@ func play_ui(sound: StringName) -> void:
 ## Silences UI sounds briefly, used when a screen moves focus by itself.
 func quiet_ui(seconds: float = 0.15) -> void:
 	_ui_quiet_until_msec = Time.get_ticks_msec() + int(seconds * 1000.0)
-
-
-func play_music(stream: AudioStream) -> void:
-	if _music.stream == stream and _music.playing:
-		return
-	_music.stream = stream
-	_music.volume_db = -40.0
-	_music.play()
-	create_tween().tween_property(_music, "volume_db", 0.0, MUSIC_FADE_SECONDS)
-
-
-func stop_music() -> void:
-	var tween: Tween = create_tween()
-	tween.tween_property(_music, "volume_db", -40.0, MUSIC_FADE_SECONDS)
-	tween.tween_callback(_music.stop)
 
 
 func _play(

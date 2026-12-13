@@ -120,7 +120,9 @@ Grandstander, body font Outfit.
 
 All sounds are synthesized in layers: a bed of soil rumble and crickets, footsteps that grow
 with the number of ants, a glassy shimmer while a trail is used, a wooden card snap, a plop
-per crumb that climbs with the goal, a chord for the win. Reduced motion and screen shake
+per crumb that climbs with the goal, a chord for the win. The music is calm and earthy:
+kalimba, plucked strings, a soft pad and small percussion in layers that come in with the
+traffic, and a drone with a heartbeat for enemies and storms (`docs/music.md`). Reduced motion and screen shake
 settings are respected.
 
 ## Business model
