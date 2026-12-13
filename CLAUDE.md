@@ -89,6 +89,11 @@ tools\steam_check.cmd                check the Steam adapter against the running
   real signatures. It must not print or store the Steam id or the player's name.
 - Steam answers arrive in `tick()`. `FakeSteam` does the same; tests pump with `tick()`.
 
+## Mobile
+
+- `AudioStreamWAV.loop_end` is the last frame, not the length: `total` crashes on Android.
+- Never open the pause menu directly in an application notification, use `call_deferred`.
+
 ## Changing shared pieces
 
 - Save format: bump `SaveMigrations.CURRENT_VERSION`, add one step, one fixture, one test.

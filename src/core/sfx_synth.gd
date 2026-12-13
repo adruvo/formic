@@ -290,5 +290,5 @@ static func _loop(mix: PackedFloat32Array, peak: float) -> AudioStreamWAV:
 	var stream: AudioStreamWAV = _stream(mix, peak, LOOP_RATE)
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	stream.loop_begin = 0
-	stream.loop_end = mix.size()
+	stream.loop_end = mix.size() - 1
 	return stream

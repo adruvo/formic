@@ -139,7 +139,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		if is_node_ready() and not DevTools.is_automated():
-			open_pause()
+			open_pause.call_deferred()
 
 
 func panel() -> RulesPanel:
