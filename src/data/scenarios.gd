@@ -196,6 +196,7 @@ static func _scent() -> ScenarioDef:
 		+ RuleLists.rule(W, 4, 0, 0, Cards.A_WANDER)
 	)
 	def.solution = RuleLists.rule(W, 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
+	def.spare = [W, 3, RuleSet.SLOT_CONDITION_A]
 	return def
 
 
@@ -235,6 +236,7 @@ static func _order() -> ScenarioDef:
 		+ RuleLists.rule(W, 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
 		+ RuleLists.rule(W, 4, Cards.NONE, Cards.NONE, Cards.A_WANDER)
 	)
+	def.spare = [W, 3, RuleSet.SLOT_CONDITION_A, W, 4, RuleSet.SLOT_ACTION]
 	return def
 
 
@@ -275,6 +277,7 @@ static func _two_ifs() -> ScenarioDef:
 		RuleSet.SLOT_CONDITION_B,
 		Cards.C_AT_NEST
 	]
+	def.spare = [W, 0, RuleSet.SLOT_CONDITION_B]
 	return def
 
 
@@ -290,7 +293,7 @@ static func _restless() -> ScenarioDef:
 	def.pebbles = 10
 	def.workers = 50
 	def.max_ants = 50
-	def.goal_food = 390
+	def.goal_food = 380
 	def.time_limit = 250
 	def.par_time = 225
 	def.par_cards = 14
@@ -360,6 +363,7 @@ static func _own_road() -> ScenarioDef:
 		+ RuleLists.rule(W, 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
 		+ RuleLists.rule(W, 4, Cards.NONE, Cards.NONE, Cards.A_WANDER)
 	)
+	def.spare = [W, 3, RuleSet.SLOT_CONDITION_A, W, 4, RuleSet.SLOT_ACTION]
 	return def
 
 
@@ -380,6 +384,8 @@ static func _from_scratch() -> ScenarioDef:
 	def.par_cards = 12
 	def.cards = RuleLists.campaign_cards([])
 	def.solution = RuleLists.forager(0, true)
+	def.spare = [W, 0, RuleSet.SLOT_CONDITION_B, W, 3, RuleSet.SLOT_CONDITION_A]
+	def.spare.append_array([W, 4, RuleSet.SLOT_ACTION])
 	return def
 
 
@@ -407,6 +413,8 @@ static func _beetle_road() -> ScenarioDef:
 		Vector4i(0, ScenarioDef.ENEMY_BEETLE, 64, 30),
 	]
 	def.cards = RuleLists.campaign_cards([Cards.C_SEES_ENEMY, Cards.A_ATTACK])
+	# The next scenario teaches this one.
+	def.cards.remove_at(def.cards.find(Cards.C_CHANCE))
 	def.unlocks = [Cards.C_SEES_ENEMY, Cards.A_ATTACK]
 	def.preset_free = (
 		RuleLists.forager(0, true)
@@ -414,6 +422,8 @@ static func _beetle_road() -> ScenarioDef:
 		+ RuleLists.rule(S, 2, Cards.NONE, Cards.NONE, Cards.A_WANDER)
 	)
 	def.solution = RuleLists.rule(S, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
+	def.spare = [W, 3, RuleSet.SLOT_CONDITION_A, W, 4, RuleSet.SLOT_ACTION]
+	def.spare.append_array([S, 1, RuleSet.SLOT_CONDITION_A, S, 2, RuleSet.SLOT_ACTION])
 	return def
 
 
@@ -467,6 +477,10 @@ static func _alarm() -> ScenarioDef:
 		+ RuleLists.rule(S, 2, Cards.NONE, Cards.NONE, Cards.A_WANDER)
 	)
 	def.solution = RuleLists.rule(W, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_FLEE, Cards.M_LAY_B)
+	def.spare = [W, 4, RuleSet.SLOT_CONDITION_A, W, 5, RuleSet.SLOT_ACTION]
+	def.spare.append_array([W, 0, RuleSet.SLOT_MARKER, S, 0, RuleSet.SLOT_CONDITION_A])
+	def.spare.append_array([S, 1, RuleSet.SLOT_CONDITION_A, S, 1, RuleSet.SLOT_ACTION])
+	def.spare.append_array([S, 2, RuleSet.SLOT_ACTION])
 	return def
 
 
@@ -481,7 +495,7 @@ static func _long_haul() -> ScenarioDef:
 	def.workers = 60
 	def.max_ants = 60
 	def.start_stock = 40
-	def.energy_seconds = 100
+	def.energy_seconds = 90
 	def.hunger = true
 	def.goal_food = 140
 	def.max_deaths = 5
@@ -492,6 +506,8 @@ static func _long_haul() -> ScenarioDef:
 	def.unlocks = [Cards.C_HUNGRY, Cards.C_STOCK_LOW]
 	def.preset_free = RuleLists.forager(1, true)
 	def.solution = RuleLists.rule(W, 0, Cards.C_HUNGRY, Cards.NONE, Cards.A_GO_HOME)
+	def.spare = [W, 4, RuleSet.SLOT_CONDITION_A, W, 5, RuleSet.SLOT_ACTION]
+	def.spare.append_array([W, 1, RuleSet.SLOT_CONDITION_B])
 	return def
 
 
@@ -542,4 +558,6 @@ static func _storm_season() -> ScenarioDef:
 		+ RuleLists.rule(S, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
 	)
 	def.solution = RuleLists.rule(W, 0, Cards.C_STORM, Cards.NONE, Cards.A_GO_HOME)
+	def.spare = [W, 4, RuleSet.SLOT_CONDITION_A, W, 5, RuleSet.SLOT_ACTION]
+	def.spare.append_array([W, 1, RuleSet.SLOT_CONDITION_B])
 	return def

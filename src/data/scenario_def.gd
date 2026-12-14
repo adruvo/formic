@@ -64,6 +64,9 @@ var preset_free: PackedInt32Array = PackedInt32Array()
 var solution: PackedInt32Array = PackedInt32Array()
 ## True when the solution replaces the free cards of the board instead of adding to them.
 var solution_clears: bool = false
+## Flat [caste, rule, slot] groups: cards the solution also wins without, the tricks a
+## player can find after the win. The balance test plays it.
+var spare: PackedInt32Array = PackedInt32Array()
 ## HintLadder.Level the help starts at: 1 says it in words, 3 shows card and slot at once.
 var hint_level: int = 1
 var uses_soldiers: bool = false
@@ -84,6 +87,14 @@ func solved_rules() -> RuleSet:
 	if solution_clears:
 		rules.clear_unlocked()
 	rules.apply_list(solution, false)
+	return rules
+
+
+## The smallest board that is known to win.
+func lean_rules() -> RuleSet:
+	var rules: RuleSet = solved_rules()
+	for start: int in range(0, spare.size() - 2, 3):
+		rules.remove(spare[start], spare[start + 1], spare[start + 2])
 	return rules
 
 

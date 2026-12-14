@@ -36,6 +36,21 @@ func _check(id: String) -> void:
 	assert_int(ScenarioScore.stars(def, true, 9999.0, cards)).is_equal(2)
 
 
+## The result screen tells a player with all stars that fewer cards are enough. It is true.
+func test_lean_boards_win_with_fewer_cards() -> void:
+	var seen: int = 0
+	for def: ScenarioDef in Scenarios.all():
+		if def.spare.is_empty():
+			continue
+		seen += 1
+		var saved: int = def.solved_rules().card_count() - def.lean_rules().card_count()
+		assert_int(saved * 3).is_equal(def.spare.size())
+		for seed_value: int in SEEDS:
+			var sim: ColonySim = _play(def, def.lean_rules(), seed_value)
+			assert_int(sim.outcome).override_failure_message(def.id).is_equal(ColonySim.Outcome.WON)
+	assert_int(seen).is_greater(4)
+
+
 func test_crumbs() -> void:
 	_check("crumbs")
 
