@@ -61,3 +61,10 @@ func test_rule_lists_build_whole_rules() -> void:
 	assert_int(rules.card_at(W, 2, RuleSet.SLOT_MARKER)).is_equal(Cards.M_LAY_A)
 	assert_bool(rules.rule_is_active(RuleSet.SOLDIER, 0)).is_true()
 	assert_array(RuleLists.campaign_cards([Cards.A_FLEE])).contains([Cards.A_FLEE, Cards.A_WANDER])
+
+
+func test_every_scenario_has_a_picture_for_the_map() -> void:
+	for id: String in Scenarios.ids():
+		assert_object(ScenarioTile.picture_of(Scenarios.by_id(id))).is_not_null()
+	assert_object(ScenarioTile.picture_of(Scenarios.sandbox())).is_not_null()
+	assert_object(ScenarioTile.picture_of(null)).is_not_null()

@@ -210,3 +210,12 @@ func test_events_are_capped() -> void:
 	assert_int(sim.events.size()).is_less_equal(ColonySim.MAX_EVENTS * 3)
 	assert_int(sim.take_events().size() % 3).is_equal(0)
 	assert_int(sim.take_events().size()).is_equal(0)
+
+
+func test_living_ants_are_counted_by_caste() -> void:
+	var def: ScenarioDef = Scenarios.by_id("alarm")
+	var sim: ColonySim = ColonySim.new(def, def.starting_rules(), 4)
+	_run(sim, 600)
+	var workers: int = sim.alive_of(W)
+	assert_int(workers).is_greater(0)
+	assert_int(workers + sim.alive_of(RuleSet.SOLDIER)).is_equal(sim.alive_count)

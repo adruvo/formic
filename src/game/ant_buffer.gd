@@ -5,10 +5,13 @@ extends RefCounted
 ## steps the sim.
 
 const STRIDE: int = 16
+## Flags of the shader: 1 carries food, 2 is inspected, from 8 on the rule the ant follows.
+const RULE_FLAG: int = 8
 const CASTE_SCALE: PackedFloat32Array = [1.0, 1.4]
 
 var data: PackedFloat32Array = PackedFloat32Array()
 var worker_color: Color = Palette.ANT
+var soldier_color: Color = Palette.SOLDIER
 ## Index of the inspected ant, -1 for none.
 var selected: int = -1
 ## Body size, smaller when a colony can grow huge.
@@ -28,13 +31,20 @@ func reset(sim: ColonySim) -> void:
 	selected = -1
 
 
+## Number of a rule of a caste for the shader, which compares it with the rule that the map
+## points out. 0 means no ant at all.
+static func rule_number(caste: int, rule: int) -> int:
+	return caste * ColonySim.HIT_STRIDE + rule + 1
+
+
 func write(sim: ColonySim) -> void:
 	var tick: int = sim.tick
 	if _last_selected != selected:
 		for index: int in [_last_selected, selected]:
 			if index >= 0 and index < sim.count:
-				var carries: float = float(sim.carrying[index])
-				data[index * STRIDE + 14] = carries + (2.0 if index == selected else 0.0)
+				var picked: int = 2 if index == selected else 0
+				var rule: int = rule_number(sim.caste[index], sim.rule_of[index]) * RULE_FLAG
+				data[index * STRIDE + 14] = float(rule + picked + sim.carrying[index])
 		_last_selected = selected
 	if tick == _last_tick:
 		return
@@ -55,6 +65,7 @@ func _write_phase(sim: ColonySim, tick: int) -> void:
 	var alive: PackedByteArray = sim.alive
 	var caste: PackedByteArray = sim.caste
 	var carrying: PackedByteArray = sim.carrying
+	var rule_of: PackedByteArray = sim.rule_of
 	var stamp: float = float(tick)
 	for index: int in range(tick % ColonySim.PHASES, sim.count, ColonySim.PHASES):
 		var at: int = index * STRIDE
@@ -77,11 +88,13 @@ func _write_phase(sim: ColonySim, tick: int) -> void:
 		buffer[at + 5] = cosine
 		buffer[at + 7] = ay
 		if buffer[at + 11] == 0.0:
-			var color: Color = worker_color if kind == RuleSet.WORKER else Palette.SOLDIER
+			var color: Color = worker_color if kind == RuleSet.WORKER else soldier_color
 			buffer[at + 8] = color.r
 			buffer[at + 9] = color.g
 			buffer[at + 10] = color.b
 			buffer[at + 11] = 1.0
 		buffer[at + 12] = sqrt(dx * dx + dy * dy) / size
 		buffer[at + 13] = stamp
-		buffer[at + 14] = float(carrying[index]) + (2.0 if index == selected else 0.0)
+		# rule_number() written out, a call per ant is too slow.
+		var flags: int = (kind * ColonySim.HIT_STRIDE + rule_of[index] + 1) * RULE_FLAG
+		buffer[at + 14] = float(flags + carrying[index] + (2 if index == selected else 0))

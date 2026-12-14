@@ -77,7 +77,7 @@ func test_first_scenario_is_solved_with_two_key_presses() -> void:
 	var hand: HintHand = runner.find_child("HintHand")
 	var strip: Label = runner.find_child("Strip")
 	assert_bool(hand.visible).is_true()
-	assert_str(strip.text).is_equal(tr("TUTOR_CRUMBS"))
+	assert_str(strip.text.replace("\n", " ")).is_equal(tr("TUTOR_CRUMBS"))
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(panel.tray_tile(Cards.A_WANDER))
 	await _key(runner, KEY_ENTER)
 	assert_int(panel.held_card).is_equal(Cards.A_WANDER)
@@ -206,14 +206,14 @@ func test_rules_panel_edits_tabs_and_highlight() -> void:
 	await _key(runner, KEY_TAB)
 	assert_int(panel.caste_shown).is_equal(W)
 	panel.set_running_rule(W, 1)
-	var row: PanelContainer = runner.find_child("Rule1")
-	assert_bool(row.self_modulate != Color.WHITE).is_true()
+	var row: RuleRow = runner.find_child("Rule1")
+	assert_bool(row.is_marked()).is_true()
 	panel.set_running_rule(RuleSet.SOLDIER, 1)
-	assert_bool(row.self_modulate == Color.WHITE).is_true()
+	assert_bool(row.is_marked()).is_false()
 	var hits: PackedInt32Array = PackedInt32Array()
 	hits.resize(RuleSet.CASTES * ColonySim.HIT_STRIDE)
 	hits[2] = 5
-	panel.set_activity(hits)
+	panel.set_activity(hits, 40)
 	# A tile in the tray picks up, the same tile again puts the card back.
 	var tile: CardTile = panel.tray_tile(Cards.A_WANDER)
 	tile.activated.emit(tile)
@@ -236,7 +236,8 @@ func test_clicking_the_world_selects_an_ant_and_lights_its_rule() -> void:
 	await runner.simulate_frames(30)
 	var view: WorldView = runner.scene().call("world")
 	var sim: ColonySim = runner.scene().get("sim")
-	assert_int(view.selected).is_greater_equal(0)
+	# Nobody is inspected until the player picks an ant.
+	assert_int(view.selected).is_equal(-1)
 	var target: int = sim.count - 1
 	var at: Vector2 = view.from_world(Vector2(sim.x[target], sim.y[target]))
 	var click: InputEventMouseButton = InputEventMouseButton.new()

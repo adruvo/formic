@@ -20,10 +20,10 @@ static func draw(canvas: CanvasItem, card: int, center: Vector2, size: float, in
 	var foe: Color = Color("8a4fd6")
 	match card:
 		Cards.C_CARRYING:
-			_ant(canvas, center + Vector2(-0.2, 0.15) * u, u * 0.55, ink)
+			ant(canvas, center + Vector2(-0.2, 0.15) * u, u * 0.55, ink)
 			canvas.draw_circle(center + Vector2(0.55, -0.35) * u, u * 0.3, food, true, -1.0, true)
 		Cards.C_NOT_CARRYING:
-			_ant(canvas, center + Vector2(-0.2, 0.15) * u, u * 0.55, ink)
+			ant(canvas, center + Vector2(-0.2, 0.15) * u, u * 0.55, ink)
 			canvas.draw_arc(
 				center + Vector2(0.55, -0.35) * u, u * 0.28, 0.0, TAU, 20, food, 2.5, true
 			)
@@ -171,7 +171,7 @@ static func _head(
 	canvas.draw_colored_polygon(points, color)
 
 
-static func _ant(canvas: CanvasItem, at: Vector2, size: float, color: Color) -> void:
+static func ant(canvas: CanvasItem, at: Vector2, size: float, color: Color) -> void:
 	canvas.draw_circle(at + Vector2(-0.6, 0.0) * size, size * 0.42, color, true, -1.0, true)
 	canvas.draw_circle(at, size * 0.28, color, true, -1.0, true)
 	canvas.draw_circle(at + Vector2(0.5, 0.0) * size, size * 0.3, color, true, -1.0, true)

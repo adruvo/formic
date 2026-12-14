@@ -27,6 +27,7 @@ var auto_refresh: bool = true
 var tick_alpha: float = 0.0
 var shake_offset: Vector2 = Vector2.ZERO
 var worker_color: Color = Palette.ANT
+var soldier_color: Color = Palette.SOLDIER
 ## Index of the ant the player inspects, -1 for none.
 var selected: int:
 	get:
@@ -71,6 +72,7 @@ func _ready() -> void:
 	_food = _make_swarm(_shader_material(FOOD_SHADER), 1.9)
 	_ant_material = _shader_material(ANT_SHADER)
 	_ant_material.set_shader_parameter("food_color", Palette.FOOD)
+	_ant_material.set_shader_parameter("spot_color", Palette.SPOTLIGHT)
 	_foes = _make_swarm(_ant_material, ANT_QUAD)
 	_ants = _make_swarm(_ant_material, ANT_QUAD)
 	_effects = WorldEffects.new()
@@ -87,6 +89,7 @@ func set_sim(value: ColonySim) -> void:
 	_food_version = -1
 	_delivered = 0
 	ants.worker_color = worker_color
+	ants.soldier_color = soldier_color
 	ants.body_scale = SMALL_ANTS if sim.capacity > 400 else BIG_ANTS
 	ants.reset(sim)
 	if not is_node_ready():
@@ -136,6 +139,19 @@ func map_to_window(world_point: Vector2) -> Vector2:
 ## Shows what happened in the simulation: flat [kind, x, y] groups from take_events().
 func add_effects(events: PackedFloat32Array) -> void:
 	_effects.add(events)
+
+
+## Makes the ants of the rule in the spotlight glow and the others step back.
+func point_out(light: RuleSpotlight) -> void:
+	var on: bool = light.rule >= 0 and light.ants > 0
+	var number: int = AntBuffer.rule_number(light.caste, light.rule) if on else 0
+	_ant_material.set_shader_parameter("spot_rule", number)
+	_ant_material.set_shader_parameter("spot", light.strength if on else 0.0)
+
+
+## Puts question marks over some ants that have no rule to follow.
+func mark_idle_ants() -> void:
+	_effects.mark_idle(sim)
 
 
 ## Fills the ant buffer. Called on the thread that steps the sim.

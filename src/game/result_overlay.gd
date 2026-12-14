@@ -1,7 +1,7 @@
 class_name ResultOverlay
 extends Control
-## Shown when a scenario ends: stars and rewards after a win, a short reason and a tip
-## after a loss. The owner pauses the tree and opens this with UiOverlay.open().
+## Shown when a scenario ends: stars and the next goal after a win, the reason and the next
+## step after a loss. The owner pauses the tree and opens this with UiOverlay.open().
 
 signal next_requested
 signal retry_requested
@@ -18,8 +18,14 @@ var lose_reason: ColonySim.LoseReason = ColonySim.LoseReason.NONE
 var has_next: bool = true
 ## Why the colony failed, in one line. Already translated.
 var diagnosis: String = ""
+## What to change next after a loss, already translated. Empty when the board is complete.
+var next_step: String = ""
+## After a loss this control stays free and bright: the board that has to be changed.
+var beside: Control
 
 var _panel: PanelContainer
+var _center: CenterContainer
+var _dim: ColorRect
 var _first: Button
 var _rank: Label
 var _star_row: StarRow
@@ -29,16 +35,18 @@ func _ready() -> void:
 	name = "ResultOverlay"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(Palette.BACKGROUND_DEEP, 0.7)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	_dim = ColorRect.new()
+	_dim.color = Color(Palette.BACKGROUND_DEEP, 0.7)
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_dim)
+	_center = CenterContainer.new()
+	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_center)
+	resized.connect(_make_room)
+	_make_room()
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(820.0, 0.0)
-	center.add_child(_panel)
+	_center.add_child(_panel)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 14)
 	_panel.add_child(column)
@@ -57,7 +65,8 @@ func _ready() -> void:
 	column.add_child(buttons)
 	var map_button: Button = _button(buttons, "RESULT_MAP", false)
 	map_button.pressed.connect(_emit.bind(map_requested))
-	var retry: Button = _button(buttons, "RESULT_RETRY", not won)
+	var improve: bool = won and not _next_goal().is_empty()
+	var retry: Button = _button(buttons, "RESULT_IMPROVE" if improve else "RESULT_RETRY", not won)
 	retry.pressed.connect(_emit.bind(retry_requested))
 	_first = retry
 	if won:
@@ -80,6 +89,7 @@ func first_button() -> Button:
 ## Text for the leaderboard line, filled in when the platform answers.
 func show_rank(rank: int) -> void:
 	if _rank != null and rank > 0:
+		_rank.visible = true
 		_rank.text = tr("RESULT_RANK").format({"cards": cards, "rank": rank})
 
 
@@ -90,22 +100,16 @@ func _build_win(column: VBoxContainer) -> void:
 	var time_ok: bool = ScenarioScore.time_star(def, float(seconds))
 	var cards_ok: bool = ScenarioScore.cards_star(def, cards)
 	_line(column, "RESULT_STAR_GOAL", "", true)
-	var time_text: String = "%s / %s" % [_clock(seconds), _clock(def.par_time)]
+	var time_text: String = "%s / %s" % [GameHud.clock(seconds), GameHud.clock(def.par_time)]
 	_line(column, "RESULT_STAR_TIME", time_text, time_ok)
 	_line(column, "RESULT_STAR_CARDS", "%d / %d" % [cards, def.par_cards], cards_ok)
 	if jelly_gain > 0:
-		var jelly: Label = Label.new()
-		jelly.theme_type_variation = &"AccentLabel"
-		jelly.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		jelly.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		jelly.text = tr("RESULT_JELLY").format({"amount": jelly_gain})
-		column.add_child(jelly)
-	_rank = Label.new()
-	_rank.theme_type_variation = &"DimLabel"
-	_rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rank.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_rank.text = tr("RESULT_CARDS_USED").format({"cards": cards})
-	column.add_child(_rank)
+		_text(column, &"DimLabel", tr("RESULT_JELLY").format({"amount": jelly_gain}))
+	_rank = _text(column, &"DimLabel", "")
+	_rank.visible = false
+	var goal: Label = _text(column, &"AccentLabel", _next_goal())
+	goal.name = "NextGoal"
+	goal.visible = not goal.text.is_empty()
 	if not def.unlocks.is_empty():
 		var caption: Label = Label.new()
 		caption.theme_type_variation = &"SectionLabel"
@@ -125,33 +129,55 @@ func _build_win(column: VBoxContainer) -> void:
 
 
 func _build_loss(column: VBoxContainer) -> void:
-	var keys: Dictionary[int, String] = {
-		ColonySim.LoseReason.TIME: "RESULT_LOST_TIME",
-		ColonySim.LoseReason.EXTINCT: "RESULT_LOST_EXTINCT",
-		ColonySim.LoseReason.LOSSES: "RESULT_LOST_LOSSES",
-	}
-	var reason: Label = Label.new()
-	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reason.text = keys.get(lose_reason, "RESULT_LOST_TIME")
-	column.add_child(reason)
+	_text(column, &"DimLabel", tr(_reason_key()))
 	var why: PanelContainer = PanelContainer.new()
 	why.theme_type_variation = &"RowPanel"
 	column.add_child(why)
-	var line: Label = Label.new()
-	line.name = "Diagnosis"
-	line.theme_type_variation = &"AccentLabel"
-	line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	line.custom_minimum_size = Vector2(760.0, 0.0)
-	line.text = diagnosis
-	why.add_child(line)
-	var tip: Label = Label.new()
-	tip.theme_type_variation = &"DimLabel"
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip.text = "RESULT_LOST_TIP"
-	column.add_child(tip)
+	_text(why, &"AccentLabel", diagnosis).name = "Diagnosis"
+	var step: String = next_step if not next_step.is_empty() else tr("RESULT_LOST_TIP")
+	_text(column, &"Label", step).name = "NextStep"
+
+
+func _reason_key() -> String:
+	match lose_reason:
+		ColonySim.LoseReason.EXTINCT:
+			return "RESULT_LOST_EXTINCT"
+		ColonySim.LoseReason.LOSSES:
+			return "RESULT_LOST_LOSSES"
+	return "RESULT_LOST_TIME"
+
+
+## A centered line that wraps inside the dialog. The text is already translated.
+func _text(parent: Control, variation: StringName, text: String) -> Label:
+	var label: Label = Label.new()
+	label.theme_type_variation = variation
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(760.0, 0.0)
+	label.text = text
+	parent.add_child(label)
+	return label
+
+
+## The nearest thing to improve after a win: a missing star first, then the smallest
+## program that is known to work. Empty when there is nothing left to beat.
+func _next_goal() -> String:
+	if not ScenarioScore.cards_star(def, cards):
+		return tr("RESULT_GOAL_CARDS").format({"cards": def.par_cards})
+	if not ScenarioScore.time_star(def, float(seconds)):
+		return tr("RESULT_GOAL_TIME").format({"time": GameHud.clock(def.par_time)})
+	var lean: int = def.lean_rules().card_count()
+	return tr("RESULT_GOAL_LEAN").format({"cards": lean}) if cards > lean else ""
+
+
+## Leaves the space of `beside` free on the right.
+func _make_room() -> void:
+	if beside == null:
+		return
+	var right: float = beside.get_global_rect().position.x - 8.0 - size.x
+	_dim.offset_right = right
+	_center.offset_right = right
 
 
 func _line(column: VBoxContainer, key: String, value: String, earned: bool) -> void:
@@ -174,11 +200,6 @@ func _line(column: VBoxContainer, key: String, value: String, earned: bool) -> v
 	mark.set_filled(1 if earned else 0)
 	box.add_child(mark)
 	column.add_child(row)
-
-
-func _clock(total: int) -> String:
-	@warning_ignore("integer_division")
-	return "%d:%02d" % [total / 60, total % 60]
 
 
 func _button(parent: Control, text: String, primary: bool) -> Button:

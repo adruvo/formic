@@ -12,6 +12,9 @@ const SPEED_LABELS: PackedStringArray = ["II", "1x", "4x", "16x"]
 ## Below this share of the chosen speed the real speed is shown.
 const SLOW_BELOW: float = 0.9
 
+## Longer texts than this get one line for each sentence.
+const ONE_LINE: int = 52
+
 var world: WorldView
 var controls: WorldControls
 
@@ -81,7 +84,8 @@ func show_real_speed(chosen: int, measured: float) -> void:
 
 ## text is already translated. can_help shows whether there is more help to ask for.
 func show_text(text: String, can_help: bool) -> void:
-	_strip.text = text
+	# Two sentences read better on two lines than broken somewhere in the middle.
+	_strip.text = text.replace(". ", ".\n") if text.length() > ONE_LINE else text
 	_hint_button.disabled = not can_help
 
 
@@ -99,13 +103,13 @@ func update_numbers(sim: ColonySim) -> void:
 		_food_bar.value = 100.0
 	var now: int = int(sim.seconds())
 	if def.time_limit > 0:
-		_time_label.text = "%s / %s" % [_clock(now), _clock(def.time_limit)]
+		_time_label.text = "%s / %s" % [clock(now), clock(def.time_limit)]
 		var late: bool = now > def.time_limit - 30
 		_time_label.add_theme_color_override(
 			&"font_color", Palette.negative() if late else Palette.TEXT
 		)
 	else:
-		_time_label.text = _clock(now)
+		_time_label.text = clock(now)
 	_ants_label.text = str(sim.colony_size())
 	var parts: PackedStringArray = PackedStringArray()
 	if def.max_deaths > 0:
@@ -126,7 +130,8 @@ func _place_status() -> void:
 	_status_chip.position = world.window_rect().position + Vector2(16.0, 14.0)
 
 
-func _clock(total: int) -> String:
+## Seconds as minutes and seconds.
+static func clock(total: int) -> String:
 	@warning_ignore("integer_division")
 	return "%d:%02d" % [total / 60, total % 60]
 
@@ -232,11 +237,11 @@ func _build_bottom_bar(def: ScenarioDef, speeds: PackedInt32Array) -> Control:
 	bar.add_child(_real_speed)
 	_small_button(bar, "Restart", "GAME_RESTART").pressed.connect(restart_pressed.emit)
 	var hints: HintBar = HintBar.new()
-	var actions: Array[StringName] = [&"run_stop", &"speed_up", &"hint"]
-	var texts: Array[String] = ["HINT_PLAY_PAUSE", "HINT_FASTER", "HINT_HELP"]
+	var actions: Array[StringName] = [&"run_stop", &"speed_up"]
+	var texts: Array[String] = ["HINT_PLAY_PAUSE", "HINT_FASTER"]
 	if def.uses_soldiers:
-		actions[2] = &"switch_caste"
-		texts[2] = "HINT_CASTE"
+		actions.append(&"switch_caste")
+		texts.append("HINT_CASTE")
 	hints.set_hints(actions, texts)
 	# The hints may be wider than the room that is left (long languages): clip, never push
 	# the rules panel off the screen.

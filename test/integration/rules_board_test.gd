@@ -1,0 +1,188 @@
+extends GdUnitTestSuite
+## The card board in the real game scene: how much of it a beginner sees, what it says
+## about each rule, and moving cards by click and by finger.
+
+const GAME: String = "res://src/game/game.tscn"
+const W: int = RuleSet.WORKER
+const A: int = RuleSet.SLOT_CONDITION_A
+const B: int = RuleSet.SLOT_CONDITION_B
+const ACTION: int = RuleSet.SLOT_ACTION
+
+var _dir: String
+
+
+func before() -> void:
+	_dir = create_temp_dir("rules_board")
+
+
+func before_test() -> void:
+	Settings.use_path(_dir.path_join("settings.cfg"))
+	Settings.set_language("en")
+	Settings.set_reduced_motion(true)
+	var save_path: String = _dir.path_join("save.json")
+	for path: String in [save_path, save_path + ".bak"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	Save.use_path(save_path)
+
+
+func after_test() -> void:
+	InputHints.set_device(InputGlyphs.Device.KEYBOARD)
+	get_tree().paused = false
+
+
+func after() -> void:
+	Settings.set_reduced_motion(false)
+	GameSession.select("crumbs")
+
+
+func _start(id: String) -> GdUnitSceneRunner:
+	GameSession.select(id)
+	var runner: GdUnitSceneRunner = scene_runner(GAME)
+	await runner.simulate_frames(3)
+	return runner
+
+
+func _panel(runner: GdUnitSceneRunner) -> RulesPanel:
+	return runner.scene().call("panel")
+
+
+func _row(runner: GdUnitSceneRunner, rule: int) -> RuleRow:
+	return runner.find_child("Rule%d" % rule)
+
+
+func _screen_point(control: Control) -> Vector2:
+	return control.get_viewport().get_screen_transform() * control.get_global_rect().get_center()
+
+
+func _touch(at: Vector2, pressed: bool) -> void:
+	var event: InputEventScreenTouch = InputEventScreenTouch.new()
+	event.position = at
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func test_the_first_boards_show_only_what_they_need() -> void:
+	var runner: GdUnitSceneRunner = await _start("crumbs")
+	var panel: RulesPanel = _panel(runner)
+	assert_bool(_row(runner, 3).visible).is_true()
+	assert_bool(_row(runner, 4).visible).is_false()
+	assert_bool(panel.slot_tile(0, RuleSet.SLOT_MARKER).visible).is_false()
+	assert_bool(panel.up_button(1).visible).is_false()
+	assert_bool((runner.find_child("Share") as Button).visible).is_false()
+	runner = await _start("alarm")
+	panel = _panel(runner)
+	assert_bool(_row(runner, 5).visible).is_true()
+	assert_bool(panel.slot_tile(0, RuleSet.SLOT_MARKER).visible).is_true()
+	assert_bool((runner.find_child("Share") as Button).visible).is_true()
+
+
+func test_a_rule_below_an_always_rule_says_never() -> void:
+	var runner: GdUnitSceneRunner = await _start("homeward")
+	var panel: RulesPanel = _panel(runner)
+	assert_bool(_row(runner, 3).is_never()).is_false()
+	assert_bool(panel.place_card(W, 2, ACTION, Cards.A_GO_HOME)).is_true()
+	assert_bool(panel.slot_tile(2, A).always).is_true()
+	assert_bool(_row(runner, 3).is_never()).is_true()
+	assert_bool(panel.place_card(W, 2, A, Cards.C_CARRYING)).is_true()
+	assert_bool(panel.slot_tile(2, A).always).is_false()
+	assert_bool(_row(runner, 3).is_never()).is_false()
+
+
+func test_a_click_lifts_a_card_and_moves_it() -> void:
+	var runner: GdUnitSceneRunner = await _start("homeward")
+	var panel: RulesPanel = _panel(runner)
+	panel.place_card(W, 2, A, Cards.C_CARRYING)
+	var from: CardTile = panel.slot_tile(2, A)
+	var to: CardTile = panel.slot_tile(2, B)
+	from.activated.emit(from)
+	assert_int(panel.held_card).is_equal(Cards.C_CARRYING)
+	assert_int(panel.rules.card_at(W, 2, A)).is_equal(Cards.C_CARRYING)
+	to.activated.emit(to)
+	assert_int(panel.held_card).is_equal(Cards.NONE)
+	assert_int(panel.rules.card_at(W, 2, A)).is_equal(Cards.NONE)
+	assert_int(panel.rules.card_at(W, 2, B)).is_equal(Cards.C_CARRYING)
+	# The same slot twice takes the card off the board.
+	to.activated.emit(to)
+	to.activated.emit(to)
+	assert_int(panel.rules.card_at(W, 2, B)).is_equal(Cards.NONE)
+	assert_int(panel.held_card).is_equal(Cards.NONE)
+
+
+func test_a_finger_drags_a_card_into_a_rule() -> void:
+	var runner: GdUnitSceneRunner = await _start("crumbs")
+	var panel: RulesPanel = _panel(runner)
+	var from: Vector2 = _screen_point(panel.tray_tile(Cards.A_WANDER))
+	var to: Vector2 = _screen_point(panel.slot_tile(3, ACTION))
+	_touch(from, true)
+	await runner.simulate_frames(1)
+	var at: Vector2 = from
+	for step: int in 12:
+		var next: Vector2 = from.lerp(to, float(step + 1) / 12.0)
+		var drag: InputEventScreenDrag = InputEventScreenDrag.new()
+		drag.position = next
+		drag.relative = next - at
+		at = next
+		Input.parse_input_event(drag)
+		Input.flush_buffered_events()
+		await runner.simulate_frames(1)
+	_touch(to, false)
+	await runner.simulate_frames(2)
+	assert_int(panel.rules.card_at(W, 3, ACTION)).is_equal(Cards.A_WANDER)
+	assert_int(panel.held_card).is_equal(Cards.NONE)
+
+
+func test_a_loss_names_the_next_step_beside_the_board() -> void:
+	var runner: GdUnitSceneRunner = await _start("homeward")
+	var sim: ColonySim = runner.scene().get("sim")
+	while sim.outcome == ColonySim.Outcome.RUNNING:
+		sim.step()
+	await runner.simulate_frames(6)
+	var result: ResultOverlay = runner.scene().call("result")
+	assert_bool(result.won).is_false()
+	assert_str(result.diagnosis).is_not_empty()
+	assert_str(result.next_step).is_not_empty()
+	var dialog: Control = result.first_button().get_parent().get_parent()
+	var board: Rect2 = _panel(runner).get_global_rect()
+	assert_bool(dialog.get_global_rect().intersects(board)).is_false()
+
+
+func test_a_win_names_the_next_goal() -> void:
+	var result: ResultOverlay = auto_free(ResultOverlay.new())
+	result.def = Scenarios.by_id("scent")
+	result.won = true
+	result.stars = 3
+	result.seconds = 10
+	result.cards = result.def.par_cards
+	add_child(result)
+	await await_idle_frame()
+	var goal: Label = result.find_child("NextGoal", true, false)
+	var lean: int = result.def.lean_rules().card_count()
+	assert_int(lean).is_less(result.def.par_cards)
+	assert_str(goal.text).is_equal(tr("RESULT_GOAL_LEAN").format({"cards": lean}))
+
+
+func test_spotlight_waits_for_the_first_ant() -> void:
+	var light: RuleSpotlight = RuleSpotlight.new()
+	light.changed(W, 2)
+	for second: int in 8:
+		light.advance(1.0)
+	assert_bool(light.is_on()).is_true()
+	light.ants = 3
+	light.advance(1.0)
+	assert_bool(light.is_on()).is_true()
+	light.advance(RuleSpotlight.CHANGED_SECONDS)
+	assert_bool(light.is_on()).is_false()
+	# Nobody ever follows it: it gives up.
+	light.changed(W, 1)
+	light.advance(RuleSpotlight.WAIT_SECONDS + 1.0)
+	assert_bool(light.is_on()).is_false()
+	# A pointer on a rule keeps it on until it leaves.
+	light.hovered(W, 0)
+	light.advance(100.0)
+	assert_bool(light.is_on()).is_true()
+	assert_float(light.strength).is_equal(1.0)
+	light.hovered(W, -1)
+	light.advance(1.0)
+	assert_int(light.rule).is_equal(-1)

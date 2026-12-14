@@ -3,12 +3,16 @@ shader_type canvas_item;
 // feelers and the crumb it carries. The vertex stage glides the ant from its last
 // position to its new one, so the simulation only has to move it 15 times a second.
 // INSTANCE_CUSTOM: x = distance of the last move in local units, y = tick of that move,
-// z = flags (1 carries food, 2 selected, 4 beetle), w = random phase.
+// z = flags (1 carries food, 2 selected, 4 beetle, 8 * rule number), w = random phase.
 
 uniform float now = 0.0;
 uniform float glide_ticks = 4.0;
 uniform vec3 food_color : source_color = vec3(0.7, 0.88, 0.3);
 uniform float still = 0.0;
+// The map points out the ants of one rule: they glow, the others step back.
+uniform int spot_rule = 0;
+uniform float spot = 0.0;
+uniform vec3 spot_color : source_color = vec3(1.0, 0.95, 0.8);
 
 varying vec4 data;
 varying float walking;
@@ -44,6 +48,9 @@ void fragment() {
 	float carries = float(flags & 1);
 	float selected = float((flags >> 1) & 1);
 	float beetle = float((flags >> 2) & 1);
+	int rule = flags >> 3;
+	float shown = rule > 0 && rule == spot_rule ? spot : 0.0;
+	float faded = rule > 0 && rule != spot_rule ? spot : 0.0;
 	float swing = sin(TIME * 26.0 * (1.0 - still) + data.w * 6.283) * walking;
 	float aa = fwidth(p.x) * 1.2;
 
@@ -97,5 +104,10 @@ void fragment() {
 	float ring = smoothstep(0.08, 0.0, abs(length(p) - 0.88)) * selected;
 	out_color = mix(out_color, vec3(1.0), ring);
 	alpha = max(alpha, ring);
-	COLOR = vec4(out_color, alpha * COLOR.a);
+	// Body and legs turn light, with a soft halo that still shows through a crowd.
+	float lit = max(body_mask, leg_mask) * shown * (1.0 - crumb);
+	float halo = (1.0 - smoothstep(0.0, 0.75, d)) * shown * (1.0 - crumb);
+	out_color = mix(out_color, spot_color, max(lit * 0.72, halo * halo * (1.0 - lit)));
+	alpha = max(alpha, halo * halo * 0.7);
+	COLOR = vec4(out_color * (1.0 - 0.4 * faded), alpha * COLOR.a * (1.0 - 0.5 * faded));
 }

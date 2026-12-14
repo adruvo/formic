@@ -166,3 +166,18 @@ func test_apply_shared_respects_locks_cards_and_castes() -> void:
 	assert_int(board.card_at(W, 1, RuleSet.SLOT_ACTION)).is_equal(Cards.A_GO_HOME)
 	assert_int(board.card_count()).is_equal(2)
 	assert_int(board.apply_shared(board.copy(), allowed, 1)).is_equal(0)
+
+
+func test_always_rules() -> void:
+	var rules: RuleSet = RuleSet.new()
+	assert_int(rules.first_always(W)).is_equal(-1)
+	rules.place(W, 1, RuleSet.SLOT_ACTION, Cards.A_GO_HOME)
+	rules.place(W, 1, RuleSet.SLOT_CONDITION_B, Cards.C_CARRYING)
+	rules.place(W, 3, RuleSet.SLOT_ACTION, Cards.A_WANDER)
+	assert_bool(rules.rule_is_always(W, 0)).is_false()
+	assert_bool(rules.rule_is_always(W, 1)).is_false()
+	assert_bool(rules.rule_is_always(W, 3)).is_true()
+	assert_int(rules.first_always(W)).is_equal(3)
+	rules.remove(W, 1, RuleSet.SLOT_CONDITION_B)
+	assert_int(rules.first_always(W)).is_equal(1)
+	assert_int(rules.first_always(S)).is_equal(-1)

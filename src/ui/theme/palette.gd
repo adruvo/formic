@@ -22,6 +22,8 @@ const ANT: Color = Color("f6d08a")
 const SOLDIER: Color = Color("ff8a4c")
 const ENEMY: Color = Color("c08cff")
 const FOOD: Color = Color("b4e04c")
+## Marks the ants of one rule and the rule itself. Food, trails and danger never use it.
+const SPOTLIGHT: Color = Color("fff3cf")
 const ACCENT_TEXT: Color = Color("142004")
 
 ## Set by Settings. When on, meaning is never carried by red against green.
@@ -53,6 +55,11 @@ static func card_condition() -> Color:
 
 static func card_action() -> Color:
 	return Color("ffb04a")
+
+
+## Soldiers stand out from the workers: among the red ember ants they are the pale ones.
+static func soldier(skin_item: String) -> Color:
+	return ANT if skin_item == "skin_ember" else SOLDIER
 
 
 ## Ant color of a hatchery skin, the plain ant color for "" and unknown names.

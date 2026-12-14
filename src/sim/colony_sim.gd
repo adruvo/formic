@@ -132,6 +132,13 @@ func colony_size() -> int:
 	return alive_count + _queued[0] + _queued[1]
 
 
+func alive_of(ant_caste: int) -> int:
+	var total: int = 0
+	for index: int in count:
+		total += int(alive[index] != 0 and caste[index] == ant_caste)
+	return total
+
+
 func food_goal_progress() -> float:
 	if def.goal_food <= 0:
 		return 1.0

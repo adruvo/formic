@@ -1,0 +1,72 @@
+class_name ColonyFeedback
+extends RefCounted
+## Turns what happens in the simulation into sounds, shakes, ambience and music levels.
+
+const DELIVER_QUIET: float = 0.09
+
+var shake: ScreenShake = ScreenShake.new()
+
+var _world: WorldView
+var _food_label: Label
+var _deliver_quiet: float = 0.0
+
+
+func _init(world: WorldView, food_label: Label) -> void:
+	_world = world
+	_food_label = food_label
+
+
+## Plays the events since the last call.
+func play_events(sim: ColonySim, delta: float) -> void:
+	_deliver_quiet -= delta
+	var events: PackedFloat32Array = sim.take_events()
+	if events.is_empty():
+		return
+	_world.add_effects(events)
+	for start: int in range(0, events.size() - 2, 3):
+		match int(events[start]):
+			ColonySim.EVENT_DELIVER:
+				_deliver(sim)
+			ColonySim.EVENT_ENEMY_DIED:
+				Audio.play_sfx(&"crunch", 0.1)
+				shake.add_trauma(0.5)
+				HitStop.trigger(_world.get_tree(), 0.05)
+			ColonySim.EVENT_HATCH:
+				Audio.play_sfx(&"hatch", 0.1)
+			ColonySim.EVENT_ENEMY_ARRIVED, ColonySim.EVENT_STOLEN:
+				Audio.play_sfx(&"alarm", 0.05)
+			ColonySim.EVENT_FLOOD:
+				Audio.play_sfx(&"thunder")
+				shake.add_trauma(0.7)
+
+
+## Ambience and music follow what the ants do. hits comes from take_rule_hits().
+func follow(sim: ColonySim, hits: PackedInt32Array) -> void:
+	var total: int = 0
+	var on_trail: int = 0
+	for index: int in hits.size():
+		total += hits[index]
+		@warning_ignore("integer_division")
+		var caste: int = index / ColonySim.HIT_STRIDE
+		var rule: int = index % ColonySim.HIT_STRIDE
+		if Cards.channel(sim.rules.card_at(caste, rule, RuleSet.SLOT_ACTION)) >= 0:
+			on_trail += hits[index]
+	var feet: float = 0.0
+	if total > 0:
+		feet = 0.08 + 0.5 * sqrt(float(sim.alive_count) / 2000.0) * (0.7 + 0.3 * _world.camera.zoom)
+	var trail_share: float = float(on_trail) / float(maxi(total, 1))
+	Audio.set_ambience(0.7, feet, 0.4 * trail_share)
+	var danger: float = ColonyMood.danger(sim.storm, sim.enemies)
+	var goal: float = sim.food_goal_progress() if sim.def.goal_food > 0 else 0.0
+	Audio.music.set_levels(ColonyMood.levels(sim.alive_count, trail_share, goal, danger))
+
+
+func _deliver(sim: ColonySim) -> void:
+	if _deliver_quiet > 0.0:
+		return
+	_deliver_quiet = DELIVER_QUIET
+	# The plop climbs with the goal, so the last crumbs sound like it.
+	var climb: float = sim.food_goal_progress() * 0.5 if sim.def.goal_food > 0 else 0.0
+	Audio.play_sfx(&"deliver", 0.06, 0.9 + climb)
+	_food_label.pivot_offset = _food_label.size * 0.5
+	Juice.punch(_food_label, 0.12, 0.12)

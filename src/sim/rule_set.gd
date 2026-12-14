@@ -139,6 +139,23 @@ func rule_is_active(caste: int, rule: int) -> bool:
 	return card_at(caste, rule, SLOT_ACTION) != Cards.NONE
 
 
+## True for an action without a condition: it runs for every ant that reaches it.
+func rule_is_always(caste: int, rule: int) -> bool:
+	return (
+		rule_is_active(caste, rule)
+		and card_at(caste, rule, SLOT_CONDITION_A) == Cards.NONE
+		and card_at(caste, rule, SLOT_CONDITION_B) == Cards.NONE
+	)
+
+
+## The first rule that always runs, -1 for none. No rule below it ever gets its turn.
+func first_always(caste: int) -> int:
+	for rule: int in MAX_RULES:
+		if rule_is_always(caste, rule):
+			return rule
+	return -1
+
+
 func rule_is_empty(caste: int, rule: int) -> bool:
 	for slot: int in STRIDE:
 		if card_at(caste, rule, slot) != Cards.NONE:

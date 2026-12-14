@@ -1,15 +1,21 @@
 class_name RulesPanel
 extends PanelContainer
-## The card programming board: caste tabs, six rule rows with slots, the card tray and a
-## line that explains the card in focus. Cards are placed by drag and drop, by click and
-## click, or with keyboard and gamepad (accept picks a card up, accept on a slot puts it).
+## The card programming board: caste tabs, the rules, the card tray and a line that explains
+## the card in focus. Cards are placed by drag and drop, by click and click, or with keyboard
+## and gamepad (accept picks a card up, accept on a slot puts it). Shows only the rules and
+## slots the scenario needs, so the first boards are small.
 
 signal rules_changed
 signal caste_changed(caste: int)
 signal share_pressed
 
-const ROW_GAP: int = 6
-const METER_SIZE: Vector2 = Vector2(34.0, 76.0)
+const MIN_WIDTH: float = 560.0
+## Small boards have room for bigger cards.
+const BIG_TILES: float = 1.2
+const BIG_TILES_UP_TO_ROWS: int = 5
+const BIG_TILES_UP_TO_CARDS: int = 4
+## From this scenario on the board shows every rule and the share button.
+const FULL_BOARD_FROM: int = 4
 
 var rules: RuleSet
 var def: ScenarioDef
@@ -21,24 +27,29 @@ var held_card: int = Cards.NONE
 var hint_card: int = Cards.NONE
 var hint_slot: Vector2i = Vector2i.ZERO
 
-var _rows: Array[PanelContainer] = []
-var _meters: Array[Control] = []
+## Tells the map which rule the player looks at.
+var spotlight: RuleSpotlight = RuleSpotlight.new()
+
+var _rows: Array[RuleRow] = []
 var _slots: Array[CardTile] = []
 var _tray: Dictionary[int, CardTile] = {}
 var _tabs: Array[Button] = []
-var _ups: Array[Button] = []
+var _captions: Array[Label] = []
 var _count_label: Label
+var _star: StarRow
+var _share: Button
 var _title: Label
 var _tip: Label
 var _tray_grid: GridContainer
-var _activity: PackedFloat32Array = PackedFloat32Array()
-var _running_rule: int = -1
+var _shown_rows: int = RuleSet.MAX_RULES
 var _drag_origin: CardTile
+## Slot a held card was lifted from with a click, null when it comes from the tray.
+var _lifted: CardTile
 
 
 func _ready() -> void:
 	name = "RulesPanel"
-	_activity.resize(RuleSet.MAX_RULES)
+	custom_minimum_size.x = MIN_WIDTH
 	var style: StyleBoxFlat = get_theme_stylebox(&"panel").duplicate()
 	style.set_content_margin_all(20.0)
 	style.content_margin_top = 14.0
@@ -48,8 +59,14 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 8)
 	add_child(column)
 	column.add_child(_build_header())
+	column.add_child(_build_captions())
 	for rule: int in RuleSet.MAX_RULES:
-		column.add_child(_build_row(rule))
+		var row: RuleRow = RuleRow.new(rule, _make_tile)
+		row.up.pressed.connect(move_rule_up.bind(rule))
+		row.pointed.connect(_on_row_pointed)
+		column.add_child(row)
+		_rows.append(row)
+		_slots.append_array(row.tiles)
 	_tip = Label.new()
 	_tip.theme_type_variation = &"DimLabel"
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -59,8 +76,8 @@ func _ready() -> void:
 	column.add_child(_tip)
 	_tray_grid = GridContainer.new()
 	_tray_grid.columns = 6
-	_tray_grid.add_theme_constant_override(&"h_separation", ROW_GAP)
-	_tray_grid.add_theme_constant_override(&"v_separation", ROW_GAP)
+	_tray_grid.add_theme_constant_override(&"h_separation", RuleRow.GAP)
+	_tray_grid.add_theme_constant_override(&"v_separation", RuleRow.GAP)
 	column.add_child(_tray_grid)
 	if rules != null and def != null:
 		setup(rules, def)
@@ -79,6 +96,7 @@ func setup(rule_set: RuleSet, scenario: ScenarioDef) -> void:
 		var tile: CardTile = _make_tile()
 		tile.in_tray = true
 		tile.card = card
+		tile.fresh = def.unlocks.has(card)
 		tile.name = "Tray%d" % card
 		_tray_grid.add_child(tile)
 		_tray[card] = tile
@@ -86,6 +104,8 @@ func setup(rule_set: RuleSet, scenario: ScenarioDef) -> void:
 		tab.visible = def.uses_soldiers
 	# The tabs say enough and need the room.
 	_title.visible = not def.uses_soldiers
+	_share.visible = _is_full_board()
+	_fit_board()
 	show_caste(RuleSet.WORKER)
 	_show_tip(Cards.NONE)
 
@@ -94,15 +114,17 @@ func show_caste(caste: int) -> void:
 	caste_shown = clampi(caste, 0, RuleSet.CASTES - 1)
 	for index: int in _tabs.size():
 		_tabs[index].set_pressed_no_signal(index == caste_shown)
-	_running_rule = -1
+	spotlight.clear()
 	refresh()
 	caste_changed.emit(caste_shown)
 
 
 ## Redraws every slot from the rule set.
 func refresh() -> void:
-	if rules == null:
+	if rules == null or def == null:
 		return
+	if _rows_needed() > _shown_rows:
+		_fit_board()
 	for tile: CardTile in _slots:
 		tile.caste = caste_shown
 		tile.locked = rules.is_locked(caste_shown, tile.rule, tile.slot)
@@ -110,14 +132,23 @@ func refresh() -> void:
 			held_card != Cards.NONE
 			and rules.can_place(caste_shown, tile.rule, tile.slot, held_card)
 		)
+		tile.lifted = tile == _lifted
+		tile.fillable = _has_card_for(tile.slot)
+		tile.always = (
+			tile.slot == RuleSet.SLOT_CONDITION_A and rules.rule_is_always(caste_shown, tile.rule)
+		)
 		tile.set_card(rules.card_at(caste_shown, tile.rule, tile.slot))
-	var text: String = tr("RULES_CARDS").format({"count": rules.card_count()})
-	if def != null and def.uses_soldiers and not def.is_sandbox:
-		# The tabs need the room, so the limit for the star is only a number here.
-		text += " / %d" % def.par_cards
-	elif def != null and not def.is_sandbox:
-		text += "   " + tr("RULES_PAR").format({"par": def.par_cards})
-	_count_label.text = text
+	var always: int = rules.first_always(caste_shown)
+	for row: RuleRow in _rows:
+		row.visible = row.rule < _shown_rows
+		row.set_movable(_can_move_up(row.rule))
+		var below: bool = always >= 0 and row.rule > always
+		row.set_never(below and rules.rule_is_active(caste_shown, row.rule))
+	var count: int = rules.card_count()
+	var shown: String = str(count) if def.is_sandbox else "%d / %d" % [count, def.par_cards]
+	_count_label.text = tr("RULES_CARDS").format({"count": shown})
+	_star.visible = not def.is_sandbox
+	_star.set_filled(1 if count <= def.par_cards else 0)
 
 
 func tray_tile(card: int) -> CardTile:
@@ -129,7 +160,7 @@ func slot_tile(rule: int, slot: int) -> CardTile:
 
 
 func up_button(rule: int) -> Button:
-	return _ups[rule]
+	return _rows[rule].up
 
 
 func tab_button(caste: int) -> Button:
@@ -146,6 +177,7 @@ func place_card(caste: int, rule: int, slot: int, card: int) -> bool:
 		show_caste(caste)
 	refresh()
 	slot_tile(rule, slot).wobble()
+	spotlight.changed(caste, rule)
 	rules_changed.emit()
 	return true
 
@@ -156,6 +188,7 @@ func remove_card(caste: int, rule: int, slot: int, quiet: bool = false) -> bool:
 	if not quiet:
 		Audio.play_ui(&"card_remove")
 	refresh()
+	spotlight.changed(caste, rule)
 	rules_changed.emit()
 	return true
 
@@ -164,30 +197,35 @@ func move_rule_up(rule: int) -> void:
 	if rules != null and rules.swap_rules(caste_shown, rule, rule - 1):
 		Audio.play_ui(&"card_snap")
 		refresh()
+		spotlight.changed(caste_shown, rule - 1)
 		rules_changed.emit()
 	else:
 		Audio.play_ui(&"ui_error")
 
 
-## Share of the shown caste that ran each rule lately. hits comes from take_rule_hits().
-func set_activity(hits: PackedInt32Array) -> void:
+## Shows how many ants of the shown caste follow each rule. hits comes from
+## take_rule_hits(), alive is the number of living ants of that caste.
+func set_activity(hits: PackedInt32Array, alive: int) -> void:
 	var base: int = caste_shown * ColonySim.HIT_STRIDE
 	var total: int = 0
 	for rule: int in ColonySim.HIT_STRIDE:
 		total += hits[base + rule]
-	for rule: int in RuleSet.MAX_RULES:
-		_activity[rule] = float(hits[base + rule]) / float(maxi(total, 1))
-		_meters[rule].queue_redraw()
-
-
-## Highlights the rule the inspected ant performs right now (-1 for none).
-func set_running_rule(caste: int, rule: int) -> void:
-	var shown: int = rule if caste == caste_shown else -1
-	if shown == _running_rule:
+	if total == 0:
 		return
-	_running_rule = shown
-	for index: int in _rows.size():
-		_rows[index].self_modulate = (Color(2.2, 2.6, 1.2) if index == shown else Color.WHITE)
+	for row: RuleRow in _rows:
+		var share: float = float(hits[base + row.rule]) / float(total)
+		row.set_ants(ceili(share * float(alive)), share)
+	if spotlight.rule >= 0 and spotlight.caste == caste_shown:
+		spotlight.ants = _rows[spotlight.rule].ants()
+
+
+## Marks the rule whose ants the map points out, and the rule the inspected ant performs
+## right now (-1 for none).
+func set_running_rule(caste: int, rule: int) -> void:
+	var picked: int = rule if caste == caste_shown else -1
+	var lit: int = spotlight.rule if spotlight.is_on() and spotlight.caste == caste_shown else -1
+	for row: RuleRow in _rows:
+		row.set_marks(row.rule == lit, row.rule == picked)
 
 
 func begin_drag(card: int, origin: CardTile = null) -> void:
@@ -207,6 +245,10 @@ func end_drag() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# A finger is also sent as a mouse that never leaves, so only a real mouse can hover.
+	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+		var motion: InputEventMouseMotion = event
+		spotlight.hovered(caste_shown, _rule_at(motion.position))
 	if held_card != Cards.NONE and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		var tile: CardTile = tray_tile(held_card)
@@ -216,8 +258,17 @@ func _input(event: InputEvent) -> void:
 			tile.grab_focus()
 
 
-func _hold(card: int) -> void:
+## Active rule of the board under a point of the screen, -1 for none.
+func _rule_at(point: Vector2) -> int:
+	for row: RuleRow in _rows:
+		if row.visible and row.get_global_rect().has_point(point):
+			return row.rule if rules.rule_is_active(caste_shown, row.rule) else -1
+	return -1
+
+
+func _hold(card: int, lifted_from: CardTile = null) -> void:
 	held_card = card
+	_lifted = lifted_from
 	refresh()
 
 
@@ -231,15 +282,29 @@ func _on_tile_activated(tile: CardTile) -> void:
 		tile.wobble()
 		_focus_target(tile.card)
 		return
-	if held_card != Cards.NONE:
-		var card: int = held_card
-		if place_card(caste_shown, tile.rule, tile.slot, card):
-			_hold(Cards.NONE)
+	if tile == _lifted:
+		# The second click on a lifted card takes it off the board.
+		_hold(Cards.NONE)
+		remove_card(caste_shown, tile.rule, tile.slot)
+	elif held_card != Cards.NONE:
+		_put_held(tile)
+	elif tile.card != Cards.NONE and not tile.locked:
+		Audio.play_ui(&"card_pick")
+		_hold(tile.card, tile)
+		tile.wobble()
+	elif tile.card != Cards.NONE:
+		Audio.play_ui(&"ui_error")
+		tile.wobble()
+
+
+func _put_held(tile: CardTile) -> void:
+	var origin: CardTile = _lifted
+	if not place_card(caste_shown, tile.rule, tile.slot, held_card):
 		return
-	if tile.card != Cards.NONE:
-		if not remove_card(caste_shown, tile.rule, tile.slot):
-			Audio.play_ui(&"ui_error")
-			tile.wobble()
+	_hold(Cards.NONE)
+	if origin != null:
+		remove_card(caste_shown, origin.rule, origin.slot, true)
+		spotlight.changed(caste_shown, tile.rule)
 
 
 func _focus_target(card: int) -> void:
@@ -254,8 +319,15 @@ func _focus_target(card: int) -> void:
 			return
 
 
+func _on_row_pointed(rule: int) -> void:
+	if rules.rule_is_active(caste_shown, rule):
+		spotlight.focused(caste_shown, rule)
+
+
 func _on_tile_hovered(tile: CardTile) -> void:
 	_show_tip(tile.card)
+	if tile.has_focus() and not tile.in_tray:
+		_on_row_pointed(tile.rule)
 
 
 func _show_tip(card: int) -> void:
@@ -301,103 +373,101 @@ func _build_header() -> Control:
 	_title.text = "RULES_TITLE"
 	header.add_child(_title)
 	header.move_child(_title, 0)
-	var share: Button = Button.new()
-	share.name = "Share"
-	share.theme_type_variation = &"SmallButton"
-	share.text = "GAME_SHARE"
-	share.pressed.connect(share_pressed.emit)
+	_share = Button.new()
+	_share.name = "Share"
+	_share.theme_type_variation = &"SmallButton"
+	_share.text = "GAME_SHARE"
+	_share.pressed.connect(share_pressed.emit)
+	_star = StarRow.new(28.0, 1)
+	_star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_count_label = Label.new()
 	_count_label.theme_type_variation = &"DimLabel"
 	_count_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	header.add_child(_count_label)
-	header.add_child(share)
+	header.add_child(_star)
+	header.add_child(_share)
 	return header
 
 
-func _build_row(rule: int) -> Control:
-	var row: PanelContainer = PanelContainer.new()
-	row.name = "Rule%d" % rule
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(Palette.SURFACE_RAISED, 0.6)
-	style.set_corner_radius_all(14)
-	style.content_margin_left = 8.0
-	style.content_margin_right = 6.0
-	style.content_margin_top = 3.0
-	style.content_margin_bottom = 3.0
-	row.add_theme_stylebox_override(&"panel", style)
-	var box: HBoxContainer = HBoxContainer.new()
-	box.add_theme_constant_override(&"separation", ROW_GAP)
-	row.add_child(box)
-	var number: Label = Label.new()
-	number.theme_type_variation = &"SectionLabel"
-	number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	number.text = str(rule + 1)
-	number.custom_minimum_size = Vector2(20.0, 0.0)
-	box.add_child(number)
-	for slot: int in RuleSet.STRIDE:
-		if slot == RuleSet.SLOT_ACTION:
-			var arrow: Control = Control.new()
-			arrow.custom_minimum_size = Vector2(22.0, 0.0)
-			arrow.draw.connect(_draw_arrow.bind(arrow))
-			box.add_child(arrow)
-		var tile: CardTile = _make_tile()
-		tile.rule = rule
-		tile.slot = slot
-		tile.name = "Slot%d_%d" % [rule, slot]
-		box.add_child(tile)
-		_slots.append(tile)
-	var meter: Control = Control.new()
-	meter.custom_minimum_size = METER_SIZE
-	meter.draw.connect(_draw_meter.bind(meter, rule))
-	box.add_child(meter)
-	_meters.append(meter)
-	var up: Button = Button.new()
-	up.name = "Up%d" % rule
-	up.theme_type_variation = &"SmallButton"
-	up.custom_minimum_size = Vector2(40.0, 44.0)
-	up.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	up.focus_mode = Control.FOCUS_NONE
-	up.tooltip_text = "RULES_MOVE_UP"
-	up.disabled = rule == 0
-	_ups.append(up)
-	up.draw.connect(_draw_up.bind(up))
-	up.pressed.connect(move_rule_up.bind(rule))
-	box.add_child(up)
-	_rows.append(row)
-	return row
+## Names the columns, so a rule can be read as a sentence: WHEN has food DO go home.
+func _build_captions() -> Control:
+	var line: HBoxContainer = HBoxContainer.new()
+	line.name = "Captions"
+	line.add_theme_constant_override(&"separation", RuleRow.GAP)
+	var keys: Array[String] = ["RULES_WHEN", "RULES_DO", "RULES_TRAIL"]
+	var colors: Array[Color] = [Palette.card_condition(), Palette.card_action(), Palette.trail(0)]
+	var spaces: PackedFloat32Array = [RuleRow.PAD_LEFT + RuleRow.NUMBER_WIDTH, RuleRow.ARROW_WIDTH]
+	for index: int in keys.size():
+		if index < spaces.size():
+			var space: Control = Control.new()
+			space.custom_minimum_size.x = spaces[index]
+			line.add_child(space)
+		var caption: Label = Label.new()
+		caption.theme_type_variation = &"SectionLabel"
+		caption.text = keys[index]
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.add_theme_color_override(&"font_color", colors[index])
+		line.add_child(caption)
+		_captions.append(caption)
+	return line
 
 
-func _draw_arrow(arrow: Control) -> void:
-	var middle: Vector2 = arrow.size * 0.5
-	var color: Color = Palette.TEXT_DIM
-	arrow.draw_line(middle - Vector2(9.0, 0.0), middle + Vector2(5.0, 0.0), color, 3.0, true)
-	arrow.draw_colored_polygon(
-		PackedVector2Array(
-			[middle + Vector2(11.0, 0.0), middle + Vector2(2.0, -7.0), middle + Vector2(2.0, 7.0)]
-		),
-		color
+func _is_full_board() -> bool:
+	return def.is_sandbox or def.index >= FULL_BOARD_FROM
+
+
+## Rules that hold a card now or need one in the reference solution.
+func _rows_needed() -> int:
+	var solved: RuleSet = def.solved_rules()
+	for rule: int in range(RuleSet.MAX_RULES - 1, -1, -1):
+		for caste: int in RuleSet.CASTES:
+			if not rules.rule_is_empty(caste, rule) or not solved.rule_is_empty(caste, rule):
+				return rule + 1
+	return RuleSet.MAX_RULES
+
+
+## Leaves out the rules, the trail column and the buttons this scenario has no use for.
+func _fit_board() -> void:
+	var full: bool = _is_full_board() and _has_card_for(RuleSet.SLOT_ACTION)
+	_shown_rows = RuleSet.MAX_RULES if full else _rows_needed()
+	var markers: bool = _has_card_for(RuleSet.SLOT_MARKER)
+	var moves: bool = false
+	for rule: int in _shown_rows:
+		for caste: int in RuleSet.CASTES:
+			markers = markers or rules.card_at(caste, rule, RuleSet.SLOT_MARKER) != Cards.NONE
+			moves = moves or _is_free_pair(caste, rule)
+	var small: bool = (
+		_shown_rows <= BIG_TILES_UP_TO_ROWS and def.cards.size() <= BIG_TILES_UP_TO_CARDS
 	)
+	var zoom: float = BIG_TILES if small else 1.0
+	for tile: CardTile in _slots + _tray.values():
+		tile.set_zoom(zoom)
+	for row: RuleRow in _rows:
+		row.tiles[RuleSet.SLOT_MARKER].visible = markers
+		row.up.visible = moves
+	var width: float = CardTile.TILE_SIZE.x * zoom
+	_captions[0].custom_minimum_size.x = width * 2.0 + float(RuleRow.GAP)
+	_captions[1].custom_minimum_size.x = width
+	_captions[2].custom_minimum_size.x = width
+	_captions[2].visible = markers
 
 
-func _draw_up(button: Button) -> void:
-	var middle: Vector2 = button.size * 0.5
-	var color: Color = Palette.TEXT_DIM if button.disabled else Palette.TEXT
-	button.draw_colored_polygon(
-		PackedVector2Array(
-			[middle + Vector2(0.0, -8.0), middle + Vector2(-9.0, 6.0), middle + Vector2(9.0, 6.0)]
-		),
-		Color(color, 0.35 if button.disabled else 1.0)
-	)
+func _has_card_for(slot: int) -> bool:
+	for card: int in def.cards:
+		if Cards.kind(card) == RuleSet.slot_kind(slot):
+			return true
+	return false
 
 
-func _draw_meter(meter: Control, rule: int) -> void:
-	var share: float = _activity[rule]
-	var area: Rect2 = Rect2(Vector2(10.0, 8.0), Vector2(14.0, meter.size.y - 16.0))
-	meter.draw_rect(area, Color(Palette.BACKGROUND_DEEP, 0.7))
-	var filled: float = area.size.y * clampf(share, 0.0, 1.0)
-	var bar: Rect2 = Rect2(
-		area.position + Vector2(0.0, area.size.y - filled), Vector2(14.0, filled)
-	)
-	meter.draw_rect(bar, Palette.ACCENT if share > 0.0 else Palette.OUTLINE)
+## True when a rule may trade places with the one above it. Two locked rules never do, and
+## the soldiers' board only counts when there are soldiers.
+func _is_free_pair(caste: int, rule: int) -> bool:
+	if rule == 0 or (caste == RuleSet.SOLDIER and not def.uses_soldiers):
+		return false
+	return not rules.rule_has_lock(caste, rule) and not rules.rule_has_lock(caste, rule - 1)
+
+
+func _can_move_up(rule: int) -> bool:
+	return _is_free_pair(caste_shown, rule) and not rules.rule_is_empty(caste_shown, rule)

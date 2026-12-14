@@ -36,6 +36,16 @@ func test_palette_color_safe_variant_avoids_red_and_green() -> void:
 	assert_object(Palette.pickup()).is_equal(Palette.positive())
 
 
+func test_soldiers_never_look_like_workers() -> void:
+	for skin: String in ColonyProgress.SKINS:
+		var distance: Vector3 = Vector3(
+			Palette.skin(skin).r - Palette.soldier(skin).r,
+			Palette.skin(skin).g - Palette.soldier(skin).g,
+			Palette.skin(skin).b - Palette.soldier(skin).b
+		)
+		assert_float(distance.length()).override_failure_message(skin).is_greater(0.3)
+
+
 func test_text_colors_have_enough_contrast() -> void:
 	assert_float(_contrast(Palette.TEXT, Palette.SURFACE)).is_greater(7.0)
 	assert_float(_contrast(Palette.TEXT_DIM, Palette.SURFACE)).is_greater(4.5)
@@ -140,6 +150,7 @@ func test_every_key_used_in_code_is_translated() -> void:
 	for row: PackedStringArray in _csv_rows():
 		keys[row[0]] = true
 	var prefixes: String = "MENU|COMMON|QUIT|HINT|SETTINGS|ACTION|PAUSE|GAME|TOAST"
+	prefixes += "|RULES|RESULT|DIAG|MAP|CASTE"
 	var regex: RegEx = RegEx.create_from_string('"((?:%s)_[A-Z0-9_]+)"' % prefixes)
 	var found_keys: int = 0
 	for found: RegExMatch in regex.search_all(_source_text("res://src")):

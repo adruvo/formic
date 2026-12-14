@@ -15,11 +15,6 @@ HINT_BACK,Back,Späť
 HINT_QUIT,Quit,Ukončiť
 HINT_CHANGE,Change,Zmeniť
 HINT_RESUME,Resume,Pokračovať
-HINT_PAUSE,Pause,Pauza
-HINT_LEFT,Left,Vľavo
-HINT_RIGHT,Right,Vpravo
-HINT_UP,Up,Hore
-HINT_DOWN,Down,Dole
 SETTINGS_TITLE,Settings,Nastavenia
 SETTINGS_AUDIO,Audio,Zvuk
 SETTINGS_MASTER,Master volume,Celková hlasitosť
@@ -68,7 +63,6 @@ MENU_STARS,Stars: {stars} / {max},Hviezdy: {stars} / {max}
 GAME_RESTART,Restart,Odznova
 HINT_PLAY_PAUSE,Run / stop,Štart / stop
 HINT_FASTER,Faster,Rýchlejšie
-HINT_RESTART,Restart,Odznova
 HUD_FOOD,Food,Jedlo
 HUD_TIME,Time,Čas
 HUD_ANTS,Ants,Mravce
@@ -78,8 +72,7 @@ HUD_FLOOD,Flood!,Záplava!
 HUD_FLOOD_IN,Flood in {seconds} s,Záplava o {seconds} s
 RULES_TITLE,Rules,Pravidlá
 RULES_CARDS,Cards: {count},Karty: {count}
-RULES_PAR,star at {par},hviezda do {par}
-RULES_HELP,Each ant uses the first rule from the top that is true. Drag cards into the slots.,Každý mravec použije prvé platné pravidlo zhora. Ťahaj karty do políčok.
+RULES_HELP,Each ant does the first rule that fits.,"Mravec urobí prvé pravidlo, ktoré platí."
 RULES_MOVE_UP,Move this rule up,Posunúť pravidlo vyššie
 CASTE_WORKERS,Workers,Robotnice
 CASTE_SOLDIERS,Soldiers,Vojaci
@@ -103,16 +96,16 @@ CARD_HUNGRY,Hungry,Hladný
 CARD_HUNGRY_TIP,true when the ant is running out of energy. Ants eat at the nest.,"platí, keď mravcovi dochádza energia. Mravce jedia v hniezde."
 CARD_CHANCE,1 in 4,1 zo 4
 CARD_CHANCE_TIP,"true for one ant in four, changing every few seconds.","platí pre jedného mravca zo štyroch, mení sa každých pár sekúnd."
-CARD_STOCK_LOW,Low stock,Málo zásob
+CARD_STOCK_LOW,Low stock,Núdza
 CARD_STOCK_LOW_TIP,true while the nest holds fewer than 20 food.,"platí, kým má hniezdo menej ako 20 jedla."
 CARD_STORM,Storm,Búrka
-CARD_STORM_TIP,true from the first thunder until the flood is gone.,"platí od prvého hromu, kým záplava neopadne."
+CARD_STORM_TIP,true from the first thunder until the flood is gone.,"platí od prvého hromu, kým voda neopadne."
 CARD_WANDER,Wander,Túlaj sa
 CARD_WANDER_TIP,walk around at random.,choď náhodne po okolí.
 CARD_GRAB,Grab,Zober
 CARD_GRAB_TIP,walk to the food in sight and pick it up.,choď k jedlu na dohľad a zober ho.
 CARD_DROP,Drop,Polož
-CARD_DROP_TIP,put the crumb down. On the nest it goes into the stock.,polož omrvinku. V hniezde pribudne do zásob.
+CARD_DROP_TIP,put the crumb down. On the nest it goes into the stock.,pusti omrvinku. V hniezde pribudne do zásob.
 CARD_GO_HOME,Go home,Domov
 CARD_GO_HOME_TIP,take the shortest way to the nest.,choď najkratšou cestou do hniezda.
 CARD_FOLLOW_A,Follow A,Sleduj A
@@ -133,52 +126,51 @@ CARD_LAY_C,Trail C,Stopa C
 CARD_LAY_C_TIP,leave trail C while doing this rule.,nechávaj stopu C počas tohto pravidla.
 SCENARIO_CRUMBS,First Crumbs,Prvé omrvinky
 SCENARIO_CRUMBS_BRIEF,Bring 40 food to the nest.,Prines do hniezda 40 jedla.
-TUTOR_CRUMBS,"Your ants know how to carry food, but they just stand there. Give them the Wander card.","Mravce vedia nosiť jedlo, ale len stoja. Daj im kartu Túlaj sa."
+TUTOR_CRUMBS,No rule tells your ants to look for food. Drag the Wander card into rule 4.,Mravce stoja a nehľadajú jedlo. Potiahni kartu Túlaj sa do pravidla 4.
 SCENARIO_HIGHWAY,The Highway,Diaľnica
-SCENARIO_HIGHWAY_BRIEF,The food is far away. Bring 60 home.,Jedlo je ďaleko. Prines ho 60 domov.
-TUTOR_HIGHWAY,Finding the far pile by luck takes forever. Let ants that walk home leave Trail A.,Nájsť vzdialenú kôpku náhodou trvá večnosť. Nech mravce cestou domov nechávajú Stopu A.
+SCENARIO_HIGHWAY_BRIEF,The food is far away. Bring 60 home.,Jedlo je ďaleko. Prines domov 60.
+TUTOR_HIGHWAY,Finding the far pile by luck takes forever. Let ants on their way home leave a trail.,Nájsť ďalekú kôpku náhodou trvá večnosť. Nech mravce cestou domov nechávajú stopu.
 SCENARIO_ROAD,Your Own Road,Vlastná cesta
 SCENARIO_ROAD_BRIEF,Build the trail rules yourself. Bring 100 food.,Postav pravidlá stopy sám. Prines 100 jedla.
-TUTOR_ROAD,"Three rules: carry food home with a trail, follow the trail, otherwise wander.","Tri pravidlá: nes jedlo domov so stopou, sleduj stopu, inak sa túlaj."
+TUTOR_ROAD,"Three rules: carry food home with a trail, follow the trail, otherwise wander.","Tri pravidlá: s jedlom choď domov a nechávaj stopu, potom sleduj stopu, inak sa túlaj."
 SCENARIO_SCRATCH,From Scratch,Od nuly
 SCENARIO_SCRATCH_BRIEF,The final exam: an empty board. Bring 320 food.,Záverečná skúška: prázdna doska. Prines 320 jedla.
-TUTOR_SCRATCH,"Everything you need, you have already built once. Start with grab and drop, then build the road.","Všetko, čo potrebuješ, si už raz postavil. Začni kartami Zober a Polož, potom postav cestu."
-SCENARIO_BEETLES,Beetle Road,Chrobačia cesta
+TUTOR_SCRATCH,"Everything you need, you have already built once. Start with grab and drop, then build the road.","Všetko potrebné už poznáš. Začni kartami Zober a Polož, potom postav cestu."
+SCENARIO_BEETLES,Beetle Road,Cesta chrobákov
 SCENARIO_BEETLES_BRIEF,Kill both beetles and bring 60 food.,Zabi oboch chrobákov a prines 60 jedla.
 TUTOR_BEETLES,Beetles sit on the road. Open the Soldiers tab and teach them to attack what they see.,"Na ceste sedia chrobáky. Otvor záložku Vojaci a nauč ich útočiť na to, čo vidia."
 SCENARIO_ALARM,Alarm!,Poplach!
 SCENARIO_ALARM_BRIEF,Bring 200 food. Lose no more than 25 ants.,Prines 200 jedla. Nestrať viac ako 25 mravcov.
-TUTOR_ALARM,Your soldiers already follow Trail B. Workers that see a foe should flee and mark the danger with it.,"Vojaci už sledujú Stopu B. Robotnice, ktoré vidia votrelca, nech utečú a označia ňou nebezpečenstvo."
-SCENARIO_HAUL,The Long Haul,Dlhá púť
-SCENARIO_HAUL_BRIEF,Bring the stock to 140. Lose no more than 5 ants.,Dostaň zásoby na 140. Nestrať viac ako 5 mravcov.
-TUTOR_HAUL,Ants starve far from home. Send the hungry ones back to the nest to eat.,Ďaleko od domova mravce hladujú. Pošli hladné späť do hniezda najesť sa.
+TUTOR_ALARM,Your soldiers already follow Trail B. Workers that see a foe should flee and mark the danger with it.,"Vojaci už sledujú stopu B. Keď robotnica vidí votrelca, nech utečie a označí to miesto stopou B."
+SCENARIO_HAUL,The Long Haul,Dlhá cesta
+SCENARIO_HAUL_BRIEF,Bring the stock to 140. Lose no more than 5 ants.,Nazbieraj v hniezde 140 jedla. Nestrať viac ako 5 mravcov.
+TUTOR_HAUL,Ants starve far from home. Send the hungry ones back to the nest to eat.,Ďaleko od domova mravce hladujú. Hladné pošli najesť sa do hniezda.
 SCENARIO_STORM,Storm Season,Obdobie búrok
-SCENARIO_STORM_BRIEF,The river bed floods. Bring 200 food and lose no more than 3 ants.,Koryto sa zaplavuje. Prines 200 jedla a nestrať viac ako 3 mravce.
-TUTOR_STORM,"When the storm comes, everyone caught in the river bed drowns. Call them home in time.","Keď príde búrka, v koryte sa každý utopí. Zavolaj ich včas domov."
+SCENARIO_STORM_BRIEF,The river bed floods. Bring 200 food and lose no more than 3 ants.,Koryto rieky sa zaplavuje. Prines 200 jedla a nestrať viac ako 3 mravce.
+TUTOR_STORM,"When the storm comes, everyone caught in the river bed drowns. Call them home in time.","Keď príde búrka, každý mravec v koryte sa utopí. Zavolaj ich včas domov."
 SCENARIO_SANDBOX,Sandbox,Pieskovisko
 SCENARIO_SANDBOX_BRIEF,No goal. Grow the colony as far as it goes and try every card.,Žiadny cieľ. Rozrastaj kolóniu a vyskúšaj každú kartu.
 RESULT_WON,The colony thrives!,Kolónia prosperuje!
 RESULT_LOST,The colony failed,Kolónia neuspela
-RESULT_LOST_TIME,Time ran out before the goal was reached.,"Čas vypršal skôr, než si splnil cieľ."
+RESULT_LOST_TIME,Time ran out.,Čas vypršal.
 RESULT_LOST_EXTINCT,No ant is left alive.,Nezostal nažive ani jeden mravec.
 RESULT_LOST_LOSSES,Too many ants died.,Zomrelo priveľa mravcov.
-RESULT_LOST_TIP,Change one thing and try again. Your cards stay on the board.,Zmeň jednu vec a skús to znova. Karty ostávajú na doske.
+RESULT_LOST_TIP,Change one card and try again.,Zmeň jednu kartu a skús to znova.
 RESULT_STAR_GOAL,Goal reached,Cieľ splnený
-RESULT_STAR_TIME,Fast enough,Dosť rýchlo
+RESULT_STAR_TIME,In time,Včas
 RESULT_STAR_CARDS,Few cards,Málo kariet
 RESULT_JELLY,+{amount} royal jelly,+{amount} materskej kašičky
-RESULT_CARDS_USED,Your program: {cards} cards,Tvoj program: {cards} kariet
 RESULT_RANK,"Fewest cards board: {cards} cards, rank {rank}","Rebríček kariet: {cards} kariet, miesto {rank}"
 RESULT_NEW_CARDS,Cards learned,Naučené karty
 RESULT_NEXT,Next,Ďalej
 RESULT_DONE,Finish,Dokončiť
-RESULT_RETRY,Again,Znova
+RESULT_RETRY,Try again,Skúsiť znova
 RESULT_MAP,Map,Mapa
 MAP_TITLE,Colony map,Mapa kolónií
 MAP_HATCHERY,Hatchery,Liaheň
-MAP_BEST_CARDS,best: {cards} cards,rekord: {cards} kariet
+MAP_BEST_CARDS,{cards} cards,{cards} kariet
 MAP_SANDBOX,Sandbox,Pieskovisko
-MAP_SANDBOX_LOCKED,Sandbox (hatchery),Pieskovisko (liaheň)
+MAP_SANDBOX_LOCKED,Sandbox: in the hatchery,Pieskovisko: v liahni
 MAP_SANDBOX_FULL,Sandbox (full game),Pieskovisko (plná hra)
 MAP_MORE,Chapter 2 is growing,Kapitola 2 rastie
 MAP_MORE_DEMO,More in the full game,Viac v plnej hre
@@ -196,7 +188,7 @@ SHOP_SKIN_FROST,Frost ants,Ľadové mravce
 DEMO_END_TITLE,That was the demo. Thank you for playing!,To bolo demo. Ďakujeme za hru!
 DEMO_END_TEXT,Your colony has only learned its first tricks.,Tvoja kolónia sa naučila len prvé triky.
 DEMO_END_LIST,"The full game: 30+ scenarios, new castes, digging, the sandbox and daily colonies.","Plná hra: 30+ scenárov, nové kasty, kopanie, pieskovisko a denné kolónie."
-DEMO_END_WISHLIST,Wishlist the full game,Pridať plnú hru do zoznamu želaní
+DEMO_END_WISHLIST,Wishlist the full game,Pridať do zoznamu želaní
 DEMO_END_BACK,Back to the colony map,Späť na mapu kolónií
 DEMO_END_NO_STORE,The store page opens on Steam.,Stránka obchodu sa otvára v Steame.
 HINT_CASTE,Caste,Kasta
@@ -208,10 +200,9 @@ ACTION_SPEED_DOWN,Slower,Pomalšie
 ACTION_RESTART,Restart,Odznova
 ACTION_HINT,Hint,Pomôcka
 ACTION_SWITCH_CASTE,Switch caste,Prepnúť kastu
-HINT_HELP,Hint,Pomôcka
 GAME_HINT,Hint,Pomôcka
 GAME_SHARE,Share,Zdieľať
-GAME_REAL_SPEED,really {speed}x,naozaj {speed}x
+GAME_REAL_SPEED,really {speed}x,v skutočnosti {speed}x
 HINT_SLOT,Rule {rule} is not finished. A card is missing in the marked slot.,Pravidlo {rule} nie je hotové. V označenom políčku chýba karta.
 HINT_CARD,Put the card {card} into rule {rule}.,Polož kartu {card} do pravidla {rule}.
 HINT_MOVE_SLOT,"The rules are fine, the order is not. Rule {rule} sits too low.","Pravidlá sú dobré, poradie nie. Pravidlo {rule} je prinízko."
@@ -239,12 +230,12 @@ DIAG_NO_ATTACK,"The soldiers see beetles, but no rule tells them to attack.","Vo
 DIAG_FOES_LEFT,Only {count} of {goal} beetles are dead. Lead the soldiers to them.,Mŕtvych je len {count} z {goal} chrobákov. Priveď k nim vojakov.
 DIAG_HIDDEN_RULE,"Rule {rule} has no condition, so it always runs and rule {below} never gets its turn.","Pravidlo {rule} nemá podmienku, platí vždy a pravidlo {below} sa nikdy nedostane na rad."
 DIAG_NO_GRAB,Ants walk past the food. No rule tells them to grab it.,Mravce chodia okolo jedla. Žiadne pravidlo im nekáže zobrať ho.
-DIAG_IDLE,Most ants stand still because no rule is true for them. Add a rule without a condition at the end.,"Väčšina mravcov stojí, lebo pre ne neplatí žiadne pravidlo. Pridaj na koniec pravidlo bez podmienky."
+DIAG_IDLE,Most ants stand still because no rule is true for them. Add a rule without a condition at the end.,"Väčšina mravcov stojí, lebo im neplatí žiadne pravidlo. Pridaj na koniec pravidlo bez podmienky."
 DIAG_NEVER_FOUND,Not one crumb was picked up. The ants never reach the food.,Nikto nezobral ani omrvinku. Mravce sa k jedlu nedostanú.
 DIAG_NO_DROP,"Ants carry food, but no rule lets them drop it at the nest.","Mravce nosia jedlo, ale žiadne pravidlo im ho nedovolí položiť v hniezde."
 DIAG_DROPPED_EARLY,{count} crumbs were picked up and dropped again far from the nest. Drop only at the nest.,{count} omrviniek mravce zobrali a hneď pustili ďaleko od hniezda. Púšťaj len v hniezde.
 DIAG_NO_HOME,"Ants carry food, but no rule brings it home.","Mravce nesú jedlo, ale žiadne pravidlo ich nevedie domov."
-DIAG_CARRY_STUCK,Ants pick food up but rarely arrive. A rule above Go home keeps them busy.,"Mravce jedlo zoberú, ale málokedy dôjdu. Zamestnáva ich pravidlo nad kartou Domov."
+DIAG_CARRY_STUCK,Ants pick food up but rarely arrive. A rule above Go home keeps them busy.,"Mravce jedlo zoberú, ale málokedy dôjdu. Zdržiava ich pravidlo nad kartou Domov."
 DIAG_TRAIL_UNUSED,"Ants leave trail {trail}, but no rule follows it.","Mravce nechávajú stopu {trail}, ale žiadne pravidlo ju nesleduje."
 DIAG_TRAIL_MISSING,"Ants want to follow trail {trail}, but no rule ever lays it.","Mravce chcú sledovať stopu {trail}, ale žiadne pravidlo ju nenecháva."
 DIAG_NO_TRAIL,Every ant finds the food alone. Nobody leaves a trail for the others.,Každý mravec hľadá jedlo sám. Nikto nenecháva stopu pre ostatných.
@@ -252,18 +243,27 @@ DIAG_NO_SCOUTS,"Everybody follows the old trail, nobody looks for the new seeds.
 DIAG_STOLEN,Raiders stole {count} food from the nest.,Nájazdníci ukradli z hniezda {count} jedla.
 DIAG_CLOSE,"So close: {stock} of {goal}. The rules work, they are only a little slow.","Tesne: {stock} z {goal}. Pravidlá fungujú, len sú trochu pomalé."
 DIAG_SLOW,Only {stock} of {goal} food arrived in time. Too many ants do something else.,Včas prišlo len {stock} z {goal} jedla. Priveľa mravcov robí niečo iné.
-SCENARIO_HOMEWARD,Homeward,Domov
-SCENARIO_HOMEWARD_BRIEF,Ants must walk home on purpose. Bring 60 food.,Nech mravce idú domov naschvál. Prines 60 jedla.
-TUTOR_HOMEWARD,"Ants with food only find the nest by luck. A rule can start with WHEN: when an ant has food, send it home.","Mravce s jedlom nájdu hniezdo len náhodou. Pravidlo môže mať KEĎ: keď má mravec jedlo, pošli ho domov."
-SCENARIO_SCENT,Follow Your Nose,Za nosom
-SCENARIO_SCENT_BRIEF,"The trail is there, nobody uses it. Bring 70 food.","Stopa tam je, nikto ju nepoužíva. Prines 70 jedla."
-TUTOR_SCENT,Ants already leave trail A on the way home. Let the ones that smell it follow it back to the food.,"Mravce už cestou domov nechávajú stopu A. Nech ju tí, čo ju cítia, sledujú späť k jedlu."
+SCENARIO_HOMEWARD,Homeward,Cesta domov
+SCENARIO_HOMEWARD_BRIEF,Bring 60 food home.,Prines domov 60 jedla.
+TUTOR_HOMEWARD,"Ants that find food do not know the way home. Build a rule: WHEN has food, DO go home.","Mravce s jedlom nevedia, kam ísť. Postav pravidlo: KEĎ má jedlo, UROB domov."
+SCENARIO_SCENT,Follow Your Nose,Po čuchu
+SCENARIO_SCENT_BRIEF,"The trail is there, nobody uses it. Bring 70 food.","Stopa tu je, ale nikto po nej nechodí. Prines 70 jedla."
+TUTOR_SCENT,Ants already leave trail A on the way home. Let those that smell it follow it to the food.,"Mravce cestou domov nechávajú stopu A. Kto ju cíti, nech po nej ide k jedlu."
 SCENARIO_ORDER,Order Matters,Na poradí záleží
 SCENARIO_ORDER_BRIEF,"All cards are here, in the wrong order. Bring 110 food.","Všetky karty tu sú, len v zlom poradí. Prines 110 jedla."
-TUTOR_ORDER,"An ant uses the first rule from the top that is true. Wander is always true, so what stands below it never runs.","Mravec použije prvé platné pravidlo zhora. Túlaj sa platí vždy, takže čo je pod ním, sa nikdy nespustí."
+TUTOR_ORDER,"An ant does the first rule from the top that fits. Wander always fits, so nothing below it ever runs.","Mravec urobí prvé pravidlo zhora, ktoré platí. Túlaj sa platí vždy, preto sa nič pod ním nespustí."
 SCENARIO_TWOIFS,Two Ifs,Dve podmienky
-SCENARIO_TWOIFS_BRIEF,Ants drop food as soon as they have it. Bring 190 home.,"Mravce pustia jedlo hneď, ako ho majú. Prines ho 190 domov."
-TUTOR_TWOIFS,"Drop runs far from home. Give Grab and Drop a second condition, then both must be true.","Polož sa spúšťa ďaleko od domova. Daj kartám Zober a Polož druhú podmienku, potom musia platiť obe."
+SCENARIO_TWOIFS_BRIEF,Ants drop food as soon as they have it. Bring 190 home.,"Mravce púšťajú jedlo hneď, ako ho zoberú. Prines domov 190."
+TUTOR_TWOIFS,Ants drop food far from home. Give Drop a second condition: then both must be true.,Mravce púšťajú jedlo ďaleko od domova. Daj karte Polož druhú podmienku: musia platiť obe.
 SCENARIO_RESTLESS,Restless Meadow,Nepokojná lúka
-SCENARIO_RESTLESS_BRIEF,Seeds fall in new places all the time. Bring 390 food.,Semienka padajú stále inam. Prines 390 jedla.
+SCENARIO_RESTLESS_BRIEF,Seeds fall in new places all the time. Bring 380 food.,Semienka padajú stále inam. Prines 380 jedla.
 TUTOR_RESTLESS,Everybody crowds the old trail while new seeds lie elsewhere. Let one ant in four keep looking.,Všetci sa tlačia na starej stope a nové semienka ležia inde. Nech jeden mravec zo štyroch stále hľadá.
+RULES_WHEN,WHEN,KEĎ
+RULES_DO,DO,UROB
+RULES_TRAIL,TRAIL,STOPA
+RULES_ALWAYS,always,vždy
+RULES_NEVER,never,nikdy
+RESULT_IMPROVE,Improve,Vylepšiť
+RESULT_GOAL_CARDS,Next star: win with {cards} cards.,Ďalšia hviezda: vyhraj s {cards} kartami.
+RESULT_GOAL_TIME,Next star: win before {time}.,Ďalšia hviezda: vyhraj do {time}.
+RESULT_GOAL_LEAN,All stars! But it also works with {cards} cards. Can you find out how?,Všetky hviezdy! Ide to však aj s {cards} kartami. Prídeš na to ako?

@@ -17,9 +17,17 @@ var slot: int = 0
 var locked: bool = false
 ## Lit when a held card could be placed here.
 var inviting: bool = false
+## False when the tray has no card for this slot, the slot then stays quiet.
+var fillable: bool = true
+## The rule of this slot has no condition: says so instead of showing an empty slot.
+var always: bool = false
+## The card was picked up with a click and waits for a new slot.
+var lifted: bool = false
+## A card the scenario introduces.
+var fresh: bool = false
 var panel: RulesPanel
 
-var _wobble: float = 0.0
+var _zoom: float = 1.0
 
 
 func _init() -> void:
@@ -29,11 +37,19 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	pivot_offset = TILE_SIZE * 0.5
+	set_zoom(_zoom)
 	focus_entered.connect(_on_attention)
 	mouse_entered.connect(_on_attention)
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
+
+
+## Bigger cards for small boards.
+func set_zoom(value: float) -> void:
+	_zoom = value
+	custom_minimum_size = TILE_SIZE * _zoom
+	pivot_offset = custom_minimum_size * 0.5
+	queue_redraw()
 
 
 func set_card(value: int) -> void:
@@ -83,7 +99,8 @@ func _get_drag_data(_at: Vector2) -> Variant:
 	preview.modulate.a = 0.92
 	var holder: Control = Control.new()
 	holder.add_child(preview)
-	preview.position = -TILE_SIZE * 0.5
+	preview.set_zoom(_zoom)
+	preview.position = -TILE_SIZE * _zoom * 0.5
 	set_drag_preview(holder)
 	Audio.play_ui(&"card_pick")
 	panel.begin_drag(card, self)
@@ -123,26 +140,9 @@ func _draw() -> void:
 	box.set_corner_radius_all(12)
 	box.anti_aliasing_size = 1.2
 	if card == Cards.NONE:
-		box.bg_color = Color(Palette.BACKGROUND_DEEP, 0.55)
-		box.border_color = _slot_color() if inviting else Color(_slot_color(), 0.4)
-		box.set_border_width_all(3 if inviting else 2)
-		draw_style_box(box, rect)
-		_draw_slot_hint()
+		_draw_empty(box, rect)
 	else:
-		var tint: Color = CardArt.kind_color(card)
-		box.bg_color = Palette.CARD_FACE if not locked else Palette.CARD_FACE.darkened(0.14)
-		box.border_color = tint.darkened(0.1)
-		box.set_border_width_all(2)
-		box.border_width_top = 9
-		box.border_width_bottom = 5
-		box.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-		box.shadow_size = 5
-		box.shadow_offset = Vector2(0.0, 3.0)
-		draw_style_box(box, rect)
-		CardArt.draw(self, card, Vector2(size.x * 0.5, 31.0), 36.0, Palette.CARD_INK)
-		_draw_label(tr(Cards.name_key(card)), Palette.CARD_INK)
-		if locked:
-			draw_circle(Vector2(size.x - 13.0, 20.0), 5.0, Color(Palette.CARD_INK, 0.6))
+		_draw_card(box, rect)
 	if has_focus():
 		var ring: StyleBoxFlat = StyleBoxFlat.new()
 		ring.draw_center = false
@@ -150,6 +150,41 @@ func _draw() -> void:
 		ring.set_border_width_all(4)
 		ring.set_corner_radius_all(15)
 		draw_style_box(ring, rect.grow(4.0))
+
+
+func _draw_empty(box: StyleBoxFlat, rect: Rect2) -> void:
+	var quiet: bool = not fillable and not inviting
+	box.bg_color = Color(Palette.BACKGROUND_DEEP, 0.25 if quiet else 0.55)
+	box.border_color = _slot_color() if inviting else Color(_slot_color(), 0.5)
+	box.set_border_width_all(4 if inviting else (0 if quiet else 2))
+	draw_style_box(box, rect)
+	if always and not inviting:
+		_draw_label(tr("RULES_ALWAYS"), Palette.TEXT_DIM, size.y * 0.5 + 8.0)
+	elif not quiet:
+		_draw_slot_hint()
+
+
+func _draw_card(box: StyleBoxFlat, rect: Rect2) -> void:
+	var tint: Color = CardArt.kind_color(card)
+	box.bg_color = Palette.CARD_FACE.darkened(0.24 if locked else 0.0)
+	box.border_color = tint.darkened(0.3 if locked else 0.1)
+	box.set_border_width_all(2)
+	box.border_width_top = 9
+	box.border_width_bottom = 5
+	if not locked:
+		# Only cards that can be taken cast a shadow.
+		box.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+		box.shadow_size = 5
+		box.shadow_offset = Vector2(0.0, 3.0)
+	if lifted:
+		draw_set_transform(Vector2(0.0, -8.0), -0.05)
+	draw_style_box(box, rect)
+	var middle: Vector2 = Vector2(size.x * 0.5, 31.0 * _zoom)
+	CardArt.draw(self, card, middle, 36.0 * _zoom, Palette.CARD_INK)
+	_draw_label(tr(Cards.name_key(card)), Palette.CARD_INK, size.y - 11.0 * _zoom)
+	if fresh:
+		_draw_fresh()
+	draw_set_transform(Vector2.ZERO)
 
 
 func _slot_color() -> Color:
@@ -168,15 +203,22 @@ func _draw_slot_hint() -> void:
 	draw_line(center - Vector2(0.0, 9.0), center + Vector2(0.0, 9.0), color, 3.0, true)
 
 
-func _draw_label(text: String, color: Color) -> void:
+func _draw_label(text: String, color: Color, baseline: float) -> void:
 	var font: Font = get_theme_font(&"font", &"KeycapLabel")
-	var font_size: int = LABEL_SIZE
+	var font_size: int = roundi(float(LABEL_SIZE) * _zoom)
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
 	while width > size.x - 8.0 and font_size > 16:
 		font_size -= 1
 		width = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
-	var at: Vector2 = Vector2((size.x - width) * 0.5, size.y - 11.0)
+	var at: Vector2 = Vector2((size.x - width) * 0.5, baseline)
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, color)
+
+
+## A green dot marks the cards that are new in this scenario.
+func _draw_fresh() -> void:
+	var corner: Vector2 = Vector2(size.x - 5.0, 5.0)
+	draw_circle(corner, 11.0, Palette.BACKGROUND, true, -1.0, true)
+	draw_circle(corner, 8.0, Palette.ACCENT, true, -1.0, true)
 
 
 func _is_inside(point: Vector2) -> bool:

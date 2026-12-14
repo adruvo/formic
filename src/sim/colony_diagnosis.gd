@@ -58,17 +58,13 @@ func _deaths(sim: ColonySim) -> String:
 
 ## A rule without conditions always runs, so nothing below it ever does.
 func _hidden_rule(rules: RuleSet) -> String:
-	for rule: int in RuleSet.MAX_RULES - 1:
-		if not rules.rule_is_active(RuleSet.WORKER, rule):
-			continue
-		if rules.card_at(RuleSet.WORKER, rule, RuleSet.SLOT_CONDITION_A) != Cards.NONE:
-			continue
-		if rules.card_at(RuleSet.WORKER, rule, RuleSet.SLOT_CONDITION_B) != Cards.NONE:
-			continue
-		for below: int in range(rule + 1, RuleSet.MAX_RULES):
-			if rules.rule_is_active(RuleSet.WORKER, below):
-				values = {"rule": rule + 1, "below": below + 1}
-				return "DIAG_HIDDEN_RULE"
+	var always: int = rules.first_always(RuleSet.WORKER)
+	if always < 0:
+		return ""
+	for below: int in range(always + 1, RuleSet.MAX_RULES):
+		if rules.rule_is_active(RuleSet.WORKER, below):
+			values = {"rule": always + 1, "below": below + 1}
+			return "DIAG_HIDDEN_RULE"
 	return ""
 
 

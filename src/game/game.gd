@@ -16,7 +16,6 @@ var _last_running_speed: int = 1
 var _accumulator: float = 0.0
 var _hud_timer: float = 0.0
 var _activity_timer: float = 0.0
-var _deliver_quiet: float = 0.0
 var _asked_ticks: int = 0
 var _was_running: bool = false
 var _trail_heard: bool = false
@@ -25,15 +24,14 @@ var _leaving: bool = false
 var _pause_menu: PauseMenu
 var _share: ShareDialog
 var _result: ResultOverlay
-var _shake: ScreenShake = ScreenShake.new()
 
 var _content: MarginContainer
 var _world: WorldView
 var _panel: RulesPanel
-var _hand: HintHand
 var _hud: GameHud
 var _runner: SimRunner = SimRunner.new()
-var _ladder: HintLadder
+var _guide: HintGuide
+var _feedback: ColonyFeedback
 
 
 func _ready() -> void:
@@ -41,19 +39,19 @@ func _ready() -> void:
 	rules = ColonyProgress.load_rules(Save.data, def)
 	sim = ColonySim.new(def, rules)
 	_build()
-	_world.worker_color = Palette.skin(ColonyProgress.skin(Save.data))
+	var skin: String = ColonyProgress.skin(Save.data)
+	_world.worker_color = Palette.skin(skin)
+	_world.soldier_color = Palette.soldier(skin)
 	_world.set_sim(sim)
 	_panel.setup(rules, def)
 	_panel.rules_changed.connect(_on_rules_changed)
 	_panel.caste_changed.connect(_on_caste_changed)
 	_panel.share_pressed.connect(open_share)
 	_runner.after_steps = _world.write_ants
-	_ladder = HintLadder.new(def)
-	_ladder.update(rules)
 	_set_speed(1)
 	Audio.music.play(MusicBook.GAME)
 	_update_hud()
-	_update_hint()
+	_guide.update(rules)
 	var first: CardTile = _panel.tray_tile(def.cards[0]) if not def.cards.is_empty() else null
 	if first != null:
 		UiOverlay.focus(first)
@@ -65,10 +63,12 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_runner.finish()
 	_runner.measure(_runner.steps_done() if _was_running else 0, delta)
-	_handle_events(delta)
-	_shake.strength = Settings.data.screen_shake
-	_world.shake_offset = _shake.update(delta)
+	_feedback.play_events(sim, delta)
+	_feedback.shake.strength = Settings.data.screen_shake
+	_world.shake_offset = _feedback.shake.update(delta)
 	_follow_selected()
+	_panel.spotlight.advance(delta)
+	_world.point_out(_panel.spotlight)
 	_hud_timer -= delta
 	if _hud_timer <= 0.0:
 		_hud_timer = HUD_EVERY_SECONDS
@@ -86,8 +86,7 @@ func _process(delta: float) -> void:
 	var chosen: int = SPEEDS[_speed_index]
 	if chosen == 0:
 		return
-	if _ladder.advance(delta):
-		_show_hint()
+	_guide.advance(delta)
 	# Steps a full batch had no time for are made up later, up to a short moment.
 	_accumulator += minf(float(_asked_ticks - _runner.steps_done()), float(chosen))
 	_accumulator += delta * float(ColonySim.TICKS_PER_SECOND * chosen)
@@ -215,17 +214,12 @@ func load_shared(other: RuleSet) -> void:
 	Audio.play_ui(&"card_snap")
 
 
-## More help with the next step: first words, then the slot, then the card.
 func ask_hint() -> void:
-	if _ladder.ask():
-		Audio.play_ui(&"trail")
-		_show_hint()
-	else:
-		Audio.play_ui(&"ui_error")
+	_guide.ask()
 
 
 func hint_ladder() -> HintLadder:
-	return _ladder
+	return _guide.ladder
 
 
 ## Stops the world for an overlay.
@@ -274,16 +268,15 @@ func _set_speed(index: int) -> void:
 
 func _on_rules_changed() -> void:
 	ColonyProgress.save_rules(Save.data, def.id, rules)
-	_update_hint()
+	_guide.update(rules)
 	_update_hud()
 	if not _trail_heard and rules.data.has(Cards.M_LAY_A):
 		_trail_heard = true
 		Audio.play_sfx(&"trail")
 
 
-func _on_caste_changed(caste: int) -> void:
-	_select_any(caste, false)
-	_update_hint()
+func _on_caste_changed(_caste: int) -> void:
+	_guide.update(rules)
 
 
 func _on_ant_picked(at: Vector2) -> void:
@@ -297,57 +290,15 @@ func _on_ant_picked(at: Vector2) -> void:
 		_world.selected = found
 
 
-## Keeps one ant inspected, so a rule row is always lit and the player sees the program run.
+## Lights the rule of the ant the player picked, so one program can be watched as it runs.
 func _follow_selected() -> void:
 	var index: int = _world.selected
-	if index < 0 or index >= sim.count or sim.alive[index] == 0:
-		_select_any(_panel.caste_shown, false)
-		index = _world.selected
-	if index < 0:
-		_panel.set_running_rule(_panel.caste_shown, -1)
-		return
-	var rule: int = sim.rule_of[index]
-	_panel.set_running_rule(sim.caste[index], rule if rule < RuleSet.MAX_RULES else -1)
-
-
-func _select_any(caste: int, other_than_current: bool) -> void:
-	var start: int = _world.selected + 1 if other_than_current else 0
-	for offset: int in sim.count:
-		var index: int = (start + offset * 7) % maxi(sim.count, 1)
-		if sim.alive[index] != 0 and sim.caste[index] == caste:
-			_world.selected = index
-			return
-	_world.selected = -1
-
-
-func _handle_events(delta: float) -> void:
-	_deliver_quiet -= delta
-	var events: PackedFloat32Array = sim.take_events()
-	if events.is_empty():
-		return
-	_world.add_effects(events)
-	for start: int in range(0, events.size() - 2, 3):
-		match int(events[start]):
-			ColonySim.EVENT_DELIVER:
-				if _deliver_quiet <= 0.0:
-					_deliver_quiet = 0.09
-					# The plop climbs with the goal, so the last crumbs sound like it.
-					var climb: float = sim.food_goal_progress() * 0.5 if def.goal_food > 0 else 0.0
-					Audio.play_sfx(&"deliver", 0.06, 0.9 + climb)
-					var label: Label = _hud.food_label()
-					label.pivot_offset = label.size * 0.5
-					Juice.punch(label, 0.12, 0.12)
-			ColonySim.EVENT_ENEMY_DIED:
-				Audio.play_sfx(&"crunch", 0.1)
-				_shake.add_trauma(0.5)
-				HitStop.trigger(get_tree(), 0.05)
-			ColonySim.EVENT_HATCH:
-				Audio.play_sfx(&"hatch", 0.1)
-			ColonySim.EVENT_ENEMY_ARRIVED, ColonySim.EVENT_STOLEN:
-				Audio.play_sfx(&"alarm", 0.05)
-			ColonySim.EVENT_FLOOD:
-				Audio.play_sfx(&"thunder")
-				_shake.add_trauma(0.7)
+	if index >= 0 and (index >= sim.count or sim.alive[index] == 0):
+		_world.selected = -1
+		index = -1
+	var rule: int = sim.rule_of[index] if index >= 0 else ColonySim.NO_RULE
+	var caste: int = sim.caste[index] if index >= 0 else 0
+	_panel.set_running_rule(caste, rule if rule < RuleSet.MAX_RULES else -1)
 
 
 func _update_hud() -> void:
@@ -355,67 +306,12 @@ func _update_hud() -> void:
 	_hud.show_real_speed(SPEEDS[_speed_index], _runner.measured_speed())
 
 
-## Rule meters, and the ambience that follows what the ants do.
+## How many ants follow each rule, who has none, and the sound that goes with it.
 func _show_activity() -> void:
 	var hits: PackedInt32Array = sim.take_rule_hits()
-	_panel.set_activity(hits)
-	var total: int = 0
-	var on_trail: int = 0
-	for index: int in hits.size():
-		total += hits[index]
-		@warning_ignore("integer_division")
-		var caste: int = index / ColonySim.HIT_STRIDE
-		var rule: int = index % ColonySim.HIT_STRIDE
-		if Cards.channel(rules.card_at(caste, rule, RuleSet.SLOT_ACTION)) >= 0:
-			on_trail += hits[index]
-	var feet: float = 0.0
-	if total > 0:
-		feet = 0.08 + 0.5 * sqrt(float(sim.alive_count) / 2000.0) * (0.7 + 0.3 * _world.camera.zoom)
-	var trail_share: float = float(on_trail) / float(maxi(total, 1))
-	Audio.set_ambience(0.7, feet, 0.4 * trail_share)
-	var danger: float = ColonyMood.danger(sim.storm, sim.enemies)
-	var goal: float = sim.food_goal_progress() if def.goal_food > 0 else 0.0
-	Audio.music.set_levels(ColonyMood.levels(sim.alive_count, trail_share, goal, danger))
-
-
-## Looks at the board and shows the help for the next open step.
-func _update_hint() -> void:
-	_ladder.update(rules)
-	_show_hint()
-
-
-func _show_hint() -> void:
-	_hand.point(null, null, Cards.NONE)
-	_panel.hint_card = Cards.NONE
-	var level: HintLadder.Level = _ladder.level
-	var can_help: bool = level != HintLadder.Level.NONE and level != HintLadder.Level.CARD
-	var moves: bool = _ladder.kind == HintLadder.Kind.MOVE_UP
-	var values: Dictionary = {"rule": _ladder.rule + 1}
-	var text: String = tr(def.brief_key)
-	if level == HintLadder.Level.NUDGE or (level != HintLadder.Level.NONE and def.hint_level == 3):
-		text = tr(def.hint_key())
-	elif level == HintLadder.Level.SLOT:
-		text = tr("HINT_MOVE_SLOT" if moves else "HINT_SLOT").format(values)
-	elif level == HintLadder.Level.CARD:
-		values["card"] = tr(Cards.name_key(_ladder.card))
-		text = tr("HINT_MOVE_CARD" if moves else "HINT_CARD").format(values)
-	_hud.show_text(text, can_help)
-	if level < HintLadder.Level.SLOT:
-		return
-	if _ladder.caste != _panel.caste_shown:
-		var tab: Button = _panel.tab_button(_ladder.caste)
-		_hud.show_text(tr("HINT_TAB"), can_help)
-		_hand.point(tab, tab, Cards.NONE)
-		return
-	var target: Control = _panel.slot_tile(_ladder.rule, _ladder.slot)
-	if moves:
-		target = _panel.up_button(_ladder.rule)
-	if level == HintLadder.Level.SLOT or moves:
-		_hand.point(target, target, Cards.NONE)
-		return
-	_hand.point(_panel.tray_tile(_ladder.card), target, _ladder.card)
-	_panel.hint_card = _ladder.card
-	_panel.hint_slot = Vector2i(_ladder.rule, _ladder.slot)
+	_panel.set_activity(hits, sim.alive_of(_panel.caste_shown))
+	_world.mark_idle_ants()
+	_feedback.follow(sim, hits)
 
 
 func _diagnosis() -> String:
@@ -432,14 +328,13 @@ func _finish() -> void:
 	var stars: int = ScenarioScore.stars(def, won, float(seconds), cards)
 	var gain: int = 0
 	if not won:
-		_ladder.count_loss()
-		_show_hint()
+		_guide.count_loss()
 	ColonyProgress.save_rules(Save.data, def.id, rules)
 	if won:
 		gain = ColonyProgress.record_win(Save.data, def.id, stars, cards, seconds)
 	Save.save_game()
 	Audio.play_sfx(&"hatch" if won else &"lose")
-	_shake.add_trauma(0.35)
+	_feedback.shake.add_trauma(0.35)
 	_halt()
 	_result = ResultOverlay.new()
 	_result.def = def
@@ -450,7 +345,10 @@ func _finish() -> void:
 	_result.deaths = sim.deaths
 	_result.jelly_gain = gain
 	_result.lose_reason = sim.lose_reason
-	_result.diagnosis = "" if won else _diagnosis()
+	if not won:
+		_result.diagnosis = _diagnosis()
+		_result.next_step = _guide.text() if _guide.has_next_step() else ""
+		_result.beside = _panel
 	_result.has_next = GameSession.next() != null or Platform.entitlements.is_demo()
 	_result.retry_requested.connect(_on_result_retry)
 	_result.map_requested.connect(_on_result_leave.bind(false))
@@ -476,7 +374,9 @@ func _report_win(cards: int) -> void:
 
 
 func _on_score_submitted(_board: String, success: bool, rank: int) -> void:
-	if success and is_instance_valid(_result):
+	# Alone on this computer everybody is number one.
+	var online: bool = Platform.backend.backend_name() != "null"
+	if success and online and is_instance_valid(_result):
 		_result.show_rank(rank)
 
 
@@ -518,6 +418,8 @@ func _build() -> void:
 	_panel = RulesPanel.new()
 	_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	split.add_child(_panel)
-	_hand = HintHand.new()
-	_hand.name = "HintHand"
-	add_child(_hand)
+	var hand: HintHand = HintHand.new()
+	hand.name = "HintHand"
+	add_child(hand)
+	_guide = HintGuide.new(def, _panel, _hud, hand)
+	_feedback = ColonyFeedback.new(_world, _hud.food_label())
