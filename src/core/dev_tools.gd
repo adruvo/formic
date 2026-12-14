@@ -2,11 +2,15 @@ class_name DevTools
 extends RefCounted
 ## Starts development tools from user command line arguments (after "--"):
 ##   --autoplay=smoke   scripted visual playtest with screenshots (tools/autoplay.gd)
+##   --newcomer=en      the first minutes as a new mouse or touch player (tools/newcomer.gd)
+##   --map-pictures     pictures for the colony map screen (tools/map_pictures.gd)
 ##   --bench=2000       performance bench with N pooled objects (tools/bench.gd)
 ## The tools folder is not exported, so release builds ignore these arguments.
 
 const TOOLS: Dictionary[String, String] = {
 	"--autoplay": "res://tools/autoplay.gd",
+	"--newcomer": "res://tools/newcomer.gd",
+	"--map-pictures": "res://tools/map_pictures.gd",
 	"--bench": "res://tools/bench.gd",
 }
 

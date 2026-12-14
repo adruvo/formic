@@ -1,37 +1,18 @@
-extends Node
+extends "res://tools/playtest.gd"
 ## Scripted visual playtest. Plays the game with simulated key and gamepad events: first
 ## scenario won by placing a card, second lost and then won, colony map, hatchery
 ## purchase, resume from the save, later scenarios, the 2000 ant sandbox (with a frame
 ## time measurement) and the demo end. Saves a PNG after each step to out/autoplay/.
 ## Needs a real window (not --headless), screenshots come from the rendered viewport.
 ##
+## --autoplay=smoke plays everything, --autoplay=perf only measures the sandbox.
+##
 ## Run: tools\autoplay.cmd            (or: godot --path . -- --autoplay=smoke)
 ## Exit code 0 means every step saw the screen it expected.
 
-const OUT_DIR: String = "res://out/autoplay"
-const SETTINGS_PATH: String = "user://autoplay_settings.cfg"
-const SAVE_PATH: String = "user://autoplay_save.json"
-
-## Scenario name from --autoplay=NAME: "smoke" plays everything, "perf" only measures the
-## sandbox with 2000 ants.
-var argument: String = "smoke"
-
-var _shot_index: int = 0
-var _failed: bool = false
-
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
-	# Keeps Godot from importing the screenshots as project assets.
-	FileAccess.open("res://out/.gdignore", FileAccess.WRITE).close()
-	# Never touch the developer's real settings and save.
-	for path: String in [SETTINGS_PATH, SAVE_PATH, SAVE_PATH + ".bak"]:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
-	Settings.use_path(SETTINGS_PATH)
-	Settings.set_language("en")
-	Save.use_path(SAVE_PATH)
+	_fresh_profile("en")
 	if argument == "perf":
 		await _wait(1.0)
 		await _sandbox()
@@ -147,7 +128,7 @@ func _smoke() -> void:
 	Settings.set_language("en")
 	if _failed:
 		return
-	print("AUTOPLAY OK: %d screenshots in %s" % [_shot_index, OUT_DIR])
+	print("AUTOPLAY OK: %d screenshots in %s" % [_shot_index, _out_dir])
 	SceneRouter.quit_game()
 
 
@@ -266,85 +247,3 @@ func _measure(chosen: int) -> void:
 			]
 		)
 	)
-
-
-## One notch of the mouse wheel at a point given as a fraction of the screen.
-func _wheel(at: Vector2) -> void:
-	for pressed: bool in [true, false]:
-		var event: InputEventMouseButton = InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_WHEEL_UP
-		event.pressed = pressed
-		event.position = at * Vector2(get_window().size)
-		event.global_position = event.position
-		Input.parse_input_event(event)
-		await _wait(0.03)
-
-
-## Waits until the game shows the result overlay.
-func _until_result(limit_seconds: float) -> void:
-	var waited: float = 0.0
-	while waited < limit_seconds:
-		var scene: Node = get_tree().current_scene
-		if scene != null and scene.find_child("ResultOverlay", true, false) != null:
-			return
-		await _wait(0.25)
-		waited += 0.25
-	_fail("no result after %.0f s" % limit_seconds)
-
-
-func _wait(seconds: float) -> void:
-	await get_tree().create_timer(seconds, true, false, true).timeout
-
-
-func _key(keycode: Key) -> void:
-	for pressed: bool in [true, false]:
-		var event: InputEventKey = InputEventKey.new()
-		event.keycode = keycode
-		event.physical_keycode = keycode
-		event.pressed = pressed
-		Input.parse_input_event(event)
-		await _wait(0.06)
-	await _wait(0.12)
-
-
-func _pad(button: JoyButton) -> void:
-	for pressed: bool in [true, false]:
-		var event: InputEventJoypadButton = InputEventJoypadButton.new()
-		event.button_index = button
-		event.pressed = pressed
-		Input.parse_input_event(event)
-		await _wait(0.06)
-	await _wait(0.12)
-
-
-func _hold(action: StringName, seconds: float) -> void:
-	Input.action_press(action)
-	await _wait(seconds)
-	Input.action_release(action)
-
-
-func _shot(label: String) -> void:
-	await RenderingServer.frame_post_draw
-	var image: Image = get_viewport().get_texture().get_image()
-	_shot_index += 1
-	var file: String = "%s/%02d_%s.png" % [OUT_DIR, _shot_index, label]
-	var error: Error = image.save_png(ProjectSettings.globalize_path(file))
-	if error != OK:
-		_fail("cannot save %s" % file)
-
-
-func _expect_scene(scene_name: String) -> void:
-	var scene: Node = get_tree().current_scene
-	if scene == null or scene.name != scene_name:
-		_fail("expected scene %s, got %s" % [scene_name, scene.name if scene != null else "null"])
-
-
-func _expect_node(node_name: String) -> void:
-	var scene: Node = get_tree().current_scene
-	if scene == null or scene.find_child(node_name, true, false) == null:
-		_fail("expected node %s on screen" % node_name)
-
-
-func _fail(message: String) -> void:
-	_failed = true
-	printerr("AUTOPLAY FAIL: %s" % message)
