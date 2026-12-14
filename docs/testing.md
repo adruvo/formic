@@ -126,17 +126,28 @@ The screenshots are for looking at. After any visible change open them and check
 clipped or overlapping at 1280x800, focus ring visible, text readable, hints match the
 device. `out/` is ignored by git and by Godot (`out/.gdignore`).
 
+`tools\newcomer.cmd [WxH] [en|sk|en-touch|sk-touch]` plays the first minutes like somebody who
+has never seen the game, with a pointer or a synthetic finger only: menu, first card, a wrong
+guess, the loss, the fix, two more scenarios, the sandbox with 2000 ants. It drags every card
+and prints the time until the first one lies on the board. 21 screenshots in `out\newcomer`.
+Both walks share `tools/playtest.gd`.
+
 To cover a new screen add steps to `_smoke()` or a new scenario function.
 
 ## Balance and performance
 
 `test/unit/balance_test.gd` is the headless balance check: a bot plays all thirteen scenarios
 on three fixed seeds, once with the starting board (must lose) and once with the reference
-solution (must win inside the time limit, on average inside 1.5 par times).
+solution (must win inside the time limit, on average inside 1.5 par times). The lean programs
+that the result screen promises are played too.
+
+The search answers two questions for each scenario: does one lucky card win it, and is the
+reference solution the only program that works.
 
 ```
 tools\sim_probe.cmd            every scenario, start and solved, three seeds, then the bench
 tools\sim_probe.cmd storm      one scenario while tuning
+tools\sim_probe.cmd search     every single change of every board, which ones win (minutes)
 tools\sim_probe.cmd bench      2000 ants, time per simulation tick
 ```
 

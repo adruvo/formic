@@ -189,7 +189,13 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
 ## The game screen
 
 `game.gd` connects the parts: `GameHud` (numbers, map, text line, speed buttons) on the left,
-`RulesPanel` on the right, overlays on top.
+`RulesPanel` on the right, overlays on top. `HintGuide` puts the help of `HintLadder` on the
+screen, `ColonyFeedback` turns the events of the sim into sounds, shakes and music levels.
+
+- `RulesPanel` owns one `RuleRow` per rule (tiles, meter, "never", arrow) and a
+  `RuleSpotlight`, which decides whose ants the map points out and for how long. `AntBuffer`
+  writes the rule of every ant into its instance flags and the ant shader compares it with
+  one uniform, so lighting the ants of a rule costs nothing per ant on the CPU.
 
 - `WorldView` only reads the sim: ants, enemies and food are three `MultiMesh` batches, the
   ground and the trails are two shader quads. Ant motion between two thinks is interpolated
@@ -208,8 +214,11 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
 - A batch stops after 16 ms. If the computer cannot keep up, the game runs slower instead of
   dropping frames, and the real speed is shown next to the speed buttons.
 
+The pictures on the colony map are made from the real renderer by `tools\map_pictures.cmd` and
+committed (`assets/maps`). Run it again after changing a map or the ground.
+
 Sounds: `SfxSynth` renders everything in code. Short sounds are made at boot, long ones and
-the ambience loops on a worker thread. `Audio.set_ambience` fades the loops; `game.gd` derives
+the ambience loops on a worker thread. `Audio.set_ambience` fades the loops; `ColonyFeedback` derives
 the levels from the number of ants and the share that follows a trail. The same place sets the
 layers of the music through `ColonyMood`.
 

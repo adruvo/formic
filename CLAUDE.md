@@ -37,7 +37,10 @@ tools\run_tests.cmd --headless res://test/unit/save_store_test.gd
 tools\coverage_report.cmd            every non-view class must be named in a test
 tools\autoplay.cmd [WxH]             scripted playtest, screenshots in out\autoplay
 tools\screenshots.cmd                the same at 1920x1080, 1280x800 and 2560x1080
-tools\sim_probe.cmd [id|bench]       bot plays the scenarios, times 2000 ants
+tools\newcomer.cmd [WxH] [en|sk|en-touch|sk-touch]   first minutes with a pointer or finger
+tools\sim_probe.cmd [id|bench|search]   bot plays the scenarios, times 2000 ants, tries every
+                                     single change of a board
+tools\map_pictures.cmd               pictures of the colony map, after a map changed
 tools\music_export.cmd [theme]       WAV files, spectrograms and numbers in out\music
 tools\build_theme.cmd                regenerate src\ui\theme\main_theme.tres
 tools\export.cmd [demo]              release builds in build\
@@ -110,7 +113,7 @@ tools\steam_check.cmd                check the Steam adapter against the running
   in `Cards`, the branch in the loop, art in `CardArt`, `CARD_X` and `CARD_X_TIP` in the CSV,
   and the id check in `test/unit/cards_rule_set_test.gd`.
 - A new scenario needs a reference `solution`. `test/unit/balance_test.gd` demands that the
-  starting board loses and the solution wins on three seeds. Tune with `tools\sim_probe.cmd`.
+  starting board loses and the solution wins on three seeds (`spare` too). Tune with `tools\sim_probe.cmd`.
 - The sim hot loop must stay free of allocations and method calls per ant. Measure with
   `tools\sim_probe.cmd bench` before and after touching it (about 0.8 ms per tick for 2000
   ants on the development machine).

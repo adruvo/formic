@@ -34,8 +34,24 @@ A trail is strongest where the ant started the rule and fades along the way, so 
 Trail A" from a food pile gives a gradient that "Follow A" climbs back to the food. Trails
 evaporate in about a minute and spread a little.
 
-Feedback while programming: the board can be edited while the colony runs; the rule of the
-inspected ant glows; each rule has a meter showing what share of the caste used it lately.
+The board is as small as the scenario allows. The columns are named WHEN, DO and TRAIL. The
+first four scenarios show only the rules they need, the trail column appears with the first
+trail card, the arrows appear when there is something to move, and the sixth rule and Share
+come with scenario 5. Slots nothing can be put into stay quiet, free ones show a plus.
+
+Feedback while programming: the board can be edited while the colony runs, and
+
+- each rule shows how many ants follow it right now, with a bar for their share;
+- a changed rule lights its ants on the map for a moment and the others step back, starting
+  with the first ant that follows it. Pointing at a rule, focusing one of its cards or
+  tapping beside them does the same, also with 2000 ants;
+- an empty condition says "always", and every rule below such a rule is dark and says
+  "never", so a hidden rule is seen while placing the card and not after the loss;
+- ants without any rule to follow stand under a question mark;
+- a clicked ant is marked and its rule with it.
+
+A click lifts a placed card: click another slot to move it, the same slot again to take it
+off the board.
 
 ## World
 
@@ -86,13 +102,21 @@ When all rules are there in the wrong order it points at the arrow that moves on
 
 `ColonyDiagnosis` looks at the lost run (food picked up, dropped, delivered, causes of death,
 idle ants) and at the board and names the first thing that explains the result in one line,
-for example "Ants carry food, but no rule brings it home."
+for example "Ants carry food, but no rule brings it home." The result stands beside the board,
+which stays bright, with the next open step in words and the hint hand on the slot.
+
+### Why improve
+
+A win names one next goal: the par time, the par card count, or, with all three stars, the
+smallest card count that is known to work (`ScenarioDef.spare`, played by the balance test).
+Nine scenarios have such a lean program. Example: in "Two Ifs" the reference solution has 12
+cards, 11 are enough.
 
 Sandbox: all cards, both castes, beetles, a growing colony up to 2000 ants, no goal.
 
 ## Meta
 
-- Colony map: scenarios open one after another, stars and the best card count are shown.
+- Colony map: pictures of the painted maps; scenarios open one after another, stars and the best card count are shown.
 - Hatchery: royal jelly buys the sandbox (4) and ant colors (2 to 3). Fixed prices, no
   randomness, no real money.
 - Fewest cards leaderboard per scenario through `Platform.backend`.
