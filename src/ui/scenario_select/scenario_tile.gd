@@ -1,9 +1,14 @@
 class_name ScenarioTile
 extends Button
-## One scenario on the colony map: a little map, its number and name, the stars earned.
+## One scenario on the colony map: a picture of its map, its number and name, the stars
+## earned. The pictures are made by tools/map_pictures.gd.
 
 const TILE_SIZE: Vector2 = Vector2(346.0, 256.0)
-const MAP_HEIGHT: float = 162.0
+const PICTURE_HEIGHT: float = 190.0
+const PICTURES: String = "res://assets/maps/%s.webp"
+## The rock border of a map is left out of the picture.
+const BORDER_CELLS: float = 2.5
+const LOCKED_TINT: Color = Color(0.34, 0.32, 0.31)
 
 var def: ScenarioDef
 var stars: int = 0
@@ -11,110 +16,93 @@ var best_cards: int = 0
 var locked: bool = false
 var caption: String = ""
 
+var _picture: Texture2D
+
+
+## The picture of a scenario, or of the colony of the main menu when there is none yet.
+static func picture_of(scenario: ScenarioDef) -> Texture2D:
+	return load(PICTURES % (scenario.id if scenario != null else Scenarios.MENU_ID))
+
 
 func _init() -> void:
 	custom_minimum_size = TILE_SIZE
 
 
 func _ready() -> void:
+	_picture = picture_of(def)
 	disabled = locked
 	focus_mode = Control.FOCUS_ALL
-	var title: Label = Label.new()
-	title.theme_type_variation = &"AccentLabel" if not locked else &"DimLabel"
+	var title: Label = _label(&"DimLabel" if locked else &"SectionLabel", 18.0)
 	title.text = caption if not caption.is_empty() else def.title_key
-	title.position = Vector2(18.0, MAP_HEIGHT + 8.0)
-	title.size = Vector2(TILE_SIZE.x - 36.0, 44.0)
 	title.clip_text = true
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(title)
-	if def != null and not def.is_sandbox:
-		var row: StarRow = StarRow.new(30.0)
-		row.position = Vector2(14.0, MAP_HEIGHT + 52.0)
-		row.set_filled(stars)
-		add_child(row)
-		if best_cards > 0:
-			var best: Label = Label.new()
-			best.theme_type_variation = &"DimLabel"
-			best.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-			best.text = tr("MAP_BEST_CARDS").format({"cards": best_cards})
-			best.position = Vector2(TILE_SIZE.x - 218.0, MAP_HEIGHT + 52.0)
-			best.size = Vector2(200.0, 36.0)
-			best.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			best.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			add_child(best)
+	if def == null or def.is_sandbox:
+		return
+	var row: StarRow = StarRow.new(34.0)
+	row.position = Vector2(TILE_SIZE.x - 20.0 - row.custom_minimum_size.x, 18.0)
+	row.set_filled(stars)
+	row.visible = not locked
+	add_child(row)
+	if best_cards > 0:
+		var best: Label = _label(&"DimLabel", 218.0)
+		best.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		best.text = tr("MAP_BEST_CARDS").format({"cards": best_cards})
+		best.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		title.size.x -= 108.0
+
+
+func _label(variation: StringName, left: float) -> Label:
+	var label: Label = Label.new()
+	label.theme_type_variation = variation
+	label.position = Vector2(left, PICTURE_HEIGHT + 14.0)
+	label.size = Vector2(TILE_SIZE.x - left - 18.0, 40.0)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+	return label
 
 
 func _draw() -> void:
-	var area: Rect2 = Rect2(Vector2(12.0, 12.0), Vector2(size.x - 24.0, MAP_HEIGHT - 12.0))
-	var look: Biome = Biome.by_id(def.biome if def != null else "loam")
-	draw_rect(area, look.soil_light)
+	var area: Rect2 = Rect2(Vector2(10.0, 10.0), Vector2(size.x - 20.0, PICTURE_HEIGHT - 4.0))
+	draw_texture_rect_region(
+		_picture, area, _visible_part(area.size), LOCKED_TINT if locked else Color.WHITE
+	)
+	draw_rect(area, Palette.OUTLINE, false, 2.0)
 	if def == null:
 		_draw_mystery(area)
-		return
-	var unit: Vector2 = area.size / Vector2(WorldMap.W, WorldMap.H)
-	for rect: Rect2i in def.flood_rects:
-		draw_rect(
-			Rect2(area.position + Vector2(rect.position) * unit, Vector2(rect.size) * unit),
-			Color("2f6f9c")
-		)
-	var rock: Color = Color("7a6b5d")
-	for rect: Rect2i in def.rock_rects:
-		draw_rect(
-			Rect2(area.position + Vector2(rect.position) * unit, Vector2(rect.size) * unit), rock
-		)
-	for circle: Vector3i in def.rock_circles:
-		draw_circle(
-			area.position + Vector2(circle.x, circle.y) * unit,
-			float(circle.z) * unit.x,
-			rock,
-			true,
-			-1.0,
-			true
-		)
-	for pile: Vector3i in def.food:
-		draw_circle(
-			area.position + Vector2(pile.x, pile.y) * unit,
-			float(pile.z + 1) * unit.x,
-			Palette.FOOD,
-			true,
-			-1.0,
-			true
-		)
-	for enemy: Vector4i in def.enemies:
-		draw_circle(
-			area.position + Vector2(enemy.z, enemy.w) * unit, 5.0, Palette.ENEMY, true, -1.0, true
-		)
-	var nest: Vector2 = area.position + Vector2(def.nest) * unit
-	draw_circle(nest, 11.0, Palette.ANT, true, -1.0, true)
-	draw_circle(nest, 5.0, Palette.BACKGROUND_DEEP, true, -1.0, true)
-	if locked:
-		draw_rect(area, Color(Palette.BACKGROUND_DEEP, 0.72))
+	elif locked:
 		_draw_lock(area.get_center())
 	elif not def.is_sandbox:
-		var font: Font = get_theme_font(&"font", &"HeaderLabel")
-		draw_string(
-			font,
-			area.position + Vector2(12.0, 52.0),
-			str(def.index + 1),
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1.0,
-			52,
-			Color(1.0, 1.0, 1.0, 0.9)
-		)
+		_draw_number(area.position)
+
+
+## The largest part of the picture with the shape of the tile, without the rock border.
+func _visible_part(shape: Vector2) -> Rect2:
+	var full: Vector2 = _picture.get_size()
+	var border: float = full.x / float(WorldMap.W) * BORDER_CELLS
+	var part: Vector2 = Vector2(full.x - border * 2.0, 0.0)
+	part.y = part.x * shape.y / shape.x
+	return Rect2((full - part) * 0.5, part)
+
+
+func _draw_number(at: Vector2) -> void:
+	var font: Font = get_theme_font(&"font", &"HeaderLabel")
+	var place: Vector2 = at + Vector2(12.0, 46.0)
+	var number: String = str(def.index + 1)
+	var left: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT
+	draw_string_outline(font, place, number, left, -1.0, 46, 12, Palette.BACKGROUND_DEEP)
+	draw_string(font, place, number, left, -1.0, 46, Palette.TEXT)
 
 
 func _draw_mystery(area: Rect2) -> void:
 	for index: int in 3:
-		draw_circle(
-			area.get_center() + Vector2(float(index - 1) * 44.0, 0.0),
-			10.0,
-			Palette.OUTLINE_BRIGHT,
-			true,
-			-1.0,
-			true
-		)
+		var at: Vector2 = area.get_center() + Vector2(float(index - 1) * 44.0, 0.0)
+		draw_circle(at, 10.0, Palette.OUTLINE_BRIGHT, true, -1.0, true)
 
 
 func _draw_lock(center: Vector2) -> void:
-	draw_arc(center - Vector2(0.0, 12.0), 16.0, PI, TAU, 16, Palette.TEXT_DIM, 6.0, true)
-	draw_rect(Rect2(center - Vector2(24.0, 12.0), Vector2(48.0, 38.0)), Palette.TEXT_DIM)
+	var color: Color = Color(Palette.TEXT_DIM, 0.9)
+	draw_arc(center - Vector2(0.0, 9.0), 11.0, PI, TAU, 16, color, 4.0, true)
+	var body: StyleBoxFlat = StyleBoxFlat.new()
+	body.bg_color = color
+	body.set_corner_radius_all(6)
+	draw_style_box(body, Rect2(center - Vector2(17.0, 9.0), Vector2(34.0, 27.0)))

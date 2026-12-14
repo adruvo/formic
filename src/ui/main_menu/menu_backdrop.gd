@@ -3,11 +3,14 @@ extends Control
 ## The living background of the menus: a small colony that forages on its own, dimmed on
 ## the left where the menu sits.
 
-const TICKS_PER_FRAME: int = 2
+## A little faster than life, at any frame rate.
+const SPEED: float = 2.0
+const MAX_TICKS: int = 4
 
 var _world: WorldView
 var _sim: ColonySim
 var _shade: TextureRect
+var _ticks_due: float = 0.0
 
 
 func _ready() -> void:
@@ -51,9 +54,13 @@ func _layout() -> void:
 	_world.position = (size - _world.size) * 0.5
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if Juice.reduced_motion and _sim.tick > 1500:
 		return
-	for step: int in TICKS_PER_FRAME:
+	_ticks_due = minf(
+		_ticks_due + delta * SPEED * float(ColonySim.TICKS_PER_SECOND), float(MAX_TICKS)
+	)
+	while _ticks_due >= 1.0:
+		_ticks_due -= 1.0
 		_sim.step()
 	_sim.take_events()
