@@ -1,8 +1,8 @@
 class_name WorldView
 extends Control
-## Draws a ColonySim: a baked ground, glowing trails, and ants, enemies and food as
-## MultiMeshes, inside a window that can zoom and pan. Reads the simulation, never
-## changes it.
+## Draws a ColonySim inside a window that can zoom and pan: the baked ground with clay and
+## water, trails, the nest, and ants, rivals, bridges and food as MultiMeshes. Reads the
+## simulation, never changes it.
 
 const GROUND_SHADER: Shader = preload("res://assets/shaders/ground.gdshader")
 const TRAIL_SHADER: Shader = preload("res://assets/shaders/trails.gdshader")
@@ -13,7 +13,6 @@ const ANT_QUAD: float = 2.1
 ## Body size for small colonies and for colonies of thousands.
 const BIG_ANTS: float = 1.5
 const SMALL_ANTS: float = 1.1
-const ENEMY_SCALE: PackedFloat32Array = [3.9, 1.8]
 const FOOD_REFRESH_SECONDS: float = 0.12
 const STOCKPILE: int = 46
 const FRAME: float = 10.0
@@ -38,20 +37,26 @@ var selected: int:
 var _window: Control
 var _layer: Node2D
 var _painter: GroundPainter
-var _food: MultiMeshInstance2D
-var _ants: MultiMeshInstance2D
-var _foes: MultiMeshInstance2D
+var _food: SwarmMesh
+var _ants: SwarmMesh
+var _bridge: SwarmMesh
+var _foes: FoeLayer
+var _nest: NestView
+var _air: AmbienceLayer
 var _effects: WorldEffects
+var _thought: ThoughtBubble
 var _ground_material: ShaderMaterial
 var _trail_material: ShaderMaterial
 var _ant_material: ShaderMaterial
 var _scent_texture: ImageTexture
-var _foe_buffer: PackedFloat32Array = PackedFloat32Array()
+var _terrain_texture: ImageTexture
+var _terrain_version: int = -1
 var _food_version: int = -1
 var _shown_stock: int = -1
 var _food_timer: float = 0.0
 var _flood: float = 0.0
 var _storm: float = 0.0
+var _frost: float = 0.0
 var _bustle: float = 0.0
 var _delivered: int = 0
 
@@ -65,19 +70,27 @@ func _ready() -> void:
 	# The layer's unit is one cell of the map.
 	_layer = Node2D.new()
 	_window.add_child(_layer)
-	_ground_material = _shader_material(GROUND_SHADER)
+	_ground_material = SwarmMesh.shader_material(GROUND_SHADER)
 	_add_map_rect(_ground_material)
-	_trail_material = _shader_material(TRAIL_SHADER)
+	_trail_material = SwarmMesh.shader_material(TRAIL_SHADER)
 	_add_map_rect(_trail_material)
-	_food = _make_swarm(_shader_material(FOOD_SHADER), 1.9)
-	_ant_material = _shader_material(ANT_SHADER)
+	_nest = NestView.new()
+	_layer.add_child(_nest)
+	_food = _make_swarm(SwarmMesh.shader_material(FOOD_SHADER), 1.9)
+	_ant_material = SwarmMesh.shader_material(ANT_SHADER)
 	_ant_material.set_shader_parameter("food_color", Palette.FOOD)
 	_ant_material.set_shader_parameter("spot_color", Palette.SPOTLIGHT)
-	_foes = _make_swarm(_ant_material, ANT_QUAD)
+	_bridge = _make_swarm(_ant_material, ANT_QUAD)
+	_foes = FoeLayer.new()
+	_layer.add_child(_foes)
 	_ants = _make_swarm(_ant_material, ANT_QUAD)
+	_air = AmbienceLayer.new()
+	_layer.add_child(_air)
 	_effects = WorldEffects.new()
 	_effects.view = self
 	_window.add_child(_effects)
+	_thought = ThoughtBubble.new()
+	_window.add_child(_thought)
 	resized.connect(_layout)
 	if sim != null:
 		set_sim(sim)
@@ -95,8 +108,12 @@ func set_sim(value: ColonySim) -> void:
 	if not is_node_ready():
 		return
 	_effects.clear()
+	_foes.reset()
 	if not same_map:
 		_paint_ground()
+	elif _terrain_version != sim.map.terrain_version:
+		_update_terrain()
+	_nest.reset(sim, _painter.biome)
 	_scent_texture = ImageTexture.create_from_image(_scent_image())
 	_trail_material.set_shader_parameter("scents", _scent_texture)
 	for channel: int in 3:
@@ -120,6 +137,11 @@ func window_size() -> Vector2:
 ## Pixels per cell at the current zoom.
 func unit() -> float:
 	return camera.unit(window_size())
+
+
+## 0 when ants are big on the screen, 1 when they are a few pixels long.
+func far_away() -> float:
+	return clampf(remap(unit() * ants.body_scale, 34.0, 13.0, 0.0, 1.0), 0.0, 1.0)
 
 
 ## World position (in cells) under a point of this control.
@@ -165,10 +187,22 @@ func _process(delta: float) -> void:
 		refresh(delta)
 
 
+## Shows which rule the inspected ant follows, index -1 for none.
+func show_thought(index: int, rule: int, action: int) -> void:
+	if index < 0:
+		_thought.visible = false
+		return
+	var at: Vector2 = map_to_window(Vector2(sim.x[index], sim.y[index]))
+	_thought.show_rule(rule, action, at, unit() * 0.8, _window.size)
+
+
 ## Uploads the state of the sim. Nothing else may step it meanwhile.
 func refresh(delta: float) -> void:
 	_flood = move_toward(_flood, 1.0 if sim.map.flooded else 0.0, delta * 1.5)
 	_storm = move_toward(_storm, 1.0 if sim.storm else 0.0, delta * 0.8)
+	_frost = move_toward(_frost, 1.0 if sim.freezing else 0.0, delta * 1.2)
+	if _terrain_version != sim.map.terrain_version:
+		_update_terrain()
 	var fresh: int = sim.delivered - _delivered
 	_delivered = sim.delivered
 	_bustle = clampf(_bustle * exp(-delta * 1.6) + float(fresh) * 0.07, 0.0, 1.0)
@@ -177,15 +211,23 @@ func refresh(delta: float) -> void:
 	_ground_material.set_shader_parameter("storm", _storm)
 	_ground_material.set_shader_parameter("bustle", _bustle)
 	_ground_material.set_shader_parameter("still", still)
-	_ant_material.set_shader_parameter("now", float(sim.tick) + tick_alpha)
+	_ground_material.set_shader_parameter("frost", _frost)
+	var far: float = far_away()
+	var now: float = float(sim.tick) + tick_alpha
+	_ant_material.set_shader_parameter("now", now)
 	_ant_material.set_shader_parameter("still", still)
+	_ant_material.set_shader_parameter("far", far)
+	_foes.set_parameters(now, still, far)
 	_trail_material.set_shader_parameter("still", still)
 	_trail_material.set_shader_parameter("strength", sim.field.scale)
+	_trail_material.set_shader_parameter("simple", 1.0 if Juice.simple_effects else 0.0)
+	_nest.update(sim, _bustle, delta, still)
+	_air.update(_storm, still)
 	_scent_texture.update(_scent_image())
 	_ants.multimesh.visible_instance_count = sim.count
 	if sim.count > 0:
 		_ants.multimesh.buffer = ants.data
-	_write_foes()
+	_foes.write(sim, delta)
 	_food_timer -= delta
 	if _food_timer <= 0.0 and (_food_version != sim.map.food_version or _shown_stock != sim.stock):
 		_food_timer = FOOD_REFRESH_SECONDS
@@ -194,7 +236,7 @@ func refresh(delta: float) -> void:
 	if Juice.reduced_motion:
 		camera.snap()
 	_place_layer()
-	_effects.storm = _storm
+	_effects.storm = 0.0 if sim.def.frost_period > 0 else _storm
 	_effects.advance(delta)
 
 
@@ -209,12 +251,6 @@ func _draw() -> void:
 	draw_style_box(frame, window_rect().grow(6.0))
 
 
-func _shader_material(shader: Shader) -> ShaderMaterial:
-	var result: ShaderMaterial = ShaderMaterial.new()
-	result.shader = shader
-	return result
-
-
 func _add_map_rect(material_value: ShaderMaterial) -> void:
 	var rect: ColorRect = ColorRect.new()
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -223,45 +259,82 @@ func _add_map_rect(material_value: ShaderMaterial) -> void:
 	_layer.add_child(rect)
 
 
-func _make_swarm(material_value: ShaderMaterial, quad: float) -> MultiMeshInstance2D:
-	var mesh: QuadMesh = QuadMesh.new()
-	mesh.size = Vector2(quad, quad)
-	var multimesh: MultiMesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_2D
-	multimesh.use_colors = true
-	multimesh.use_custom_data = true
-	multimesh.mesh = mesh
-	# Fixed bounds: the server would otherwise cull by the bounds of the first frame, and
-	# computing them for every upload costs time.
-	multimesh.custom_aabb = AABB(
-		Vector3(0.0, 0.0, -1.0), Vector3(float(WorldMap.W), float(WorldMap.H), 2.0)
-	)
-	var node: MultiMeshInstance2D = MultiMeshInstance2D.new()
-	node.multimesh = multimesh
-	node.material = material_value
+func _make_swarm(material_value: ShaderMaterial, quad: float) -> SwarmMesh:
+	var node: SwarmMesh = SwarmMesh.new()
+	node.setup(material_value, quad)
 	_layer.add_child(node)
 	return node
 
 
 func _paint_ground() -> void:
-	var image: Image = Image.create_empty(WorldMap.W, WorldMap.H, false, Image.FORMAT_RGB8)
-	for cell: int in WorldMap.CELLS:
-		var kind: int = sim.map.terrain[cell]
-		var color: Color = Color(
-			1.0 if kind == WorldMap.ROCK else 0.0, 1.0 if kind == WorldMap.FLOODPLAIN else 0.0, 0.0
-		)
-		@warning_ignore("integer_division")
-		image.set_pixel(cell % WorldMap.W, cell / WorldMap.W, color)
-	var terrain: ImageTexture = ImageTexture.create_from_image(image)
+	var terrain: ImageTexture = ImageTexture.create_from_image(_terrain_image())
 	if _painter != null:
 		_painter.queue_free()
 	_painter = GroundPainter.create(sim.map, sim.def, terrain)
 	add_child(_painter)
+	_terrain_texture = ImageTexture.create_from_image(_terrain_image())
 	_ground_material.set_shader_parameter("baked", _painter.get_texture())
-	_ground_material.set_shader_parameter("terrain", terrain)
+	_ground_material.set_shader_parameter("terrain", _terrain_texture)
 	_ground_material.set_shader_parameter("light", _painter.biome.light)
+	_ground_material.set_shader_parameter("clay_color", _painter.biome.clay)
+	var clay: bool = not sim.def.clay_rects.is_empty()
+	_ground_material.set_shader_parameter("has_clay", 1.0 if clay else 0.0)
 	var nest: Vector2 = Vector2(sim.map.nest) + Vector2(0.5, 0.5)
 	_ground_material.set_shader_parameter("nest", nest / Vector2(WorldMap.W, WorldMap.H))
+	_air.reset(_painter.biome)
+	_write_bridge()
+	_terrain_version = sim.map.terrain_version
+
+
+## What lies on each cell: r rock, g flood plain, b clay, a stream.
+func _terrain_image() -> Image:
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(WorldMap.CELLS * 4)
+	for cell: int in WorldMap.CELLS:
+		var kind: int = sim.map.terrain[cell]
+		if kind == WorldMap.ROCK:
+			bytes[cell * 4] = 255
+		elif kind == WorldMap.FLOODPLAIN:
+			bytes[cell * 4 + 1] = 255
+		elif kind == WorldMap.CLAY:
+			bytes[cell * 4 + 2] = 255
+		elif kind == WorldMap.STREAM or kind == WorldMap.BRIDGE:
+			bytes[cell * 4 + 3] = 255
+	return Image.create_from_data(WorldMap.W, WorldMap.H, false, Image.FORMAT_RGBA8, bytes)
+
+
+## Ants dug clay away or lay down in the water.
+func _update_terrain() -> void:
+	_terrain_version = sim.map.terrain_version
+	_terrain_texture.update(_terrain_image())
+	_write_bridge()
+
+
+## The ants of a bridge hold on to each other, two on every cell.
+func _write_bridge() -> void:
+	var cells: PackedInt32Array = PackedInt32Array()
+	for cell: int in WorldMap.CELLS:
+		if sim.map.terrain[cell] == WorldMap.BRIDGE:
+			cells.append(cell)
+	_bridge.reserve(cells.size() * 2)
+	if cells.is_empty():
+		return
+	var buffer: PackedFloat32Array = PackedFloat32Array()
+	buffer.resize(_bridge.multimesh.instance_count * STRIDE)
+	for index: int in cells.size() * 2:
+		@warning_ignore("integer_division")
+		var cell: int = cells[index / 2]
+		var side: float = 0.24 if index % 2 == 0 else -0.24
+		@warning_ignore("integer_division")
+		var at: Vector2 = Vector2(cell % WorldMap.W, cell / WorldMap.W) + Vector2(0.5, 0.5)
+		var twist: float = fmod(float(cell * 7 + index) * 0.618, 1.0)
+		at += Vector2(side, (twist - 0.5) * 0.3)
+		var angle: float = (PI if index % 2 == 0 else 0.0) + (twist - 0.5) * 0.9
+		SwarmMesh.put(buffer, index, at, angle, ants.body_scale * 0.95)
+		SwarmMesh.tint(buffer, index, worker_color.darkened(0.12))
+		SwarmMesh.custom(buffer, index, Vector4(0.0, 0.0, 0.0, twist))
+	_bridge.multimesh.buffer = buffer
+	_bridge.multimesh.visible_instance_count = cells.size() * 2
 
 
 func _layout() -> void:
@@ -282,44 +355,6 @@ func _scent_image() -> Image:
 	return Image.create_from_data(
 		WorldMap.W, WorldMap.H, false, Image.FORMAT_RGBF, sim.field.data.to_byte_array()
 	)
-
-
-func _write_foes() -> void:
-	var foes: EnemySwarm = sim.enemies
-	var count: int = foes.count
-	if _foes.multimesh.instance_count < count:
-		_foes.multimesh.instance_count = maxi(count, 16)
-		_foe_buffer.resize(_foes.multimesh.instance_count * STRIDE)
-	_foes.multimesh.visible_instance_count = count
-	if count == 0:
-		return
-	@warning_ignore("integer_division")
-	var moved_at: float = float(
-		sim.tick / ColonySim.ENEMY_EVERY_TICKS * ColonySim.ENEMY_EVERY_TICKS
-	)
-	var color: Color = Palette.ENEMY
-	for index: int in count:
-		var at: int = index * STRIDE
-		var kind: int = foes.kind[index]
-		var scale_value: float = ENEMY_SCALE[kind]
-		var angle: float = foes.heading[index]
-		var dx: float = foes.x[index] - foes.previous_x[index]
-		var dy: float = foes.y[index] - foes.previous_y[index]
-		_foe_buffer[at] = cos(angle) * scale_value
-		_foe_buffer[at + 1] = -sin(angle) * scale_value
-		_foe_buffer[at + 3] = foes.x[index]
-		_foe_buffer[at + 4] = sin(angle) * scale_value
-		_foe_buffer[at + 5] = cos(angle) * scale_value
-		_foe_buffer[at + 7] = foes.y[index]
-		_foe_buffer[at + 8] = color.r
-		_foe_buffer[at + 9] = color.g
-		_foe_buffer[at + 10] = color.b
-		_foe_buffer[at + 11] = float(foes.alive[index])
-		_foe_buffer[at + 12] = sqrt(dx * dx + dy * dy) / scale_value
-		_foe_buffer[at + 13] = moved_at
-		_foe_buffer[at + 14] = 4.0 if kind == EnemySwarm.BEETLE else 0.0
-		_foe_buffer[at + 15] = float(index) * 0.37
-	_foes.multimesh.buffer = _foe_buffer
 
 
 func _write_food() -> void:

@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // Soil, moss, moisture and rocks of one map. Rendered once into a texture by
-// GroundPainter, so it may be expensive. terrain.r = rock, terrain.g = flood plain.
+// GroundPainter, so it may be expensive. terrain.r = rock, terrain.g = flood plain, terrain.a = stream.
 
 uniform sampler2D terrain : filter_linear, repeat_disable;
 uniform vec2 grid = vec2(96.0, 60.0);
@@ -46,7 +46,8 @@ vec2 ground_kind(vec2 cell, float radius) {
 		for (int x = -2; x <= 2; x++) {
 			vec2 o = vec2(float(x), float(y));
 			float w = exp(-dot(o, o) * 0.35);
-			sum += texture(terrain, (cell + o * radius * 0.5) / grid).rg * w;
+			vec4 kinds = texture(terrain, (cell + o * radius * 0.5) / grid);
+			sum += vec2(kinds.r, max(kinds.g, kinds.a)) * w;
 			weight += w;
 		}
 	}
@@ -94,9 +95,14 @@ void fragment() {
 	float e = 0.12;
 	float slope = fbm((cell + vec2(e, e)) * 0.8 + seed) - fbm((cell - vec2(e, e)) * 0.8 + seed);
 	color *= 1.0 - slope * 1.5;
-	float speck = hash(floor(cell * 5.0) + seed);
-	color += vec3(0.16, 0.13, 0.09) * step(0.975, speck) * (0.5 + fine);
-	color *= 1.0 - 0.35 * step(speck, 0.02);
+	// Round grains of sand and dark crumbs, a few of them, each at its own place and size.
+	vec2 spot = floor(cell * 5.0);
+	float speck = hash(spot + seed);
+	vec2 off = vec2(hash(spot + 5.1), hash(spot + 9.7)) * 0.4 + 0.3;
+	float grain_size = 0.22 + 0.24 * hash(spot + 3.3);
+	float dot_shape = smoothstep(grain_size, grain_size * 0.45, distance(fract(cell * 5.0), off));
+	color += vec3(0.20, 0.16, 0.11) * step(0.965, speck) * (0.5 + fine) * dot_shape;
+	color *= 1.0 - 0.45 * step(speck, 0.03) * dot_shape;
 
 	// Damp hollows: darker and a little cooler, with a faint sheen.
 	float wet = smoothstep(0.62 - moisture * 0.36, 0.9 - moisture * 0.36, fbm(cell * 0.09 + 17.0 + seed));

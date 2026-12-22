@@ -1,7 +1,7 @@
 shader_type canvas_item;
-render_mode blend_add;
-// The three scent channels as droplets that glow on the ground. A strong trail is a wide
-// wet band, a fading one breaks up into single drops.
+// The three scent trails as damp, colored streaks on the ground. Little drops travel along
+// a trail towards the stronger scent, which is the way an ant that follows it takes. Busy
+// trails are dense, fading ones break up into single drops.
 
 uniform sampler2D scents : filter_linear, repeat_disable;
 uniform vec2 grid = vec2(96.0, 60.0);
@@ -10,6 +10,7 @@ uniform vec3 color_a : source_color = vec3(0.2, 0.9, 0.82);
 uniform vec3 color_b : source_color = vec3(1.0, 0.37, 0.63);
 uniform vec3 color_c : source_color = vec3(1.0, 0.83, 0.28);
 uniform float still = 0.0;
+uniform float simple = 0.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
@@ -23,40 +24,61 @@ float noise(vec2 p) {
 		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// Little discs scattered over the ground, each twinkles at its own time.
-float drops(vec2 p, float t) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	float best = 0.0;
+vec3 soft(vec2 uv, vec2 px) {
+	vec3 v = texture(scents, uv).rgb * 0.34;
+	v += texture(scents, uv + vec2(px.x, 0.0)).rgb * 0.165;
+	v += texture(scents, uv - vec2(px.x, 0.0)).rgb * 0.165;
+	v += texture(scents, uv + vec2(0.0, px.y)).rgb * 0.165;
+	v += texture(scents, uv - vec2(0.0, px.y)).rgb * 0.165;
+	return v * strength;
+}
+
+// Round drops on a grid that drifts along `dir`, each with a small highlight.
+vec2 drops(vec2 cell, float amount, float t) {
+	vec2 i = floor(cell);
+	vec2 f = fract(cell);
+	float body = 0.0;
+	float shine = 0.0;
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 o = vec2(float(x), float(y));
 			float h = hash(i + o);
-			vec2 c = o + vec2(h, hash(i + o + 19.7)) - f;
-			float size = 0.16 + 0.26 * hash(i + o + 5.1);
-			float twinkle = 0.65 + 0.35 * sin(t * (1.2 + h * 2.0) + h * 40.0);
-			best = max(best, smoothstep(size, size * 0.35, length(c)) * twinkle);
+			vec2 c = o + 0.5 + (vec2(h, hash(i + o + 19.7)) - 0.5) * 0.7 - f;
+			float present = smoothstep(h * 0.9, h * 0.9 + 0.12, amount);
+			float size = (0.13 + 0.17 * hash(i + o + 5.1)) * (0.6 + 0.4 * present) * present;
+			float d = length(c);
+			body = max(body, smoothstep(size, size * 0.6, d) * present);
+			shine = max(shine, smoothstep(size * 0.45, 0.0, length(c + vec2(-0.3, -0.35) * size)) * present);
 		}
 	}
-	return best;
+	return vec2(body, shine);
 }
 
 void fragment() {
-	vec2 px = 0.6 / grid;
-	vec3 v = texture(scents, UV).rgb * 0.36;
-	v += texture(scents, UV + vec2(px.x, 0.0)).rgb * 0.16;
-	v += texture(scents, UV - vec2(px.x, 0.0)).rgb * 0.16;
-	v += texture(scents, UV + vec2(0.0, px.y)).rgb * 0.16;
-	v += texture(scents, UV - vec2(0.0, px.y)).rgb * 0.16;
-	v *= strength;
-	vec3 glow = 1.0 - exp(-v * 0.42);
+	vec2 px = 0.75 / grid;
+	vec3 v = soft(UV, px);
+	float total = v.r + v.g + v.b;
+	if (total < 0.02) {
+		discard;
+	}
 	float t = TIME * (1.0 - still);
 	vec2 cell = UV * grid;
-	float shimmer = noise(cell * 1.3 + vec2(t * 0.9, -t * 0.6));
-	float dots = drops(cell * 1.15, t);
-	vec3 band = glow * glow * (0.34 + 0.22 * shimmer);
-	vec3 wet = sqrt(glow) * dots * 0.55;
-	vec3 sum = band + wet;
-	vec3 color = color_a * sum.r + color_b * sum.g + color_c * sum.b;
-	COLOR = vec4(color, 1.0);
+	vec3 share = v / total;
+	vec3 color = color_a * share.r + color_b * share.g + color_c * share.b;
+	float level = 1.0 - exp(-total * 0.42);
+	float grain = noise(cell * 2.3) * 0.6 + noise(cell * 5.1) * 0.4;
+	// The damp streak: darker soil with a hint of the color.
+	float band = smoothstep(0.10, 0.95, level + (grain - 0.5) * 0.35);
+	vec3 result = color * 0.42;
+	float alpha = band * 0.40;
+	// Distance from the source shows in the scent itself (it fades evenly), so stripes of
+	// equal scent that move are drops that walk along the trail.
+	float along = log(max(total, 0.02));
+	float pulse = 0.5 + 0.5 * sin(along * 7.0 - t * 2.6);
+	vec2 wet = simple > 0.5 ? vec2(band * smoothstep(0.55, 0.8, grain), 0.0) : drops(cell * 1.45, level * 1.05, t);
+	float lively = 0.62 + 0.38 * pulse;
+	result = mix(result, color * (0.72 + 0.30 * pulse), wet.x);
+	alpha = max(alpha, wet.x * 0.82 * lively);
+	result += vec3(1.0) * wet.y * 0.5 * lively;
+	COLOR = vec4(result, alpha);
 }

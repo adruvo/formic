@@ -70,7 +70,6 @@ func _draw_litter() -> void:
 		_grass()
 	for index: int in biome.mushroom_count:
 		_mushroom()
-	_mound()
 
 
 func _center_of(cell: Vector2i) -> Vector2:
@@ -96,7 +95,8 @@ func _spot(margin: float) -> Vector2:
 
 
 func _on_rock(at: Vector2) -> bool:
-	return map.terrain[WorldMap.cell_of(int(at.x), int(at.y))] == WorldMap.ROCK
+	var kind: int = map.terrain[WorldMap.cell_of(int(at.x), int(at.y))]
+	return kind != WorldMap.OPEN and kind != WorldMap.FLOODPLAIN
 
 
 func _soil(brightness: float) -> Color:
@@ -256,7 +256,8 @@ func _mushroom() -> void:
 	var at: Vector2 = _spot(1.0)
 	if at.x < 0.0:
 		return
-	var cap: Color = Color("b5633c").lerp(biome.light, _rng.randf() * 0.35).darkened(0.15)
+	var base: Color = Color("37a58c") if biome.id == "hollow" else Color("b5633c")
+	var cap: Color = base.lerp(biome.light, _rng.randf() * 0.35).darkened(0.15)
 	for index: int in _rng.randi_range(2, 4):
 		var spot: Vector2 = at + Vector2(_rng.randf_range(-1.2, 1.2), _rng.randf_range(-1.0, 1.0))
 		var radius: float = _rng.randf_range(0.35, 0.85)
@@ -266,24 +267,3 @@ func _mushroom() -> void:
 		for dot: int in 5:
 			var around: Vector2 = Vector2.from_angle(_rng.randf() * TAU) * radius * 0.55
 			_litter.draw_circle(spot + around, radius * 0.11, Color(1.0, 0.95, 0.85, 0.6))
-
-
-## The crater of the nest: a ring of carried-out soil pellets around a dark entrance.
-func _mound() -> void:
-	var nest: Vector2 = _center_of(map.nest)
-	for ring: int in 10:
-		var radius: float = 4.6 - float(ring) * 0.28
-		_litter.draw_circle(nest, radius, Color(_soil(1.0).lightened(0.12), 0.075))
-	for grain: int in 520:
-		var spread: float = 1.55 + absf(_rng.randfn(0.0, 1.15))
-		if spread > 5.6:
-			continue
-		var at: Vector2 = nest + Vector2.from_angle(_rng.randf() * TAU) * spread
-		var radius: float = _rng.randf_range(0.1, 0.24)
-		var tint: Color = _soil(_rng.randf_range(0.55, 1.15)).lightened(0.06)
-		_litter.draw_circle(at + Vector2(0.06, 0.08), radius * 1.1, Color(0.0, 0.0, 0.0, 0.3))
-		_litter.draw_circle(at, radius, tint)
-		_litter.draw_circle(at - Vector2(0.04, 0.05), radius * 0.5, tint.lightened(0.14))
-	for ring: int in 8:
-		_litter.draw_circle(nest, 1.75 - float(ring) * 0.1, Color(0.03, 0.02, 0.01, 0.24))
-	_litter.draw_circle(nest, 1.0, Color(0.02, 0.012, 0.008))

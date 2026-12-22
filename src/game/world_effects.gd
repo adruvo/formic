@@ -119,6 +119,14 @@ func _mark(kind: int, at: Vector2, age: float, unit: float) -> void:
 			_ring(at, (2.5 + age * 3.0) * unit, Color(Palette.ACCENT, fade * 0.8), 3.0)
 		ColonySim.EVENT_STOLEN:
 			_ring(at, (2.5 + age * 3.0) * unit, Color(Palette.negative(), fade * 0.8), 3.0)
+		ColonySim.EVENT_DUG:
+			for grain: int in 6:
+				var way: Vector2 = Vector2.from_angle(float(grain) * 1.05 + at.x)
+				var fly: Vector2 = way * (0.3 + age * 1.5) * unit + Vector2(0.0, age * age) * unit
+				draw_circle(at + fly, 0.17 * unit * fade, Color("b06a42"), true, -1.0, true)
+		ColonySim.EVENT_BRIDGE:
+			_ring(at, (0.4 + age * 2.0) * unit, Color(0.8, 0.95, 1.0, fade * 0.8), 3.0)
+			_ring(at, (0.2 + age * 1.2) * unit, Color(0.8, 0.95, 1.0, fade * 0.6), 2.0)
 		ColonySim.EVENT_ENEMY_ARRIVED:
 			_ring(at, (6.0 - age * 4.0) * unit, Color(Palette.ENEMY, fade), 4.0)
 
