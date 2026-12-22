@@ -20,12 +20,24 @@ var _closing: bool = false
 
 @onready var _content: MarginContainer = %Content
 @onready var _rows: VBoxContainer = %Rows
+@onready var _panel: PanelContainer = %Panel
+@onready var _scroll: ScrollContainer = %Scroll
 @onready var _hints: HintBar = %Hints
 @onready var _reset: Button = %Reset
 @onready var _back: Button = %Back
 
 
 func _ready() -> void:
+	PhonePage.keep(_content)
+	if PhonePage.active():
+		# The whole width of the phone for the rows; the page is drawn larger instead.
+		for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+			_content.add_theme_constant_override(side, 8)
+		_panel.custom_minimum_size.x = 0.0
+		_panel.size_flags_horizontal = Control.SIZE_FILL
+		PhonePage.fill(_scroll)
+		PhonePage.touch(_reset)
+		PhonePage.touch(_back)
 	_build_rows()
 	_back.pressed.connect(close)
 	_reset.pressed.connect(_on_reset)
@@ -83,13 +95,17 @@ func _build_rows() -> void:
 	_slider("SETTINGS_MUSIC", data.music_volume, Settings.set_music_volume)
 	_slider("SETTINGS_SFX", data.sfx_volume, Settings.set_sfx_volume)
 
+	# Phones have no window, no vsync choice and no keys to rebind.
+	var phone: bool = Mobile.is_phone()
 	_section("SETTINGS_DISPLAY")
-	_cycle("SETTINGS_WINDOW_MODE", WINDOW_MODES, int(data.window_mode), _on_window_mode)
-	_switch("SETTINGS_VSYNC", data.vsync, Settings.set_vsync)
+	if not phone:
+		_cycle("SETTINGS_WINDOW_MODE", WINDOW_MODES, int(data.window_mode), _on_window_mode)
+		_switch("SETTINGS_VSYNC", data.vsync, Settings.set_vsync)
 	var scales: PackedStringArray = PackedStringArray()
 	for scale_option: float in UI_SCALES:
 		scales.append("%d%%" % roundi(scale_option * 100.0))
 	_cycle("SETTINGS_UI_SCALE", scales, _nearest_scale(data.ui_scale), _on_ui_scale)
+	_switch("SETTINGS_SIMPLE_EFFECTS", data.simple_effects, Settings.set_simple_effects)
 
 	_section("SETTINGS_ACCESSIBILITY")
 	var language: int = maxi(LANGUAGE_CODES.find(data.language), 0)
@@ -97,6 +113,9 @@ func _build_rows() -> void:
 	_switch("SETTINGS_REDUCED_MOTION", data.reduced_motion, Settings.set_reduced_motion)
 	_slider("SETTINGS_SCREEN_SHAKE", data.screen_shake, Settings.set_screen_shake)
 	_switch("SETTINGS_COLOR_SAFE", data.color_safe_palette, Settings.set_color_safe_palette)
+	if phone:
+		_switch("SETTINGS_HAPTICS", data.haptics, Settings.set_haptics)
+		return
 
 	_section("SETTINGS_CONTROLS")
 	for action: StringName in Settings.REMAPPABLE_ACTIONS:
@@ -125,13 +144,15 @@ func _row(title: String, control: Control) -> void:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.theme_type_variation = &"RowPanel"
 	var box: HBoxContainer = HBoxContainer.new()
-	box.custom_minimum_size = Vector2(0.0, 60.0)
+	# A finger needs about 9 mm: on phones the rows are taller and the controls fill them.
+	var phone: bool = Mobile.is_phone()
+	box.custom_minimum_size = Vector2(0.0, 92.0 if phone else 60.0)
 	panel.add_child(box)
 	var label: Label = Label.new()
 	label.text = title
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(label)
-	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	control.size_flags_vertical = Control.SIZE_FILL if phone else Control.SIZE_SHRINK_CENTER
 	box.add_child(control)
 	_rows.add_child(panel)
 
@@ -145,12 +166,16 @@ func _slider(title: String, value: float, setter: Callable) -> HSlider:
 	slider.step = 0.05
 	slider.value = value
 	slider.custom_minimum_size = Vector2(380.0, 44.0)
-	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.size_flags_vertical = (
+		Control.SIZE_FILL if Mobile.is_phone() else Control.SIZE_SHRINK_CENTER
+	)
 	holder.add_child(slider)
 	var percent: Label = Label.new()
 	percent.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	percent.custom_minimum_size = Vector2(96.0, 0.0)
 	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	percent.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	percent.size_flags_vertical = Control.SIZE_FILL
 	percent.text = "%d%%" % roundi(value * 100.0)
 	holder.add_child(percent)
 	slider.value_changed.connect(_on_slider_changed.bind(percent, setter))

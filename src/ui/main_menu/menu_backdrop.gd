@@ -7,6 +7,11 @@ extends Control
 const SPEED: float = 2.0
 const MAX_TICKS: int = 4
 
+## The colony to show, null for the one of the menu.
+var def: ScenarioDef
+## How dark the left side is, 0 for the bare view.
+var shade: float = 1.0
+
 var _world: WorldView
 var _sim: ColonySim
 var _shade: TextureRect
@@ -15,7 +20,8 @@ var _ticks_due: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var def: ScenarioDef = Scenarios.menu_colony()
+	if def == null:
+		def = Scenarios.menu_colony()
 	_sim = ColonySim.new(def, def.starting_rules())
 	_sim.spawn_per_tick = 2
 	_world = WorldView.new()
@@ -32,6 +38,7 @@ func _ready() -> void:
 	texture.fill_to = Vector2(0.82, 0.0)
 	_shade = TextureRect.new()
 	_shade.texture = texture
+	_shade.modulate.a = shade
 	_shade.stretch_mode = TextureRect.STRETCH_SCALE
 	_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE

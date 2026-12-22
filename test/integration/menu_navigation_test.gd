@@ -61,9 +61,11 @@ func test_keyboard_moves_focus_down_and_up() -> void:
 	await _key(runner, KEY_DOWN)
 	assert_str(_focused()).is_equal("Settings")
 	await _key(runner, KEY_DOWN)
+	assert_str(_focused()).is_equal("Credits")
+	await _key(runner, KEY_DOWN)
 	assert_str(_focused()).is_equal("Quit")
 	await _key(runner, KEY_UP)
-	assert_str(_focused()).is_equal("Settings")
+	assert_str(_focused()).is_equal("Credits")
 
 
 func test_gamepad_moves_focus_and_switches_hints() -> void:
@@ -139,7 +141,7 @@ func test_language_cycle_switches_texts_live() -> void:
 	await _key(runner, KEY_DOWN)
 	await _key(runner, KEY_DOWN)
 	await _key(runner, KEY_ENTER)
-	for step: int in 6:
+	for step: int in 7:
 		await _key(runner, KEY_DOWN)
 	assert_object(get_viewport().gui_get_focus_owner()).is_instanceof(OptionCycle)
 	var cycle: OptionCycle = get_viewport().gui_get_focus_owner()
@@ -159,7 +161,7 @@ func test_rebinding_a_key_from_the_settings_screen() -> void:
 	await _key(runner, KEY_DOWN)
 	await _key(runner, KEY_ENTER)
 	var screen: SettingsScreen = runner.find_child("SettingsScreen")
-	for step: int in 10:
+	for step: int in 11:
 		await _key(runner, KEY_DOWN)
 	var button: Button = get_viewport().gui_get_focus_owner()
 	assert_str(button.text).is_equal("W")
@@ -197,7 +199,7 @@ func test_stars_are_shown_from_save_and_play_becomes_continue() -> void:
 	var runner: GdUnitSceneRunner = scene_runner(MENU)
 	await runner.simulate_frames(3)
 	var label: Label = runner.find_child("Progress")
-	assert_str(label.text).is_equal("Stars: 2 / 39")
+	assert_str(label.text).is_equal("Stars: 2 / 84")
 	var play: Button = runner.find_child("Play")
 	assert_str(play.text).is_equal("MENU_CONTINUE")
 	var backdrop: MenuBackdrop = runner.find_child("Backdrop")

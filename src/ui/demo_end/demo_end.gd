@@ -42,6 +42,8 @@ func _ready() -> void:
 	_wishlist.custom_minimum_size = Vector2(520.0, 84.0)
 	_wishlist.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_wishlist.pressed.connect(_on_wishlist)
+	# Nothing to put on a wish list before the game has a page of its own.
+	_wishlist.visible = GameConfig.has_store_page()
 	column.add_child(_wishlist)
 	var back: Button = Button.new()
 	back.name = "Back"
@@ -50,7 +52,7 @@ func _ready() -> void:
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.pressed.connect(SceneRouter.go_to_scenarios)
 	column.add_child(back)
-	UiOverlay.focus(_wishlist)
+	UiOverlay.focus(_wishlist if _wishlist.visible else back)
 	Juice.fade_in(margin, 0.3)
 
 

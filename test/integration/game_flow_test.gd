@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 const GAME: String = "res://src/game/game.tscn"
 const MAP: String = "res://src/ui/scenario_select/scenario_select.tscn"
 const DEMO_END: String = "res://src/ui/demo_end/demo_end.tscn"
+const ENDING: String = "res://src/ui/ending/ending.tscn"
 const W: int = RuleSet.WORKER
 
 var _dir: String
@@ -87,7 +88,9 @@ func test_first_scenario_is_solved_with_two_key_presses() -> void:
 	assert_int(panel.held_card).is_equal(Cards.NONE)
 	assert_int(panel.rules.card_at(W, 3, RuleSet.SLOT_ACTION)).is_equal(Cards.A_WANDER)
 	assert_bool(hand.visible).is_false()
-	assert_str(strip.text).is_equal(tr("SCENARIO_CRUMBS_BRIEF"))
+	assert_str(strip.text).is_equal(
+		tr("SCENARIO_CRUMBS_BRIEF").format(Scenarios.by_id("crumbs").brief_values())
+	)
 	assert_bool(ColonyProgress.has_saved_rules(Save.data, "crumbs")).is_true()
 	var result: ResultOverlay = await _finish(runner)
 	assert_object(result).is_not_null()
@@ -201,7 +204,7 @@ func test_rules_panel_edits_tabs_and_highlight() -> void:
 	panel.move_rule_up(0)
 	assert_bool(panel.remove_card(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION)).is_true()
 	assert_bool(panel.remove_card(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION)).is_false()
-	assert_int(panel.rules.card_count()).is_equal(count)
+	assert_int(panel.rules.card_count()).is_equal(count + 1)
 	assert_int(changes[0]).is_equal(4)
 	await _key(runner, KEY_TAB)
 	assert_int(panel.caste_shown).is_equal(W)
@@ -351,14 +354,60 @@ func test_colony_map_locks_and_hatchery_sells() -> void:
 	assert_object(get_viewport().gui_get_focus_owner()).is_not_null()
 
 
-func test_demo_end_offers_the_wishlist() -> void:
+func test_demo_end_offers_the_store_only_when_there_is_a_page() -> void:
 	var runner: GdUnitSceneRunner = scene_runner(DEMO_END)
 	await runner.simulate_frames(3)
 	var wishlist: Button = runner.find_child("Wishlist")
-	assert_object(get_viewport().gui_get_focus_owner()).is_same(wishlist)
+	var back: Button = runner.find_child("Back")
+	assert_bool(wishlist.visible).is_equal(GameConfig.has_store_page())
+	var first: Button = wishlist if wishlist.visible else back
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(first)
 	wishlist.pressed.emit()
 	await runner.simulate_frames(2)
 	assert_str(wishlist.text).is_equal("DEMO_END_WISHLIST")
+
+
+func test_colony_map_turns_its_pages() -> void:
+	for id: String in Scenarios.ids().slice(0, 12):
+		ColonyProgress.record_win(Save.data, id, 1, 20, 100)
+	var runner: GdUnitSceneRunner = scene_runner(MAP)
+	await runner.simulate_frames(3)
+	var map: Node = runner.scene()
+	# Opens on the chapter with the next scenario.
+	assert_int(map.call("page")).is_equal(2)
+	await _pad(runner, JOY_BUTTON_LEFT_SHOULDER)
+	assert_int(map.call("page")).is_equal(1)
+	await _pad(runner, JOY_BUTTON_RIGHT_SHOULDER)
+	assert_int(map.call("page")).is_equal(2)
+	map.call("show_page", 99)
+	assert_int(map.call("page")).is_equal(Scenarios.CHAPTERS)
+	map.call("show_page", 0)
+	var first: ScenarioTile = map.call("tile", 0)
+	first.grab_focus()
+	await _key(runner, KEY_LEFT)
+	assert_int(map.call("page")).is_equal(0)
+	var last: ScenarioTile = map.call("tile", 4)
+	last.grab_focus()
+	await _key(runner, KEY_RIGHT)
+	assert_int(map.call("page")).is_equal(1)
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(map.call("tile", 5))
+
+
+func test_the_ending_tells_its_story_and_can_be_skipped() -> void:
+	var runner: GdUnitSceneRunner = scene_runner(ENDING)
+	await runner.simulate_frames(3)
+	var stats: Label = runner.find_child("Stats")
+	assert_float(stats.modulate.a).is_less(0.5)
+	await _key(runner, KEY_SPACE)
+	assert_float(stats.modulate.a).is_equal(1.0)
+	assert_str(stats.text).contains("84")
+	var credits: Button = runner.find_child("Credits")
+	credits.pressed.emit()
+	await runner.simulate_frames(3)
+	assert_object(runner.find_child("CreditsScreen", true, false)).is_not_null()
+	await _key(runner, KEY_ESCAPE)
+	await runner.simulate_frames(3)
+	assert_object(runner.find_child("CreditsScreen", true, false)).is_null()
 
 
 func test_widgets_draw_without_errors() -> void:

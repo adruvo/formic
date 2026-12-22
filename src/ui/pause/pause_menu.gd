@@ -7,7 +7,7 @@ signal menu_requested
 
 const SETTINGS_SCENE: PackedScene = preload("res://src/ui/settings/settings_screen.tscn")
 
-var _content: CenterContainer
+var _content: Container
 var _panel: PanelContainer
 var _resume: Button
 var _accepts_input: bool = false
@@ -21,9 +21,7 @@ func _ready() -> void:
 	dim.color = Color(Palette.BACKGROUND_DEEP, 0.78)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	_content = CenterContainer.new()
-	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(_content)
+	_content = PhonePage.frame(self)
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(620.0, 0.0)
 	_content.add_child(_panel)
@@ -81,6 +79,7 @@ func _button(parent: Control, text: String, primary: bool) -> Button:
 	var button: Button = Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(0.0, 80.0)
+	PhonePage.touch(button)
 	if primary:
 		button.theme_type_variation = &"PrimaryButton"
 	parent.add_child(button)

@@ -1,11 +1,10 @@
 class_name Hatchery
 extends Control
-## The hatchery: spend royal jelly (one per star earned) on the sandbox and ant colors.
+## The hatchery: spend royal jelly (one per star and leaf earned) on the sandbox and ant colors.
 ## Fixed prices, fixed content, no real money.
 
 signal closed
 
-var _content: CenterContainer
 var _jelly: Label
 var _rows: VBoxContainer
 var _close: Button
@@ -19,12 +18,10 @@ func _ready() -> void:
 	dim.color = Color(Palette.BACKGROUND_DEEP, 0.78)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	_content = CenterContainer.new()
-	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(_content)
+	var center: Container = PhonePage.frame(self)
 	var panel: PanelContainer = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(900.0, 0.0)
-	_content.add_child(panel)
+	center.add_child(panel)
 	var column: VBoxContainer = VBoxContainer.new()
 	panel.add_child(column)
 	var header: HBoxContainer = HBoxContainer.new()
@@ -98,10 +95,10 @@ func _rebuild() -> void:
 		row.theme_type_variation = &"RowPanel"
 		var box: HBoxContainer = HBoxContainer.new()
 		row.add_child(box)
-		var swatch: ColorRect = ColorRect.new()
-		swatch.custom_minimum_size = Vector2(36.0, 36.0)
+		var swatch: Control = Control.new()
+		swatch.custom_minimum_size = Vector2(76.0, 56.0)
 		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		swatch.color = Palette.FOOD if item == ColonyProgress.ITEM_SANDBOX else Palette.skin(item)
+		swatch.draw.connect(_draw_swatch.bind(swatch, item))
 		box.add_child(swatch)
 		var label: Label = Label.new()
 		label.text = "SHOP_" + item.to_upper()
@@ -125,3 +122,14 @@ func _rebuild() -> void:
 		button.pressed.connect(use_item.bind(item))
 		box.add_child(button)
 		_rows.add_child(row)
+
+
+## An ant in the color, for the sandbox a small crowd of them.
+func _draw_swatch(swatch: Control, item: String) -> void:
+	var center: Vector2 = swatch.size * 0.5
+	if item != ColonyProgress.ITEM_SANDBOX:
+		CardArt.ant(swatch, center + Vector2(2.0, 4.0), 30.0, Color(0.0, 0.0, 0.0, 0.4))
+		CardArt.ant(swatch, center, 30.0, Palette.skin(item))
+		return
+	for at: Vector2 in [Vector2(-22.0, -10.0), Vector2(4.0, 12.0), Vector2(22.0, -12.0)]:
+		CardArt.ant(swatch, center + at, 17.0, Palette.ANT)
