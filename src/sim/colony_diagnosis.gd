@@ -28,8 +28,13 @@ func _find(sim: ColonySim) -> String:
 		found = _deaths(sim)
 	if found.is_empty():
 		found = _hidden_rule(rules)
+	if found.is_empty() and sim.map.has_work and sim.delivered < sim.def.goal_food:
+		found = _barrier(sim)
 	if found.is_empty():
 		found = _food_chain(sim)
+	if found.is_empty() and sim.def.goal_hill and sim.enemies.hills_left() > 0:
+		values = {"count": sim.enemies.hills_left()}
+		found = "DIAG_HILL_LEFT" if _uses(rules, Cards.A_ATTACK) else "DIAG_NO_ATTACK"
 	if found.is_empty() and sim.def.goal_kills > sim.kills:
 		found = _fight(sim)
 	if found.is_empty():
@@ -41,10 +46,12 @@ func _find(sim: ColonySim) -> String:
 func _deaths(sim: ColonySim) -> String:
 	var rules: RuleSet = sim.rules
 	var by: PackedInt32Array = sim.deaths_by
-	var worst: int = maxi(by[0], maxi(by[1], by[2]))
+	var worst: int = maxi(maxi(by[0], by[1]), maxi(by[2], by[3]))
 	if worst == 0:
 		return ""
 	values = {"count": worst}
+	if worst == by[ColonySim.DeathCause.FROZEN]:
+		return "DIAG_FROZEN" if not _uses(rules, Cards.C_STORM) else "DIAG_FROZEN_LATE"
 	if worst == by[ColonySim.DeathCause.DROWNED]:
 		return "DIAG_DROWNED" if not _uses(rules, Cards.C_STORM) else "DIAG_DROWNED_LATE"
 	if worst == by[ColonySim.DeathCause.STARVED]:
@@ -89,6 +96,17 @@ func _food_chain(sim: ColonySim) -> String:
 	return "DIAG_IDLE" if _idle_share(sim) > 0.4 else ""
 
 
+## Clay or water nobody works on.
+func _barrier(sim: ColonySim) -> String:
+	var rules: RuleSet = sim.rules
+	if sim.def.cards.has(Cards.A_DIG) and not sim.def.clay_rects.is_empty() and sim.map.dug == 0:
+		return "DIAG_NO_DIG" if not _uses(rules, Cards.A_DIG) else "DIAG_DIG_IDLE"
+	if sim.def.cards.has(Cards.A_BRIDGE) and not sim.def.stream_rects.is_empty():
+		if sim.bridged == 0:
+			return "DIAG_NO_BRIDGE" if not _uses(rules, Cards.A_BRIDGE) else "DIAG_BRIDGE_IDLE"
+	return ""
+
+
 func _fight(sim: ColonySim) -> String:
 	values = {"count": sim.kills, "goal": sim.def.goal_kills}
 	if not _uses(sim.rules, Cards.A_ATTACK):
@@ -116,7 +134,8 @@ func _leftovers(sim: ColonySim) -> String:
 	values = {"count": sim.stolen}
 	if sim.stolen * 5 > sim.def.goal_food and sim.stolen > 5:
 		return "DIAG_STOLEN"
-	if sim.def.regrow_seconds > 0 and not _uses(sim.rules, Cards.C_CHANCE):
+	var scouting: bool = _uses(sim.rules, Cards.C_CHANCE) or _uses(sim.rules, Cards.C_SCOUT)
+	if sim.def.regrow_seconds > 0 and not scouting and sim.def.cards.has(Cards.C_CHANCE):
 		return "DIAG_NO_SCOUTS"
 	values = {"stock": sim.stock, "goal": sim.def.goal_food}
 	return "DIAG_CLOSE" if sim.food_goal_progress() >= 0.6 else "DIAG_SLOW"

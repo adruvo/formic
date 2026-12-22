@@ -3,7 +3,8 @@ extends RefCounted
 ## Typed access to the "colony" part of the save: stars, best results, the player's saved
 ## programs and what was bought in the hatchery. Views never touch the raw keys.
 ##
-## Royal jelly is the currency: every star ever earned gives one, purchases spend it.
+## Royal jelly is the currency: every star and every leaf (a win that cost next to no ants)
+## gives one, purchases spend it.
 
 const KEY: String = "colony"
 const ITEM_SANDBOX: String = "sandbox"
@@ -13,8 +14,12 @@ const SHOP: Dictionary[String, int] = {
 	"skin_ember": 2,
 	"skin_moss": 2,
 	"skin_frost": 3,
+	"skin_night": 6,
+	"skin_gold": 12,
 }
-const SKINS: PackedStringArray = ["", "skin_ember", "skin_moss", "skin_frost"]
+const SKINS: PackedStringArray = [
+	"", "skin_ember", "skin_moss", "skin_frost", "skin_night", "skin_gold"
+]
 
 
 static func defaults() -> Dictionary:
@@ -22,6 +27,9 @@ static func defaults() -> Dictionary:
 		"stars": {},
 		"best_cards": {},
 		"best_time": {},
+		"best_losses": {},
+		"leaves": {},
+		"finished": false,
 		"rules": {},
 		"bought": [],
 		"skin": "",
@@ -41,6 +49,30 @@ static func best_time(data: Dictionary, id: String) -> int:
 	return _number(_section(data, "best_time").get(id, 0))
 
 
+## Fewest ants lost in a win, -1 when it was never won since losses are counted.
+static func best_losses(data: Dictionary, id: String) -> int:
+	return _number(_section(data, "best_losses").get(id, -1))
+
+
+static func has_leaf(data: Dictionary, id: String) -> bool:
+	return _section(data, "leaves").has(id)
+
+
+static func total_leaves(data: Dictionary) -> int:
+	return _section(data, "leaves").size()
+
+
+## True once the last scenario was won and the ending was shown.
+static func is_finished(data: Dictionary) -> bool:
+	return _colony(data).get("finished", false) == true
+
+
+static func set_finished(data: Dictionary) -> void:
+	var colony: Dictionary = _colony(data)
+	colony["finished"] = true
+	data[KEY] = colony
+
+
 static func total_stars(data: Dictionary) -> int:
 	var total: int = 0
 	var section: Dictionary = _section(data, "stars")
@@ -53,7 +85,7 @@ static func jelly(data: Dictionary) -> int:
 	var spent: int = 0
 	for item: String in bought(data):
 		spent += SHOP.get(item, 0)
-	return maxi(total_stars(data) - spent, 0)
+	return maxi(total_stars(data) + total_leaves(data) - spent, 0)
 
 
 static func bought(data: Dictionary) -> PackedStringArray:
@@ -133,9 +165,16 @@ static func next_index(data: Dictionary, ids: PackedStringArray) -> int:
 	return ids.size()
 
 
-## Stores a win. Returns how many new stars (royal jelly) it earned.
+## Stores a win. losses -1 means not counted, leaf that it cost next to no ants. Returns how
+## much royal jelly it earned (new stars and the leaf).
 static func record_win(
-	data: Dictionary, id: String, new_stars: int, cards: int, seconds: int
+	data: Dictionary,
+	id: String,
+	new_stars: int,
+	cards: int,
+	seconds: int,
+	losses: int = -1,
+	leaf: bool = false
 ) -> int:
 	var colony: Dictionary = _colony(data)
 	var star_map: Dictionary = _section(data, "stars")
@@ -153,8 +192,19 @@ static func record_win(
 	colony["stars"] = star_map
 	colony["best_cards"] = cards_map
 	colony["best_time"] = time_map
+	var gain: int = maxi(new_stars - before, 0)
+	var losses_map: Dictionary = _section(data, "best_losses")
+	var old_losses: int = _number(losses_map.get(id, -1))
+	if losses >= 0 and (old_losses < 0 or losses < old_losses):
+		losses_map[id] = losses
+	var leaf_map: Dictionary = _section(data, "leaves")
+	if leaf and not leaf_map.has(id):
+		leaf_map[id] = true
+		gain += 1
+	colony["best_losses"] = losses_map
+	colony["leaves"] = leaf_map
 	data[KEY] = colony
-	return maxi(new_stars - before, 0)
+	return gain
 
 
 static func save_rules(data: Dictionary, id: String, rules: RuleSet) -> void:

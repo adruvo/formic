@@ -152,8 +152,10 @@ func test_soldiers_kill_beetles() -> void:
 
 func test_storm_floods_and_drowns_ants_in_the_river_bed() -> void:
 	var def: ScenarioDef = Scenarios.by_id("storm")
-	var sim: ColonySim = ColonySim.new(def, def.starting_rules())
-	assert_int(sim.seconds_to_flood()).is_between(1, def.flood_period)
+	var rules: RuleSet = RuleSet.new()
+	rules.apply_list(RuleLists.forager(0, false), false)
+	var sim: ColonySim = ColonySim.new(def, rules)
+	assert_int(sim.seconds_to_weather()).is_between(1, def.flood_period)
 	var saw_storm: bool = false
 	var saw_flood: bool = false
 	while sim.outcome == ColonySim.Outcome.RUNNING:
@@ -163,7 +165,7 @@ func test_storm_floods_and_drowns_ants_in_the_river_bed() -> void:
 	assert_bool(saw_storm).is_true()
 	assert_bool(saw_flood).is_true()
 	assert_int(sim.deaths).is_greater(def.max_deaths)
-	assert_int(_open_sim().seconds_to_flood()).is_equal(-1)
+	assert_int(_open_sim().seconds_to_weather()).is_equal(-1)
 
 
 func _open_sim() -> ColonySim:

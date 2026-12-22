@@ -37,6 +37,9 @@ func _picture(def: ScenarioDef) -> void:
 	var seconds: int = maxi(int(float(def.par_time) * 0.35), 20)
 	for step: int in seconds * ColonySim.TICKS_PER_SECOND:
 		sim.step()
+	# Frost and flood hide the ground.
+	while sim.freezing or sim.map.flooded:
+		sim.step()
 	view.set_sim(sim)
 	for frame: int in 6:
 		view.write_ants()

@@ -81,7 +81,19 @@ func test_profile_reads_from_broken_data() -> void:
 
 func test_v3_gains_an_empty_colony() -> void:
 	var data: Dictionary = SaveMigrations.migrate({"version": 3, "profile": {"best_score": 9}})
-	assert_int(SaveMigrations.version_of(data)).is_equal(4)
+	assert_int(SaveMigrations.version_of(data)).is_equal(SaveMigrations.CURRENT_VERSION)
 	assert_int(ColonyProgress.total_stars(data)).is_equal(0)
 	assert_str(ColonyProgress.skin(data)).is_equal("")
 	assert_int(SaveProfile.best_score(data)).is_equal(9)
+
+
+func test_v4_gains_leaves_and_keeps_its_stars() -> void:
+	var colony: Dictionary = {"stars": {"crumbs": 3}, "last": "crumbs"}
+	var data: Dictionary = SaveMigrations.migrate({"version": 4, "colony": colony})
+	assert_int(SaveMigrations.version_of(data)).is_equal(5)
+	assert_int(ColonyProgress.total_stars(data)).is_equal(3)
+	assert_int(ColonyProgress.total_leaves(data)).is_equal(0)
+	assert_int(ColonyProgress.best_losses(data, "crumbs")).is_equal(-1)
+	assert_bool(ColonyProgress.is_finished(data)).is_false()
+	# A broken section does not stop the upgrade.
+	assert_dict(SaveMigrations.migrate({"version": 4, "colony": 3})).is_not_empty()

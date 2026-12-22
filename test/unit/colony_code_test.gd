@@ -105,3 +105,14 @@ func test_random_texts_never_crash_and_never_break_the_rules() -> void:
 				for slot: int in RuleSet.STRIDE:
 					var card: int = rules.card_at(caste, rule, slot)
 					assert_bool(card == Cards.NONE or Cards.is_valid(card)).is_true()
+
+
+## Shared before digging and bridges came, with 13 bits for a rule.
+func test_a_code_of_version_2_still_loads() -> void:
+	var back: RuleSet = ColonyCode.decode("FORMIC-5HRE-0SR1-B846-AHW0-0J1G-AYR")
+	assert_object(back).is_not_null()
+	var worker: Array = [12, 0, 23, 0, 3, 2, 21, 0, 1, 4, 22, 0]
+	worker.append_array([1, 0, 23, 40, 5, 0, 24, 0, 0, 0, 20])
+	assert_array(Array(back.data).slice(0, worker.size())).is_equal(worker)
+	assert_int(back.card_at(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION)).is_equal(Cards.A_ATTACK)
+	assert_str(ColonyCode.encode(back)).is_not_equal("FORMIC-5HRE-0SR1-B846-AHW0-0J1G-AYR")

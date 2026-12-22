@@ -44,12 +44,27 @@ func test_help_climbs_from_words_to_the_card() -> void:
 
 
 func test_a_loss_raises_the_help() -> void:
-	var def: ScenarioDef = Scenarios.by_id("road")
+	var def: ScenarioDef = Scenarios.by_id("homeward")
 	var ladder: HintLadder = HintLadder.new(def)
 	ladder.update(def.starting_rules())
 	assert_bool(ladder.count_loss()).is_true()
 	assert_int(ladder.level).is_equal(HintLadder.Level.SLOT)
 	assert_bool(ladder.count_loss()).is_false()
+
+
+func test_an_empty_board_gets_help_only_when_asked() -> void:
+	var def: ScenarioDef = Scenarios.by_id("storm")
+	var ladder: HintLadder = HintLadder.new(def)
+	ladder.update(def.starting_rules())
+	assert_bool(ladder.quiet).is_true()
+	assert_bool(ladder.advance(999.0)).is_false()
+	assert_bool(ladder.count_loss()).is_false()
+	assert_int(ladder.level).is_equal(HintLadder.Level.NUDGE)
+	assert_bool(ladder.ask()).is_true()
+	assert_bool(ladder.quiet).is_false()
+	assert_int(ladder.level).is_equal(HintLadder.Level.NUDGE)
+	assert_bool(ladder.ask()).is_true()
+	assert_int(ladder.level).is_equal(HintLadder.Level.SLOT)
 
 
 func test_first_scenario_shows_everything_at_once() -> void:

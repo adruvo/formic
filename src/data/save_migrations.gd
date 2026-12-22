@@ -9,8 +9,9 @@ extends RefCounted
 ## v2: {version, best_score, runs}
 ## v3: {version, profile: {best_score, runs, pickups}, unlocked: [], daily: {}}
 ## v4: adds colony: {stars, best_cards, best_time, rules, bought, skin, last}
+## v5: colony gains best_losses, leaves and finished
 
-const CURRENT_VERSION: int = 4
+const CURRENT_VERSION: int = 5
 
 
 static func defaults() -> Dictionary:
@@ -56,6 +57,8 @@ static func migrate(data: Dictionary) -> Dictionary:
 				result = _v2_to_v3(result)
 			3:
 				result = _v3_to_v4(result)
+			4:
+				result = _v4_to_v5(result)
 		version += 1
 		result["version"] = version
 	return _fill_missing(result, defaults())
@@ -82,6 +85,16 @@ static func _v2_to_v3(data: Dictionary) -> Dictionary:
 
 static func _v3_to_v4(data: Dictionary) -> Dictionary:
 	data["colony"] = ColonyProgress.defaults()
+	return data
+
+
+static func _v4_to_v5(data: Dictionary) -> Dictionary:
+	var raw: Variant = data.get("colony")
+	if raw is Dictionary:
+		var colony: Dictionary = raw
+		colony["best_losses"] = {}
+		colony["leaves"] = {}
+		colony["finished"] = false
 	return data
 
 

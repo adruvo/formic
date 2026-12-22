@@ -18,6 +18,9 @@ var caste: int = 0
 var rule: int = 0
 var slot: int = 0
 var card: int = Cards.NONE
+## On a board that starts empty the help says nothing by itself: the player is inventing, and
+## another program than the known one may be on its way.
+var quiet: bool = false
 
 var _waited: float = 0.0
 var _losses: int = 0
@@ -25,6 +28,7 @@ var _losses: int = 0
 
 func _init(scenario: ScenarioDef) -> void:
 	def = scenario
+	quiet = def.is_open_board()
 
 
 ## Looks at the board again. Returns true when the step or the level changed.
@@ -42,7 +46,7 @@ func update(rules: RuleSet) -> bool:
 
 ## Time passes while the colony runs. Returns true when the help got more concrete.
 func advance(delta: float) -> bool:
-	if level == Level.NONE or level == Level.CARD:
+	if level == Level.NONE or level == Level.CARD or quiet:
 		return false
 	_waited += delta
 	return _waited >= SECONDS_PER_LEVEL and ask()
@@ -52,6 +56,9 @@ func advance(delta: float) -> bool:
 func ask() -> bool:
 	if level == Level.NONE or level == Level.CARD:
 		return false
+	if quiet:
+		quiet = false
+		return true
 	level = (level + 1) as Level
 	_waited = 0.0
 	return true
@@ -60,11 +67,16 @@ func ask() -> bool:
 ## After a loss the help starts one level higher.
 func count_loss() -> bool:
 	_losses += 1
+	if def.is_open_board():
+		return false
 	return level == Level.NUDGE and ask()
 
 
 func _first_level() -> Level:
-	return maxi(def.hint_level, Level.SLOT if _losses > 1 else Level.NUDGE) as Level
+	return (
+		maxi(def.hint_level, Level.SLOT if _losses > 1 and not def.is_open_board() else Level.NUDGE)
+		as Level
+	)
 
 
 func _find_step(rules: RuleSet) -> bool:

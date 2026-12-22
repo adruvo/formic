@@ -6,21 +6,15 @@ extends GdUnitTestSuite
 const SEEDS: PackedInt32Array = [5, 9, 23]
 
 
-func _play(def: ScenarioDef, rules: RuleSet, seed_value: int) -> ColonySim:
-	var sim: ColonySim = ColonySim.new(def, rules, seed_value)
-	while sim.outcome == ColonySim.Outcome.RUNNING:
-		sim.step()
-	return sim
-
-
 func _check(id: String) -> void:
 	var def: ScenarioDef = Scenarios.by_id(id)
 	var wins: int = 0
 	var total_seconds: float = 0.0
-	for seed_value: int in SEEDS:
-		var idle: ColonySim = _play(def, def.starting_rules(), seed_value)
-		assert_int(idle.outcome).is_equal(ColonySim.Outcome.LOST)
-		var solved: ColonySim = _play(def, def.solved_rules(), seed_value)
+	var boards: Array[RuleSet] = [def.starting_rules(), def.solved_rules()]
+	var played: Array[ColonySim] = ColonyBatch.play(def, boards, SEEDS).sims
+	for index: int in SEEDS.size():
+		assert_int(played[index].outcome).is_equal(ColonySim.Outcome.LOST)
+		var solved: ColonySim = played[SEEDS.size() + index]
 		if solved.outcome == ColonySim.Outcome.WON:
 			wins += 1
 			total_seconds += solved.seconds()
@@ -30,8 +24,8 @@ func _check(id: String) -> void:
 	# The solution is a fair par: on average it is inside one and a half par times.
 	assert_float(total_seconds / float(maxi(wins, 1))).is_less(float(def.par_time) * 1.5)
 	# The failure of the untouched board has a concrete explanation.
-	var lost: ColonySim = _play(def, def.starting_rules(), SEEDS[0])
-	assert_array(["DIAG_SLOW", "DIAG_CLOSE"]).not_contains([ColonyDiagnosis.of(lost).key])
+	var why: String = ColonyDiagnosis.of(played[0]).key
+	assert_array(["DIAG_SLOW", "DIAG_CLOSE"]).not_contains([why])
 	var cards: int = def.solved_rules().card_count()
 	assert_int(ScenarioScore.stars(def, true, 9999.0, cards)).is_equal(2)
 
@@ -45,8 +39,7 @@ func test_lean_boards_win_with_fewer_cards() -> void:
 		seen += 1
 		var saved: int = def.solved_rules().card_count() - def.lean_rules().card_count()
 		assert_int(saved * 3).is_equal(def.spare.size())
-		for seed_value: int in SEEDS:
-			var sim: ColonySim = _play(def, def.lean_rules(), seed_value)
+		for sim: ColonySim in ColonyBatch.play(def, [def.lean_rules()], SEEDS).sims:
 			assert_int(sim.outcome).override_failure_message(def.id).is_equal(ColonySim.Outcome.WON)
 	assert_int(seen).is_greater(4)
 
@@ -91,25 +84,31 @@ func test_alarm() -> void:
 	_check("alarm")
 
 
-func test_haul() -> void:
-	_check("haul")
-
-
-func test_storm() -> void:
-	_check("storm")
-
-
 func test_scratch() -> void:
 	_check("scratch")
 
 
-func test_every_scenario_is_checked_here() -> void:
-	var source: String = FileAccess.get_file_as_string("res://test/unit/balance_test.gd")
+func test_breadcrumbs() -> void:
+	_check("breadcrumbs")
+
+
+func test_gate() -> void:
+	_check("gate")
+
+
+func test_spider() -> void:
+	_check("spider")
+
+
+func test_every_scenario_is_checked() -> void:
+	var source: String = ""
+	for file: String in ["balance_test", "balance_late_test"]:
+		source += FileAccess.get_file_as_string("res://test/unit/%s.gd" % file)
 	for id: String in Scenarios.ids():
 		assert_str(source).contains('_check("%s")' % id)
 
 
 func test_first_scenario_is_won_inside_two_minutes() -> void:
 	var def: ScenarioDef = Scenarios.by_id("crumbs")
-	for seed_value: int in SEEDS:
-		assert_float(_play(def, def.solved_rules(), seed_value).seconds()).is_less(90.0)
+	for sim: ColonySim in ColonyBatch.play(def, [def.solved_rules()], SEEDS).sims:
+		assert_float(sim.seconds()).is_less(90.0)

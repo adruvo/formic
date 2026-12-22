@@ -19,7 +19,11 @@ func test_card_ids_match_the_literals_of_the_sim_loop() -> void:
 		Cards.C_HUNGRY,
 		Cards.C_CHANCE,
 		Cards.C_STOCK_LOW,
-		Cards.C_STORM
+		Cards.C_STORM,
+		Cards.C_FAR,
+		Cards.C_SCOUT,
+		Cards.C_HURT,
+		Cards.C_BARRIER
 	]
 	for index: int in conditions.size():
 		assert_int(conditions[index]).is_equal(index + 1)
@@ -32,7 +36,9 @@ func test_card_ids_match_the_literals_of_the_sim_loop() -> void:
 		Cards.A_FOLLOW_B,
 		Cards.A_FOLLOW_C,
 		Cards.A_ATTACK,
-		Cards.A_FLEE
+		Cards.A_FLEE,
+		Cards.A_DIG,
+		Cards.A_BRIDGE
 	]
 	for index: int in actions.size():
 		assert_int(actions[index]).is_equal(20 + index)
@@ -40,7 +46,7 @@ func test_card_ids_match_the_literals_of_the_sim_loop() -> void:
 
 
 func test_kinds_keys_and_channels() -> void:
-	assert_int(Cards.all_ids().size()).is_equal(24)
+	assert_int(Cards.all_ids().size()).is_equal(30)
 	assert_bool(Cards.is_valid(Cards.NONE)).is_false()
 	assert_bool(Cards.is_valid(999)).is_false()
 	for card: int in Cards.all_ids():

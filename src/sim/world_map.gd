@@ -9,6 +9,15 @@ const CELLS: int = W * H
 const OPEN: int = 0
 const ROCK: int = 1
 const FLOODPLAIN: int = 2
+## Ants can dig a clay cell away.
+const CLAY: int = 3
+## Flowing water: one ant that joins the bridge makes one cell passable.
+const STREAM: int = 4
+const BRIDGE: int = 5
+## Strokes a clay cell takes.
+const CLAY_STROKES: int = 34
+## Cells between two bridges over the same stream.
+const BRIDGE_SPACING: int = 9
 ## Cells this close to the nest (in steps) count as "at the nest".
 const NEST_RADIUS: int = 2
 const SIGHT: int = 3
@@ -21,6 +30,12 @@ var food: PackedInt32Array = PackedInt32Array()
 ## Nearest food cell an ant standing here can see, -1 when none.
 var food_near: PackedInt32Array = PackedInt32Array()
 var food_total: int = 0
+## Nearest clay or stream cell an ant can see, -1 when none.
+var work_near: PackedInt32Array = PackedInt32Array()
+var has_work: bool = false
+## Goes up when clay is dug away or a bridge grows, the view repaints the ground then.
+var terrain_version: int = 0
+var dug: int = 0
 ## Goes up when any food cell changes, the view redraws the crumbs then.
 var food_version: int = 0
 var nest: Vector2i = Vector2i(48, 30)
@@ -38,8 +53,15 @@ var _dist_wet: PackedInt32Array = PackedInt32Array()
 var _angle_dry: PackedFloat32Array = PackedFloat32Array()
 var _angle_wet: PackedFloat32Array = PackedFloat32Array()
 var _has_floodplain: bool = false
+var _anchor_dry: PackedInt32Array = PackedInt32Array()
+var _strokes: Dictionary[int, int] = {}
+## Next cell of every unfinished bridge and the direction it grows in.
+var _bridge_heads: Dictionary[int, int] = {}
+## 1 where no bridge may start.
+var _closed: PackedByteArray = PackedByteArray()
 ## Cells in the order the last flood fill reached them, nearest to the nest first.
 var _last_order: PackedInt32Array = PackedInt32Array()
+var _last_anchor: PackedInt32Array = PackedInt32Array()
 
 
 func _init() -> void:
@@ -47,6 +69,9 @@ func _init() -> void:
 	food.resize(CELLS)
 	food_near.resize(CELLS)
 	food_near.fill(-1)
+	_closed.resize(CELLS)
+	work_near.resize(CELLS)
+	work_near.fill(-1)
 
 
 static func build(def: ScenarioDef, rng: SimRng) -> WorldMap:
@@ -54,6 +79,10 @@ static func build(def: ScenarioDef, rng: SimRng) -> WorldMap:
 	map.nest = def.nest
 	for rect: Rect2i in def.flood_rects:
 		map.fill_rect(rect, FLOODPLAIN)
+	for rect: Rect2i in def.stream_rects:
+		map.fill_rect(rect, STREAM)
+	for rect: Rect2i in def.clay_rects:
+		map.fill_rect(rect, CLAY)
 	for rect: Rect2i in def.rock_rects:
 		map.fill_rect(rect, ROCK)
 	for circle: Vector3i in def.rock_circles:
@@ -115,12 +144,20 @@ func finish() -> void:
 	_has_floodplain = false
 	for cell: int in CELLS:
 		var kind: int = terrain[cell]
-		_blocked_dry[cell] = 1 if kind == ROCK else 0
-		_blocked_wet[cell] = 1 if kind != OPEN else 0
+		_blocked_dry[cell] = 1 if kind == ROCK or kind == CLAY or kind == STREAM else 0
+		_blocked_wet[cell] = 1 if kind != OPEN and kind != BRIDGE else 0
 		if kind == FLOODPLAIN:
 			_has_floodplain = true
+	_find_ways()
+	set_flooded(flooded)
+	_find_work()
+	finish_food()
+
+
+func _find_ways() -> void:
 	_dist_dry = _distances(_blocked_dry)
 	_angle_dry = _angles(_blocked_dry, _dist_dry)
+	_anchor_dry = _last_anchor
 	if _has_floodplain:
 		_dist_wet = _distances(_blocked_wet)
 		_angle_wet = _angles(_blocked_wet, _dist_wet)
@@ -128,8 +165,151 @@ func finish() -> void:
 	else:
 		_dist_wet = _dist_dry
 		_angle_wet = _angle_dry
-	set_flooded(flooded)
-	finish_food()
+
+
+func _find_work() -> void:
+	work_near.fill(-1)
+	has_work = false
+	for cell: int in CELLS:
+		if terrain[cell] == CLAY or terrain[cell] == STREAM:
+			has_work = true
+			_stamp(work_near, cell)
+
+
+## One stroke at a clay cell. Returns true when the cell gave way.
+func dig(cell: int) -> bool:
+	if terrain[cell] != CLAY:
+		return false
+	var left: int = _strokes.get(cell, CLAY_STROKES) - 1
+	_strokes[cell] = left
+	if left > 0:
+		return false
+	dug += 1
+	_open(cell, OPEN)
+	return true
+
+
+## An ant lies down in a stream cell and carries the one beside it as well, so a bridge is
+## two cells wide. A bridge grows straight on from its end, and no second one starts close
+## to it. Returns false when there is nothing to build.
+func build_bridge(cell: int) -> bool:
+	if not _is_site(cell) or terrain[cell] != STREAM:
+		return false
+	var forward: int = _bridge_heads.get(cell, 0)
+	if forward == 0:
+		forward = _forward_from_shore(cell)
+		_close_stream_around(cell)
+	_bridge_heads.erase(cell)
+	_open(cell, BRIDGE)
+	var side: int = W if absi(forward) == 1 else 1
+	for beside: int in [cell + side, cell - side]:
+		if terrain[beside] == STREAM:
+			_open(beside, BRIDGE)
+			break
+	var next: int = cell + forward
+	if terrain[next] == STREAM:
+		_bridge_heads[next] = forward
+		_closed[next] = 0
+		_stamp(work_near, next)
+	return true
+
+
+## A stream cell offers no work while a bridge is being built or stands close by.
+func _is_site(cell: int) -> bool:
+	return terrain[cell] == CLAY or (terrain[cell] == STREAM and _closed[cell] == 0)
+
+
+func _forward_from_shore(cell: int) -> int:
+	var best: int = 1
+	var best_dist: int = FAR
+	for offset: int in [-1, 1, -W, W]:
+		if _dist_dry[cell + offset] < best_dist and terrain[cell + offset] != STREAM:
+			best_dist = _dist_dry[cell + offset]
+			best = -offset
+	return best
+
+
+func _close_stream_around(cell: int) -> void:
+	@warning_ignore("integer_division")
+	var cy: int = cell / W
+	var cx: int = cell % W
+	var reach: int = BRIDGE_SPACING + SIGHT
+	for y: int in range(maxi(cy - BRIDGE_SPACING, 0), mini(cy + BRIDGE_SPACING + 1, H)):
+		for x: int in range(maxi(cx - BRIDGE_SPACING, 0), mini(cx + BRIDGE_SPACING + 1, W)):
+			_closed[y * W + x] = 1
+	for y: int in range(maxi(cy - reach, 0), mini(cy + reach + 1, H)):
+		for x: int in range(maxi(cx - reach, 0), mini(cx + reach + 1, W)):
+			if work_near[y * W + x] >= 0:
+				work_near[y * W + x] = _nearest_work(x, y)
+
+
+## A blocked cell became passable: everything derived from the terrain follows.
+func _open(cell: int, kind: int) -> void:
+	terrain[cell] = kind
+	terrain_version += 1
+	_blocked_dry[cell] = 0
+	_blocked_wet[cell] = 0
+	@warning_ignore("integer_division")
+	var cy: int = cell / W
+	var cx: int = cell % W
+	for y: int in range(maxi(cy - SIGHT, 0), mini(cy + SIGHT + 1, H)):
+		for x: int in range(maxi(cx - SIGHT, 0), mini(cx + SIGHT + 1, W)):
+			if work_near[y * W + x] == cell:
+				work_near[y * W + x] = _nearest_work(x, y)
+	if _has_floodplain:
+		_find_ways()
+		set_flooded(flooded)
+	else:
+		_relax(cell)
+
+
+## Shorter ways home through a cell that just opened. Only the cells that get closer to
+## the nest are touched, so digging costs next to nothing.
+func _relax(cell: int) -> void:
+	var best: int = FAR
+	for offset: int in [-1, 1, -W, W]:
+		best = mini(best, _dist_dry[cell + offset])
+	if best >= FAR:
+		return
+	_dist_dry[cell] = best + 1
+	var queue: PackedInt32Array = [cell]
+	var head: int = 0
+	while head < queue.size():
+		var from: int = queue[head]
+		head += 1
+		var next_dist: int = _dist_dry[from] + 1
+		for offset: int in [-1, 1, -W, W]:
+			var other: int = from + offset
+			if _blocked_dry[other] == 0 and _dist_dry[other] > next_dist:
+				_dist_dry[other] = next_dist
+				queue.append(other)
+	for changed: int in queue:
+		var next: int = _best_step(changed, _blocked_dry, _dist_dry)
+		var far: int = _anchor_dry[next]
+		var anchor: int = far if _clear_line(changed, far, _blocked_dry) else next
+		_anchor_dry[changed] = anchor
+		_angle_dry[changed] = _angle_to(changed, anchor)
+
+
+func _angle_to(cell: int, anchor: int) -> float:
+	@warning_ignore("integer_division")
+	var dy: int = anchor / W - cell / W
+	return atan2(float(dy), float(anchor % W - cell % W))
+
+
+func _nearest_work(cx: int, cy: int) -> int:
+	var best: int = -1
+	var best_gap: int = FAR
+	for y: int in range(maxi(cy - SIGHT, 0), mini(cy + SIGHT + 1, H)):
+		for x: int in range(maxi(cx - SIGHT, 0), mini(cx + SIGHT + 1, W)):
+			var cell: int = y * W + x
+			if not _is_site(cell):
+				continue
+			var gap: int = (x - cx) * (x - cx) + (y - cy) * (y - cy)
+			if gap < best_gap:
+				best_gap = gap
+				best = cell
+	return best
 
 
 ## Rebuilds what ants see of the food after piles were added by hand.
@@ -137,7 +317,7 @@ func finish_food() -> void:
 	food_near.fill(-1)
 	for cell: int in CELLS:
 		if food[cell] > 0:
-			_stamp_food(cell)
+			_stamp(food_near, cell)
 	food_version += 1
 
 
@@ -187,7 +367,7 @@ func add_food(cell: int) -> void:
 	food_total += 1
 	food_version += 1
 	if food[cell] == 1:
-		_stamp_food(cell)
+		_stamp(food_near, cell)
 
 
 func _scatter_pebbles(def: ScenarioDef, rng: SimRng) -> void:
@@ -264,9 +444,8 @@ func _angles(walls: PackedByteArray, dist: PackedInt32Array) -> PackedFloat32Arr
 			var next: int = _best_step(cell, walls, dist)
 			anchor[cell] = anchor[next] if _clear_line(cell, anchor[next], walls) else next
 	for cell: int in CELLS:
-		@warning_ignore("integer_division")
-		var dy: int = anchor[cell] / W - cell / W
-		angles[cell] = atan2(float(dy), float(anchor[cell] % W - cell % W))
+		angles[cell] = _angle_to(cell, anchor[cell])
+	_last_anchor = anchor
 	return angles
 
 
@@ -334,16 +513,17 @@ func _patch_wet_angles() -> void:
 			_angle_wet[cell] = angle
 
 
-func _stamp_food(food_cell: int) -> void:
+## Tells every cell in sight of source_cell that it is there, unless something is closer.
+func _stamp(near: PackedInt32Array, source_cell: int) -> void:
 	@warning_ignore("integer_division")
-	var fy: int = food_cell / W
-	var fx: int = food_cell % W
+	var fy: int = source_cell / W
+	var fx: int = source_cell % W
 	for y: int in range(maxi(fy - SIGHT, 0), mini(fy + SIGHT + 1, H)):
 		for x: int in range(maxi(fx - SIGHT, 0), mini(fx + SIGHT + 1, W)):
 			var cell: int = y * W + x
-			var seen: int = food_near[cell]
-			if seen < 0 or _gap(cell, food_cell) < _gap(cell, seen):
-				food_near[cell] = food_cell
+			var seen: int = near[cell]
+			if seen < 0 or _gap(cell, source_cell) < _gap(cell, seen):
+				near[cell] = source_cell
 
 
 func _forget_food(food_cell: int) -> void:

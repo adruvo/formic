@@ -1,40 +1,79 @@
 extends SceneTree
-## Headless tuning helper: plays every scenario with its starting board and with the
-## reference solution and prints the result, then times the ant loop with 2000 ants.
+## Headless tuning helper: plays every scenario with its starting board, with the plain
+## forager that every player knows after chapter 2 (it should not be enough any more), with
+## the reference solution and with the lean one, then times the ant loop with 2000 ants.
 ## Run: tools\sim_probe.cmd            (all scenarios and the bench)
-##      tools\sim_probe.cmd storm      (one scenario)   tools\sim_probe.cmd bench
+##      tools\sim_probe.cmd storm      (one scenario, or several: storm,frost)
+##      tools\sim_probe.cmd bench
+
+const SEEDS: PackedInt32Array = [5, 9, 23]
+
+var _defs: Array[ScenarioDef] = []
+var _boards: Array[RuleSet] = []
+var _names: PackedStringArray = PackedStringArray()
+var _lines: PackedStringArray = PackedStringArray()
 
 
 func _process(_delta: float) -> bool:
-	var only: String = ""
+	var only: PackedStringArray = PackedStringArray()
 	for raw: String in OS.get_cmdline_user_args():
-		only = raw
+		only = raw.split(",", false)
 	for def: ScenarioDef in Scenarios.all():
-		if not only.is_empty() and not only.contains(def.id):
-			continue
-		for solved: bool in [false, true]:
-			var rules: RuleSet = def.solved_rules() if solved else def.starting_rules()
-			var line: String = "%-10s %-8s" % [def.id, "solved" if solved else "start"]
-			for seed_value: int in [def.seed_value, 5, 9]:
-				var sim: ColonySim = ColonySim.new(def, rules, seed_value)
-				while sim.outcome == ColonySim.Outcome.RUNNING:
-					sim.step()
-				line += (
-					" | %s t=%3d stock=%3d dead=%3d kills=%d ants=%3d"
-					% [
-						"WON " if sim.outcome == ColonySim.Outcome.WON else "LOST",
-						int(sim.seconds()),
-						sim.stock,
-						sim.deaths,
-						sim.kills,
-						sim.alive_count
-					]
-				)
-			print(line)
-	if only.is_empty() or only == "bench":
+		if only.is_empty() or only.has(def.id):
+			_add(def, "start", def.starting_rules())
+			var plain: RuleSet = def.starting_rules()
+			var known: PackedInt32Array = RuleLists.forager(0, true)
+			if def.uses_soldiers:
+				known += RuleLists.guard()
+			plain.apply_shared(_list_board(known), def.cards, RuleSet.CASTES)
+			_add(def, "plain", plain)
+			_add(def, "solved", def.solved_rules())
+			if not def.spare.is_empty():
+				_add(def, "lean", def.lean_rules())
+	_lines.resize(_defs.size())
+	# All threads but two: other programs want to run as well.
+	var workers: int = maxi(OS.get_processor_count() - 8, 2)
+	var group: int = WorkerThreadPool.add_group_task(_play, _defs.size(), workers)
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	print("\n".join(_lines))
+	if only.is_empty() or only.has("bench"):
 		_bench()
 	quit(0)
 	return true
+
+
+func _list_board(list: PackedInt32Array) -> RuleSet:
+	var rules: RuleSet = RuleSet.new()
+	rules.apply_list(list, false)
+	return rules
+
+
+func _add(def: ScenarioDef, label: String, rules: RuleSet) -> void:
+	_defs.append(def)
+	_boards.append(rules)
+	_names.append(label)
+
+
+func _play(index: int) -> void:
+	var def: ScenarioDef = _defs[index]
+	var line: String = "%-11s %-6s %2dc" % [def.id, _names[index], _boards[index].card_count()]
+	for seed_value: int in SEEDS:
+		var sim: ColonySim = ColonySim.new(def, _boards[index].copy(), seed_value)
+		while sim.outcome == ColonySim.Outcome.RUNNING:
+			sim.step()
+		line += (
+			" | %s %3ds st%3d dead%3d br%2d k%2d a%3d"
+			% [
+				"WON " if sim.outcome == ColonySim.Outcome.WON else "lost",
+				int(sim.seconds()),
+				sim.stock,
+				sim.deaths,
+				sim.bridged,
+				sim.kills,
+				sim.alive_count
+			]
+		)
+	_lines[index] = line
 
 
 func _bench() -> void:

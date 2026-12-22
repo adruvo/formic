@@ -116,7 +116,7 @@ func update_numbers(sim: ColonySim) -> void:
 		parts.append(tr("HUD_LOSSES").format({"count": sim.deaths, "limit": def.max_deaths}))
 	if def.goal_kills > 0:
 		parts.append(tr("HUD_KILLS").format({"count": sim.kills, "goal": def.goal_kills}))
-	var to_flood: int = sim.seconds_to_flood()
+	var to_flood: int = sim.seconds_to_weather()
 	if sim.map.flooded:
 		parts.append(tr("HUD_FLOOD"))
 	elif to_flood >= 0:

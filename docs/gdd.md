@@ -22,11 +22,14 @@ A rule is `WHEN condition AND condition THEN action (+ trail)`.
 - One optional marker slot: lay trail A, B or C while doing the action.
 - Six rules per caste. First match from the top wins. Rules can be moved up.
 - Some slots are locked by the scenario (the part that is already taught).
+- Some scenarios limit how many cards the board holds at all (Eight Cards).
 
-Conditions (12): Has food, No food, Sees food, At nest, Smells A / B / C, Sees foe, Hungry,
-1 in 4 (a per-ant mood that changes every few seconds), Low stock, Storm.
+Conditions (16): Has food, No food, Sees food, At nest, Smells A / B / C, Sees foe, Hungry,
+1 in 4 (a per-ant mood that changes every few seconds), Low stock, Bad sky (storm or frost is
+coming or here), Far out (a long way from the nest), Scout (every third ant, for life), Hurt
+(half the strength gone), Barrier (next to clay or water that can be worked on).
 
-Actions (9): Wander, Grab, Drop, Go home, Follow A / B / C, Attack, Flee.
+Actions (11): Wander, Grab, Drop, Go home, Follow A / B / C, Attack, Flee, Dig, Bridge.
 
 Markers (3): Trail A (teal), Trail B (pink), Trail C (amber).
 
@@ -55,40 +58,99 @@ off the board.
 
 ## World
 
-A 96 x 60 grid of soil seen from above: rocks, a nest, food piles (some regrow), a river
-bed that floods on a timer. Enemies: beetles (strong, patrol one spot) and raiders (weak,
-walk to the nest and steal food). Workers die fast, soldiers bite hard. With hunger on, ants
-far from home starve unless a rule sends them back to eat. The nest raises new ants from
-stock in scenarios that allow it.
+A 96 x 60 grid of soil seen from above: rocks, a nest, food piles (some regrow). With hunger
+on, ants far from home starve unless a rule sends them back to eat. The nest raises new ants
+from stock in scenarios that allow it. Ants close to the nest heal slowly.
+
+Barriers are worked on by the ants themselves:
+
+- Clay: an ant with the Dig card gnaws through the nearest clay. A tunnel stays open.
+- Water: an ant with the Bridge card lies down in the stream and becomes a stone of a living
+  bridge two ants wide. It never comes back and counts as lost. About ten ants span a stream.
+
+Weather comes on a timer and warns seven seconds ahead (card: Bad sky):
+
+- Storm: the river bed floods and drowns everybody in it.
+- Frost: everybody farther than five cells from the nest may freeze every second.
+
+Rivals:
+
+| Rival | Behavior | The answer |
+|-------|----------|------------|
+| Beetle | patrols one spot, strong | soldiers, guided by trail B |
+| Raider | walks to the nest and steals food | guards near the nest |
+| Stag beetle | marches on the nest, heavy armor | many soldiers, hurt ones go home |
+| Spider | hunts what comes near, one bite kills a worker | workers flee, soldiers in a group |
+| Antlion | sits in its pit, cannot be worn down | walk around it |
+| Red nest | sends raiders until it is torn down | lead the soldiers there and keep them there |
 
 ## Scenarios
 
-Each has a food goal (sometimes a kill goal), a time limit, sometimes a limit of lost ants,
-and three stars: goal reached, par time, par card count. One star gives one royal jelly.
+### What the player does
 
-Every scenario adds exactly one idea to a board that is already filled as far as it was
-taught before. Only the last one starts empty.
+Teaching a card needs a filled board, inventing needs an empty one. So only the first chapter
+fills gaps. From "Empty Board" on (scenario 8) the board starts empty in almost every
+scenario, all cards learned so far are in the tray, and the map asks a question instead of a
+slot. To keep the empty board from being tedious, "My last board" lays out the program of the
+last scenario with one press.
 
-| # | Scenario | The one new idea | The player adds | Ground |
-|---|----------|------------------|-----------------|--------|
-| 1 | First Crumbs | a card in a slot | Wander | loam |
-| 2 | Homeward | WHEN: a condition | Has food -> Go home | autumn |
-| 3 | The Highway | laying a trail | Trail A | sand |
-| 4 | Follow Your Nose | using a trail | Smells A -> Follow A | moss |
-| 5 | Order Matters | first match wins | no card, moves rules up | dusk |
-| 6 | Two Ifs | AND: a second condition | No food, At nest | sand |
-| 7 | Your Own Road | three rules together | home, follow, wander | loam |
-| 8 | Beetle Road | a second caste | soldiers: Sees foe -> Attack | autumn |
-| 9 | Restless Meadow | a share of the ants | 1 in 4 -> Wander | moss |
-| 10 | Alarm! | one caste signals the other | Sees foe -> Flee + Trail B | dusk |
-| 11 | The Long Haul | looking after the ants | Hungry -> Go home | sand |
-| 12 | Storm Season | reacting to the world | Storm -> Go home | river |
-| 13 | From Scratch | nothing new: the exam | the whole forager | dusk |
+Three things keep solutions open:
 
-The starting board always loses and a reference solution always wins (checked by a test).
-First win is expected inside two minutes: the first scenario needs one card, and a ghost
-hand shows where it goes. Solved boards need about 27 minutes of colony time in total at
-1x; with reading, thinking and a few losses the arc is meant to fill 30 minutes or more.
+- New cards come one or two at a time and change what the old ones are good for. Trail B is a
+  way home in Breadcrumbs, an alarm in Alarm! and a road to the enemy in The Red Nest.
+- Every scenario has at least two known winning programs of different size (reference and
+  lean). Where the reference wins by speed, the lean one wins with fewer cards.
+- The plain forager with plain guards, the program of the first hour, still passes Beetle Road and
+  sometimes four others; the other 13 scenarios from chapter 3 on beat it on every seed.
+
+### The campaign
+
+| # | Scenario | Chapter and ground | The question | New cards |
+|---|----------|--------------------|--------------|-----------|
+| 1 | First Crumbs | 1 Leaf Litter | what is a rule | Wander |
+| 2 | Homeward | 1 | WHEN: a condition | Has food, Go home |
+| 3 | The Highway | 1 | laying a trail | Trail A |
+| 4 | Follow Your Nose | 1 | using a trail | Smells A, Follow A |
+| 5 | Order Matters | 1 | first match wins | - |
+| 6 | Two Ifs | 2 Moss Meadow | two conditions must both hold | No food, At nest, Drop |
+| 7 | Your Own Road | 2 | three rules together | - |
+| 8 | Empty Board | 2 | the whole forager from nothing | Grab |
+| 9 | Eight Cards | 2 | which cards can go, when only eight fit | Sees food |
+| 10 | Breadcrumbs | 2 | get home without a Go home card | trail B |
+| 11 | Beetle Road | 3 Dark Wood | a second caste | Sees foe, Attack |
+| 12 | Alarm! | 3 | one caste signals the other | Flee |
+| 13 | Stag Party | 3 | an enemy stronger than one soldier | Hurt |
+| 14 | The Web | 3 | two hunters in a gap, few losses | - |
+| 15 | The Long Haul | 4 Dry Bank | ants that must eat | Hungry |
+| 16 | Sand Traps | 4 | a danger nobody can fight | - |
+| 17 | Short Leash | 4 | stay close | Far out |
+| 18 | A Few Brave Ants | 4 | not everybody has to search | Scout, 1 in 4 |
+| 19 | Behind the Wall | 5 Clay and Water | the map can be changed | Barrier, Dig |
+| 20 | Living Bridge | 5 | a way that costs ants | Bridge |
+| 21 | Storm Season | 5 | get out in time | Bad sky |
+| 22 | Water and Clay | 5 | six rules for eight jobs | - |
+| 23 | First Frost | 6 First Frost | home before the frost | - |
+| 24 | Winter Larder | 6 | frost and hunger together | - |
+| 25 | The Red Nest | 6 | attack a base | - |
+| 26 | Siege | 7 The Hollow | soldiers that dig | - |
+| 27 | The Long Night | 7 | frost, spiders and raiders, two castes | - |
+| 28 | The Red Queen | 7 | everything: bridge, wall, two red nests | - |
+
+The Red Queen is the end of the campaign. After it the ending plays: the grown colony at
+work in the morning, three sentences, the stars and leaves of the campaign, and the credits.
+
+The starting board always loses and a reference solution always wins on three seeds (checked
+by a test for every scenario). First win is expected inside two minutes: the first scenario
+needs one card, and a ghost hand shows where it goes.
+
+### Goals that invite another try
+
+A win gives up to three stars: the goal, the par time, the par card count. Scenarios with
+danger have one more goal, the leaf: win with next to no lost ants (`par_losses`; ants in a
+bridge count). Fast programs send everybody, careful ones do not, so the leaf and the time
+star often ask for different boards. Stars and leaves are collected over all wins, and each
+gives one royal jelly. The result shows time, cards and losses beside par, the own best and
+what is known to work.
 
 ### Help
 
@@ -96,6 +158,9 @@ hand shows where it goes. Solved boards need about 27 minutes of colony time in 
 shows it in three levels: a nudge in words, the marked slot, and the card with a ghost hand.
 It climbs when the player asks (Hint button, H, right stick click), after 40 seconds of a
 running colony without progress, and after a loss. A finished step resets it to the nudge.
+On a board that starts empty (from Empty Board on) it stays quiet until the player asks,
+because another program than the known one may be on its way; a click on "My last board" lays out
+the cards of the scenario before.
 When all rules are there in the wrong order it points at the arrow that moves one up.
 
 ### Why did it fail
@@ -109,15 +174,16 @@ which stays bright, with the next open step in words and the hint hand on the sl
 
 A win names one next goal: the par time, the par card count, or, with all three stars, the
 smallest card count that is known to work (`ScenarioDef.spare`, played by the balance test).
-Nine scenarios have such a lean program. Example: in "Two Ifs" the reference solution has 12
+Most scenarios have such a lean program. Example: in "Two Ifs" the reference solution has 12
 cards, 11 are enough.
 
 Sandbox: all cards, both castes, beetles, a growing colony up to 2000 ants, no goal.
 
 ## Meta
 
-- Colony map: pictures of the painted maps; scenarios open one after another, stars and the best card count are shown.
-- Hatchery: royal jelly buys the sandbox (4) and ant colors (2 to 3). Fixed prices, no
+- Colony map: one page per chapter with the painted maps along an ant trail; scenarios open one
+  after another, stars, the leaf and the best card count are shown.
+- Hatchery: royal jelly buys the sandbox (4) and ant colors (2 to 12). Fixed prices, no
   randomness, no real money.
 - Fewest cards leaderboard per scenario through `Platform.backend`.
 - Colony codes: the Share button turns a program into a text like
@@ -128,8 +194,8 @@ Sandbox: all cards, both castes, beetles, a growing colony up to 2000 ants, no g
 ## Look and sound
 
 The ground is painted once per map: soil grain, moss, roots, twigs, leaf litter, pebbles,
-grass, mushrooms and a nest mound, in six palettes (`Biome`: loam, moss, autumn, sand, river,
-dusk). Light drifts over it as if through leaves. Ants are cream with a dark rim and slightly
+grass, mushrooms and a nest mound, in eight palettes (`Biome`: loam, moss, autumn, sand, river,
+dusk, frost, hollow). Light drifts over it as if through leaves. Ants are cream with a dark rim and slightly
 different shades, so they stay readable on every ground and inside a crowd.
 
 Crowds: ants keep to the right, walk around each other and spread further sideways the more
@@ -139,7 +205,10 @@ the entrance, which glows while food comes in. The camera zooms (wheel, triggers
 + and - buttons) and pans (drag, W A S D, right stick, two fingers).
 
 Cards are cream tiles with a colored top edge per kind (blue conditions, orange actions,
-trail colors for markers), hand drawn icons in code, snap and wobble on placing. Display font
+trail colors for markers), icons drawn in code. They are things: a thick tile that rises under
+the pointer, hangs and swings while it is carried, flies when it is placed with a click, and is
+pressed into its recess with a wooden knock. The rule that runs lights its number, sparks run
+along its arrow, and the picked ant carries a bubble with the same number. Display font
 Grandstander, body font Outfit.
 
 All sounds are synthesized in layers: a bed of soil rumble and crickets, footsteps that grow
@@ -152,6 +221,6 @@ settings are respected.
 ## Business model
 
 Premium on Steam with a free demo; on mobile free to try with one unlock. The demo holds
-the thirteen scenarios and ends with a wishlist screen; the sandbox tile leads there too. The
-full game is planned with 30+ scenarios, two more castes (nurse, digger) and digging.
-No paid random rewards, no consumables.
+the first two chapters (ten scenarios) and ends with a thank you screen, which has a wishlist
+button once the game has a store page; the other chapters and
+the sandbox tile lead there too. No paid random rewards, no consumables.

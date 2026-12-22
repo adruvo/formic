@@ -71,9 +71,11 @@ static func draw(canvas: CanvasItem, card: int, center: Vector2, size: float, in
 				canvas.draw_circle(center + pip * u, u * 0.12, ink, true, -1.0, true)
 		Cards.C_STOCK_LOW:
 			canvas.draw_rect(
-				Rect2(center + Vector2(-0.45, -0.65) * u, Vector2(0.9, 1.3) * u), ink, false, 4.0
+				Rect2(center + Vector2(-0.45, -0.92) * u, Vector2(0.9, 1.2) * u), ink, false, 4.0
 			)
-			canvas.draw_rect(Rect2(center + Vector2(-0.33, 0.3) * u, Vector2(0.66, 0.25) * u), food)
+			canvas.draw_rect(
+				Rect2(center + Vector2(-0.33, -0.08) * u, Vector2(0.66, 0.25) * u), food
+			)
 		Cards.C_STORM:
 			canvas.draw_circle(center + Vector2(-0.25, -0.25) * u, u * 0.35, ink, true, -1.0, true)
 			canvas.draw_circle(center + Vector2(0.25, -0.3) * u, u * 0.42, ink, true, -1.0, true)
@@ -88,6 +90,8 @@ static func draw(canvas: CanvasItem, card: int, center: Vector2, size: float, in
 			]:
 				bolt.append(center + point * u)
 			canvas.draw_colored_polygon(bolt, Color("d99a00"))
+		Cards.C_FAR, Cards.C_SCOUT, Cards.C_HURT, Cards.C_BARRIER, Cards.A_DIG, Cards.A_BRIDGE:
+			_later_card(canvas, card, center, u, ink)
 		Cards.A_WANDER:
 			var path: PackedVector2Array = PackedVector2Array()
 			for step: int in 9:
@@ -135,6 +139,52 @@ static func draw(canvas: CanvasItem, card: int, center: Vector2, size: float, in
 				canvas.draw_circle(
 					center + Vector2(-0.6 + float(dot) * 0.6, 0.85) * u, u * 0.09, accent
 				)
+
+
+## Cards of chapters 4 to 7.
+static func _later_card(
+	canvas: CanvasItem, card: int, center: Vector2, u: float, ink: Color
+) -> void:
+	var clay: Color = Color("a5552c")
+	var water: Color = Color("2f86b8")
+	match card:
+		Cards.C_FAR:
+			_nest(canvas, center + Vector2(-0.72, 0.5) * u, u * 0.42, ink)
+			for dot: int in 3:
+				var at: Vector2 = center + Vector2(-0.2 + float(dot) * 0.24, 0.26 - 0.2 * dot) * u
+				canvas.draw_circle(at, u * 0.07, ink, true, -1.0, true)
+			ant(canvas, center + Vector2(0.72, -0.5) * u, u * 0.38, ink)
+		Cards.C_SCOUT:
+			ant(canvas, center + Vector2(-0.15, 0.3) * u, u * 0.55, ink)
+			var flag: PackedVector2Array = PackedVector2Array()
+			for point: Vector2 in [Vector2(0.4, -0.95), Vector2(1.0, -0.7), Vector2(0.4, -0.4)]:
+				flag.append(center + point * u)
+			_line(canvas, center, u, Vector2(0.4, -0.95), Vector2(0.4, 0.2), ink)
+			canvas.draw_colored_polygon(flag, Color("d9463d"))
+		Cards.C_HURT:
+			ant(canvas, center + Vector2(-0.1, 0.25) * u, u * 0.6, ink)
+			var red: Color = Color("d9463d")
+			_line(canvas, center, u, Vector2(0.3, -0.6), Vector2(0.9, -0.6), red, u * 0.24)
+			_line(canvas, center, u, Vector2(0.6, -0.9), Vector2(0.6, -0.3), red, u * 0.24)
+		Cards.C_BARRIER:
+			for row: int in 3:
+				for column: int in 2:
+					var shift: float = 0.0 if row % 2 == 0 else -0.28
+					var corner: Vector2 = Vector2(-0.5 + column * 0.54 + shift, -0.98 + row * 0.4)
+					canvas.draw_rect(Rect2(center + corner * u, Vector2(0.48, 0.33) * u), clay)
+			_line(canvas, center, u, Vector2(-0.95, 0.4), Vector2(0.95, 0.4), water, 5.0)
+		Cards.A_DIG:
+			canvas.draw_circle(center + Vector2(0.45, 0.1) * u, u * 0.6, clay, true, -1.0, true)
+			canvas.draw_circle(
+				center + Vector2(0.12, 0.1) * u, u * 0.36, Palette.CARD_FACE, true, -1.0, true
+			)
+			ant(canvas, center + Vector2(-0.35, 0.1) * u, u * 0.5, ink)
+		Cards.A_BRIDGE:
+			for wave: int in 3:
+				var from: Vector2 = center + Vector2(-0.6 + float(wave) * 0.6, 0.12) * u
+				canvas.draw_arc(from, u * 0.32, PI * 0.1, PI * 0.9, 10, water, 4.5, true)
+			ant(canvas, center + Vector2(-0.42, -0.35) * u, u * 0.44, ink)
+			ant(canvas, center + Vector2(0.52, -0.35) * u, u * 0.44, ink)
 
 
 static func _line(

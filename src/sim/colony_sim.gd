@@ -15,7 +15,7 @@ extends RefCounted
 
 enum Outcome { RUNNING, WON, LOST }
 enum LoseReason { NONE, TIME, EXTINCT, LOSSES }
-enum DeathCause { BITTEN, STARVED, DROWNED }
+enum DeathCause { BITTEN, STARVED, DROWNED, FROZEN }
 
 const TICKS_PER_SECOND: int = 60
 const PHASES: int = 4
@@ -36,6 +36,9 @@ const EVENT_HATCH: int = 5
 const EVENT_STOLEN: int = 6
 const EVENT_FLOOD: int = 7
 const EVENT_ENEMY_ARRIVED: int = 8
+const EVENT_DUG: int = 9
+const EVENT_BRIDGE: int = 10
+const EVENT_FROST: int = 11
 
 var def: ScenarioDef
 var map: WorldMap
@@ -50,7 +53,9 @@ var stock: int = 0
 var delivered: int = 0
 var deaths: int = 0
 ## Deaths by DeathCause.
-var deaths_by: PackedInt32Array = [0, 0, 0]
+var deaths_by: PackedInt32Array = [0, 0, 0, 0]
+## Ants that lie in a bridge. They live, but they never walk again.
+var bridged: int = 0
 ## Food picked up, and food put down again outside the nest.
 var picked: int = 0
 var dropped: int = 0
@@ -60,6 +65,8 @@ var hatched: int = 0
 var alive_count: int = 0
 ## True from the warning before a flood until the water is gone again.
 var storm: bool = false
+## True while a cold snap kills ants outside.
+var freezing: bool = false
 var spawn_per_tick: int = 1
 
 ## Ant slots in use (dead ants keep their slot until it is reused).
@@ -108,7 +115,7 @@ func _init(scenario: ScenarioDef, rule_set: RuleSet, seed_override: int = -1) ->
 	_rng = rng
 	map = WorldMap.build(scenario, rng)
 	field = PheromoneField.new(WorldMap.W, WorldMap.H)
-	enemies = EnemySwarm.new(scenario.enemies, rng.next_int())
+	enemies = EnemySwarm.new(scenario.enemies, rng.next_int(), scenario.hill_seconds)
 	random_state = (rng.next_int() & 0x7fffffff) | 1
 	stock = scenario.start_stock
 	capacity = maxi(scenario.max_ants, scenario.workers + scenario.soldiers)
@@ -145,12 +152,17 @@ func food_goal_progress() -> float:
 	return clampf(float(stock) / float(def.goal_food), 0.0, 1.0)
 
 
-## Seconds until the next flood starts, -1 when it never rains or it is raining now.
-func seconds_to_flood() -> int:
-	if def.flood_period <= 0 or map.flooded:
+## Ants the colony paid with, for the leaf: dead ones and those in a bridge.
+func losses() -> int:
+	return deaths + bridged
+
+
+## Seconds until the next flood or frost, -1 when there is none or it is here now.
+func seconds_to_weather() -> int:
+	var period: int = def.weather_period() * TICKS_PER_SECOND
+	if period <= 0 or map.flooded or freezing:
 		return -1
-	var period: int = def.flood_period * TICKS_PER_SECOND
-	var start: int = (def.flood_period - def.flood_duration) * TICKS_PER_SECOND
+	var start: int = period - def.weather_duration() * TICKS_PER_SECOND
 	@warning_ignore("integer_division")
 	return maxi((start - tick % period) / TICKS_PER_SECOND, 0)
 
@@ -196,7 +208,7 @@ func take_events() -> PackedFloat32Array:
 
 ## Number that changes when anything about the run differs. For determinism tests.
 func state_hash() -> int:
-	var parts: Array = [tick, stock, delivered, deaths, kills, alive_count, random_state]
+	var parts: Array = [tick, stock, delivered, deaths, kills, alive_count, random_state, bridged]
 	parts.append(x.to_byte_array())
 	parts.append(y.to_byte_array())
 	parts.append(carrying)
@@ -283,12 +295,17 @@ func _hatch_queued() -> void:
 
 
 func _update_weather() -> void:
-	if def.flood_period <= 0:
+	var period: int = def.weather_period() * TICKS_PER_SECOND
+	if period <= 0:
 		return
-	var period: int = def.flood_period * TICKS_PER_SECOND
-	var start: int = (def.flood_period - def.flood_duration) * TICKS_PER_SECOND
+	var start: int = period - def.weather_duration() * TICKS_PER_SECOND
 	var at: int = tick % period
 	storm = at >= start - STORM_WARNING_SECONDS * TICKS_PER_SECOND
+	if def.flood_period <= 0:
+		if at >= start and not freezing:
+			add_event(EVENT_FROST, float(map.nest.x), float(map.nest.y))
+		freezing = at >= start
+		return
 	map.set_storm(storm)
 	if not map.set_flooded(at >= start):
 		return
@@ -303,13 +320,33 @@ func _update_weather() -> void:
 			kill_ant(index, DeathCause.DROWNED)
 
 
-func kill_ant(index: int, cause: DeathCause) -> void:
+## The ant lies down in the water and stays there: one passable cell for one ant.
+func join_bridge(index: int, cell: int) -> void:
+	if not map.build_bridge(cell):
+		return
+	_remove(index)
+	bridged += 1
+	@warning_ignore("integer_division")
+	var row: int = cell / WorldMap.W
+	add_event(EVENT_BRIDGE, float(cell % WorldMap.W) + 0.5, float(row) + 0.5)
+
+
+func count_kill(enemy: int) -> void:
+	kills += 1
+	add_event(EVENT_ENEMY_DIED, enemies.x[enemy], enemies.y[enemy])
+
+
+func _remove(index: int) -> void:
 	alive[index] = 0
 	crowd[int(y[index]) * WorldMap.W + int(x[index])] -= 1
-	deaths_by[cause] += 1
 	alive_count -= 1
-	deaths += 1
 	_free.append(index)
+
+
+func kill_ant(index: int, cause: DeathCause) -> void:
+	_remove(index)
+	deaths_by[cause] += 1
+	deaths += 1
 	add_event(EVENT_ANT_DIED, x[index], y[index])
 
 
@@ -337,7 +374,7 @@ func deliver(at_x: float, at_y: float) -> void:
 
 func _update_enemies() -> void:
 	var before: int = enemies.count
-	var taken: int = enemies.step(tick, map, stock)
+	var taken: int = enemies.step(tick, map, stock, crowd)
 	if enemies.count > before:
 		var last: int = enemies.count - 1
 		add_event(EVENT_ENEMY_ARRIVED, enemies.x[last], enemies.y[last])
@@ -362,7 +399,9 @@ func _regrow() -> void:
 func _check_outcome() -> void:
 	var food_done: bool = def.goal_food <= 0 or stock >= def.goal_food
 	var kills_done: bool = def.goal_kills <= 0 or kills >= def.goal_kills
-	if (def.goal_food > 0 or def.goal_kills > 0) and food_done and kills_done:
+	var hill_done: bool = not def.goal_hill or enemies.hills_left() == 0
+	var has_goal: bool = def.goal_food > 0 or def.goal_kills > 0 or def.goal_hill
+	if has_goal and food_done and kills_done and hill_done:
 		outcome = Outcome.WON
 	elif def.max_deaths > 0 and deaths > def.max_deaths:
 		lose_reason = LoseReason.LOSSES

@@ -46,7 +46,7 @@ static func pickup() -> Color:
 static func trail(channel: int) -> Color:
 	if color_safe:
 		return [Color("4cc9f0"), Color("f77f00"), Color("f4f1de")][clampi(channel, 0, 2)]
-	return [Color("35e6d2"), Color("ff5fa2"), Color("ffd447")][clampi(channel, 0, 2)]
+	return [Color("2fd8c6"), Color("f0609a"), Color("f2c03c")][clampi(channel, 0, 2)]
 
 
 static func card_condition() -> Color:
@@ -59,6 +59,8 @@ static func card_action() -> Color:
 
 ## Soldiers stand out from the workers: among the red ember ants they are the pale ones.
 static func soldier(skin_item: String) -> Color:
+	if skin_item == "skin_gold":
+		return Color("e4553a")
 	return ANT if skin_item == "skin_ember" else SOLDIER
 
 
@@ -71,4 +73,8 @@ static func skin(item: String) -> Color:
 			return Color("a6e36a")
 		"skin_frost":
 			return Color("9fe3ff")
+		"skin_night":
+			return Color("a99bff")
+		"skin_gold":
+			return Color("ffc21f")
 	return ANT

@@ -127,7 +127,7 @@ func test_game_session_walks_the_scenario_list() -> void:
 	GameSession.select("crumbs")
 	assert_str(GameSession.current().id).is_equal("crumbs")
 	assert_str(GameSession.next().id).is_equal("homeward")
-	GameSession.select("scratch")
+	GameSession.select("queen")
 	assert_object(GameSession.next()).is_null()
 	GameSession.select(Scenarios.SANDBOX_ID)
 	assert_bool(GameSession.current().is_sandbox).is_true()
@@ -156,7 +156,7 @@ func test_score_gives_one_star_per_goal() -> void:
 
 func test_scenario_list_is_a_tutorial_arc() -> void:
 	var list: Array[ScenarioDef] = Scenarios.all()
-	assert_int(list.size()).is_equal(13)
+	assert_int(list.size()).is_equal(28)
 	var known: Dictionary[int, bool] = {}
 	for index: int in list.size():
 		var def: ScenarioDef = list[index]
@@ -186,7 +186,7 @@ func test_scenario_list_is_a_tutorial_arc() -> void:
 	assert_int(known.size()).is_greater_equal(12)
 	assert_object(Scenarios.by_id("nope")).is_null()
 	list.clear()
-	assert_int(Scenarios.all().size()).is_equal(13)
+	assert_int(Scenarios.all().size()).is_equal(28)
 
 
 func test_sandbox_and_menu_colony() -> void:
@@ -213,14 +213,14 @@ func test_scenario_texts_exist_in_both_languages() -> void:
 			if not def.is_sandbox:
 				var tutor: String = "TUTOR_" + def.id.to_upper()
 				assert_str(String(translation.get_message(tutor))).is_not_empty()
-				# The number in the brief is the number of the goal.
-				assert_str(String(translation.get_message(def.brief_key))).contains(
-					str(def.goal_food)
-				)
+				# The numbers in the brief are the numbers of the goal.
+				var brief: String = translation.get_message(def.brief_key)
+				assert_str(brief).contains("{goal}")
+				assert_str(brief.format(def.brief_values())).not_contains("{")
 				if def.max_deaths > 0:
-					assert_str(String(translation.get_message(def.brief_key))).contains(
-						str(def.max_deaths)
-					)
+					assert_str(brief).contains("{losses}")
+				if def.card_limit > 0:
+					assert_str(brief).contains("{cards}")
 		for item: String in ColonyProgress.SHOP:
 			assert_str(String(translation.get_message("SHOP_" + item.to_upper()))).is_not_empty()
 
@@ -230,3 +230,49 @@ func test_platform_writes_are_blocked_on_the_shared_test_app() -> void:
 	var ours: bool = GameConfig.STEAM_APP_ID != GameConfig.STEAM_TEST_APP_ID
 	assert_bool(GameConfig.may_write_platform("steam")).is_equal(ours)
 	assert_str(GameConfig.GAME_ID).is_equal("formic")
+
+
+func test_leaf_is_for_careful_wins() -> void:
+	var calm: ScenarioDef = Scenarios.by_id("crumbs")
+	var wild: ScenarioDef = Scenarios.by_id("alarm")
+	assert_bool(ScenarioScore.offers_leaf(calm)).is_false()
+	assert_bool(ScenarioScore.leaf(calm, true, 0)).is_false()
+	assert_bool(ScenarioScore.offers_leaf(wild)).is_true()
+	assert_bool(ScenarioScore.leaf(wild, true, wild.par_losses)).is_true()
+	assert_bool(ScenarioScore.leaf(wild, true, wild.par_losses + 1)).is_false()
+	assert_bool(ScenarioScore.leaf(wild, false, 0)).is_false()
+
+
+func test_leaf_pays_once_and_the_fewest_losses_stay() -> void:
+	var data: Dictionary = _fresh()
+	assert_int(ColonyProgress.best_losses(data, "alarm")).is_equal(-1)
+	assert_int(ColonyProgress.record_win(data, "alarm", 1, 20, 90, 12, false)).is_equal(1)
+	assert_int(ColonyProgress.record_win(data, "alarm", 1, 20, 90, 3, true)).is_equal(1)
+	assert_int(ColonyProgress.record_win(data, "alarm", 1, 20, 90, 7, true)).is_equal(0)
+	assert_int(ColonyProgress.best_losses(data, "alarm")).is_equal(3)
+	assert_bool(ColonyProgress.has_leaf(data, "alarm")).is_true()
+	assert_int(ColonyProgress.total_leaves(data)).is_equal(1)
+	assert_int(ColonyProgress.jelly(data)).is_equal(2)
+	assert_bool(ColonyProgress.is_finished(data)).is_false()
+	ColonyProgress.set_finished(data)
+	assert_bool(ColonyProgress.is_finished(data)).is_true()
+
+
+func test_chapters_hold_the_whole_campaign() -> void:
+	var total: int = 0
+	for chapter: int in Scenarios.CHAPTERS:
+		var list: Array[ScenarioDef] = Scenarios.of_chapter(chapter)
+		assert_int(list.size()).is_between(3, 5)
+		total += list.size()
+	assert_int(total).is_equal(Scenarios.all().size())
+	assert_int(CampaignEarly.crumbs().goal_food).is_equal(Scenarios.all()[0].goal_food)
+	assert_bool(CampaignMiddle.storm().hunger).is_false()
+	assert_bool(CampaignLate.queen().goal_hill).is_true()
+
+
+## Copying the program of the first hour does not carry a player through the later chapters.
+func test_later_boards_start_empty() -> void:
+	for def: ScenarioDef in Scenarios.all():
+		if def.index >= 7 and def.chapter < 3 or def.chapter >= 3:
+			var given: int = def.starting_rules().card_count()
+			assert_int(given).override_failure_message(def.id).is_less_equal(6)

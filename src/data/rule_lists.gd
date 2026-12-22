@@ -60,7 +60,6 @@ static func campaign_cards(extra: PackedInt32Array) -> PackedInt32Array:
 		Cards.C_SEES_FOOD,
 		Cards.C_AT_NEST,
 		Cards.C_SMELLS_A,
-		Cards.C_CHANCE,
 		Cards.A_WANDER,
 		Cards.A_GRAB,
 		Cards.A_DROP,
@@ -70,4 +69,41 @@ static func campaign_cards(extra: PackedInt32Array) -> PackedInt32Array:
 	]
 	list.append_array(extra)
 	list.sort()
+	return list
+
+
+## The cards of scenarios with soldiers: everything about enemies and the second trail.
+static func war_cards(extra: PackedInt32Array) -> PackedInt32Array:
+	var list: PackedInt32Array = [
+		Cards.C_SEES_ENEMY,
+		Cards.A_ATTACK,
+		Cards.A_FLEE,
+		Cards.C_SMELLS_B,
+		Cards.A_FOLLOW_B,
+		Cards.M_LAY_B,
+	]
+	return campaign_cards(list + extra)
+
+
+## Enemies that arrive in groups, every group from the next corner of the map.
+static func waves(kind: int, first: int, every: int, groups: int, size: int) -> Array[Vector4i]:
+	var corners: Array[Vector2i] = [
+		Vector2i(6, 6), Vector2i(88, 52), Vector2i(88, 6), Vector2i(6, 52)
+	]
+	var list: Array[Vector4i] = []
+	for group: int in groups:
+		var corner: Vector2i = corners[group % corners.size()]
+		for member: int in size:
+			list.append(Vector4i(first + group * every + member, kind, corner.x, corner.y))
+	return list
+
+
+## Enemies around the edge of the map, for places that ants should stay away from.
+static func ring(kind: int, count: int, reach: float) -> Array[Vector4i]:
+	var list: Array[Vector4i] = []
+	for index: int in count:
+		var angle: float = TAU * (float(index) + 0.5) / float(count)
+		var x: int = clampi(48 + roundi(cos(angle) * reach * 1.6), 7, 88)
+		var y: int = clampi(30 + roundi(sin(angle) * reach), 6, 53)
+		list.append(Vector4i(0, kind, x, y))
 	return list

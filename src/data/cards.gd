@@ -19,6 +19,10 @@ const C_HUNGRY: int = 9
 const C_CHANCE: int = 10
 const C_STOCK_LOW: int = 11
 const C_STORM: int = 12
+const C_FAR: int = 13
+const C_SCOUT: int = 14
+const C_HURT: int = 15
+const C_BARRIER: int = 16
 
 const A_WANDER: int = 20
 const A_GRAB: int = 21
@@ -29,6 +33,8 @@ const A_FOLLOW_B: int = 25
 const A_FOLLOW_C: int = 26
 const A_ATTACK: int = 27
 const A_FLEE: int = 28
+const A_DIG: int = 29
+const A_BRIDGE: int = 30
 
 const M_LAY_A: int = 40
 const M_LAY_B: int = 41
@@ -48,6 +54,10 @@ const KEYS: Dictionary[int, String] = {
 	C_CHANCE: "CHANCE",
 	C_STOCK_LOW: "STOCK_LOW",
 	C_STORM: "STORM",
+	C_FAR: "FAR",
+	C_SCOUT: "SCOUT",
+	C_HURT: "HURT",
+	C_BARRIER: "BARRIER",
 	A_WANDER: "WANDER",
 	A_GRAB: "GRAB",
 	A_DROP: "DROP",
@@ -57,6 +67,8 @@ const KEYS: Dictionary[int, String] = {
 	A_FOLLOW_C: "FOLLOW_C",
 	A_ATTACK: "ATTACK",
 	A_FLEE: "FLEE",
+	A_DIG: "DIG",
+	A_BRIDGE: "BRIDGE",
 	M_LAY_A: "LAY_A",
 	M_LAY_B: "LAY_B",
 	M_LAY_C: "LAY_C",

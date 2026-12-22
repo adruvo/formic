@@ -79,10 +79,10 @@ func test_deaths_are_explained_by_their_cause() -> void:
 	}
 	for id: String in expected:
 		var def: ScenarioDef = Scenarios.by_id(id)
-		var why: ColonyDiagnosis = _why(def, def.preset_locked + def.preset_free)
+		var why: ColonyDiagnosis = _why(def, RuleLists.forager(0, true))
 		assert_str(why.key).starts_with(expected[id])
 	var beetles: ScenarioDef = Scenarios.by_id("beetles")
-	var blind: ColonyDiagnosis = _why(beetles, beetles.preset_locked + beetles.preset_free)
+	var blind: ColonyDiagnosis = _why(beetles, RuleLists.forager(0, true))
 	assert_str(blind.key).is_equal("DIAG_NO_ATTACK")
 
 

@@ -8,7 +8,7 @@ extends RefCounted
 ## the program costs nothing. The table fills itself while the colony runs and is cleared
 ## when the player edits a card.
 
-const FACT_BITS: int = 12
+const FACT_BITS: int = 16
 const FACTS: int = 1 << FACT_BITS
 const UNKNOWN: int = 254
 const NO_RULE: int = 255
@@ -24,6 +24,10 @@ const FACT_HUNGRY: int = 256
 const FACT_CHANCE: int = 512
 const FACT_STOCK_LOW: int = 1024
 const FACT_STORM: int = 2048
+const FACT_FAR: int = 4096
+const FACT_SCOUT: int = 8192
+const FACT_HURT: int = 16384
+const FACT_BARRIER: int = 32768
 
 const SPEED: float = 0.3
 const WANDER_TURN: float = 0.9
@@ -41,6 +45,16 @@ const BITE_REACH_SQUARED: float = 2.6
 const ATTACK_REACH_SQUARED: float = 2.0
 const HUNGRY_BELOW: float = 0.35
 const EAT_BELOW: float = 0.55
+## Steps from the nest from which on an ant is far away.
+const FAR_FROM: int = 34
+## One ant in this many is born a scout and stays one.
+const SCOUT_EVERY: int = 3
+const DIG_REACH_SQUARED: float = 2.2
+const BRIDGE_REACH_SQUARED: float = 1.8
+## Steps from the nest that still give shelter from frost.
+const SHELTER: int = 5
+const FREEZE_CHANCE: float = 0.022
+const HEAL_CHANCE: float = 0.12
 const RANDOM_SCALE: float = 1.0 / 2147483648.0
 const DAMAGE: PackedInt32Array = [1, 3]
 
@@ -128,6 +142,12 @@ func run(sim: ColonySim, phase: int) -> void:
 	var enemy_grid: PackedInt32Array = enemies.grid
 	var enemy_x: PackedFloat32Array = enemies.x
 	var enemy_y: PackedFloat32Array = enemies.y
+	var enemy_girth: PackedFloat32Array = enemies.girth
+	var work_near: PackedInt32Array = map.work_near
+	var has_work: bool = map.has_work
+	var freezing: bool = sim.freezing
+	var hp: PackedByteArray = sim.hp
+	var max_hp: PackedInt32Array = ColonySim.MAX_HP
 	var hunger: bool = sim.def.hunger
 	var hunger_step: float = 1.0 / float(maxi(sim.def.energy_seconds, 1) * 15)
 	var common: int = 0
@@ -168,13 +188,14 @@ func run(sim: ColonySim, phase: int) -> void:
 				enemy_gap = enemy_dx * enemy_dx + enemy_dy * enemy_dy
 				if enemy_gap < SEE_ENEMY_SQUARED:
 					facts |= FACT_ENEMY
-				if enemy_gap < BITE_REACH_SQUARED:
+				if enemy_gap < BITE_REACH_SQUARED * enemy_girth[enemy]:
 					random = (random * 1103515245 + 12345) & 0x7fffffff
 					if float(random) * RANDOM_SCALE < EnemySwarm.BITE_CHANCE[enemies.kind[enemy]]:
-						if sim.hp[i] <= 1:
+						var bite: int = EnemySwarm.BITE[enemies.kind[enemy]]
+						if hp[i] <= bite:
 							sim.kill_ant(i, ColonySim.DeathCause.BITTEN)
 							continue
-						sim.hp[i] -= 1
+						hp[i] -= bite
 
 		if hunger:
 			var fuel: float = sim.energy[i] - hunger_step
@@ -188,12 +209,35 @@ func run(sim: ColonySim, phase: int) -> void:
 			if fuel < HUNGRY_BELOW:
 				facts |= FACT_HUNGRY
 
+		var home_steps: int = home_dist[cell]
+		if freezing and home_steps > SHELTER:
+			random = (random * 1103515245 + 12345) & 0x7fffffff
+			if float(random) * RANDOM_SCALE < FREEZE_CHANCE:
+				if hp[i] <= 1:
+					sim.kill_ant(i, ColonySim.DeathCause.FROZEN)
+					continue
+				hp[i] -= 1
+		var health: int = hp[i]
+		if health < max_hp[kind]:
+			if health * 2 <= max_hp[kind]:
+				facts |= FACT_HURT
+			if home_steps <= SHELTER:
+				random = (random * 1103515245 + 12345) & 0x7fffffff
+				if float(random) * RANDOM_SCALE < HEAL_CHANCE:
+					hp[i] = health + 1
+
 		var target: int = food_near[cell]
 		if target >= 0:
 			facts |= FACT_SEES_FOOD
-		var outside: bool = home_dist[cell] > 2
+		var outside: bool = home_steps > 2
 		if not outside:
 			facts |= FACT_AT_NEST
+		elif home_steps >= FAR_FROM:
+			facts |= FACT_FAR
+		if i % SCOUT_EVERY == 0:
+			facts |= FACT_SCOUT
+		if has_work and work_near[cell] >= 0:
+			facts |= FACT_BARRIER
 		if smells_a and scents[cell * 3] > smell_min:
 			facts |= FACT_SMELLS_A
 		if smells_bc:
@@ -241,8 +285,11 @@ func run(sim: ColonySim, phase: int) -> void:
 				scents[(int(ay + near_y + side_y) * w + int(ax + near_x - side_x)) * 3 + channel]
 				* (1.0 + lane[i] * pull)
 			)
-			if front >= left and front >= right:
-				angle += roll * (0.25 if front > smell_min else WANDER_TURN)
+			if front < smell_min and left < smell_min and right < smell_min:
+				# Nothing to follow (old traces do not count): the ant looks around.
+				angle += roll * WANDER_TURN
+			elif front >= left and front >= right:
+				angle += roll * 0.25
 			elif left > right:
 				angle -= FOLLOW_TURN + roll * 0.2
 			else:
@@ -284,12 +331,11 @@ func run(sim: ColonySim, phase: int) -> void:
 					sim.dropped += 1
 					map.add_food(cell)
 		elif action == 27:
-			if enemy_gap < ATTACK_REACH_SQUARED:
+			if enemy >= 0 and enemy_gap < ATTACK_REACH_SQUARED * enemy_girth[enemy]:
 				pace = 0.0
 				angle = atan2(enemy_dy, enemy_dx)
 				if enemies.hit(enemy, DAMAGE[kind]):
-					sim.kills += 1
-					sim.add_event(ColonySim.EVENT_ENEMY_DIED, enemy_x[enemy], enemy_y[enemy])
+					sim.count_kill(enemy)
 					has_enemies = enemies.alive_count > 0
 			elif enemy_gap < SEE_ENEMY_SQUARED:
 				angle = atan2(enemy_dy, enemy_dx) + roll * 0.6
@@ -300,6 +346,23 @@ func run(sim: ColonySim, phase: int) -> void:
 				angle = atan2(-enemy_dy, -enemy_dx) + roll
 			else:
 				angle += roll * WANDER_TURN
+		elif action == 29 or action == 30:
+			var site: int = work_near[cell]
+			if site < 0 or terrain[site] != action - 26:
+				angle += roll * WANDER_TURN
+			else:
+				@warning_ignore("integer_division")
+				var site_dy: float = float(site / w) + 0.5 - ay
+				var site_dx: float = float(site % w) + 0.5 - ax
+				var site_gap: float = site_dx * site_dx + site_dy * site_dy
+				angle = atan2(site_dy, site_dx) + roll * 0.4
+				if action == 29 and site_gap < DIG_REACH_SQUARED:
+					pace = 0.0
+					if map.dig(site):
+						sim.add_event(ColonySim.EVENT_DUG, float(site % w) + 0.5, ay + site_dy)
+				elif action == 30 and site_gap < BRIDGE_REACH_SQUARED:
+					sim.join_bridge(i, site)
+					continue
 		else:
 			pace = 0.0
 

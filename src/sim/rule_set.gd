@@ -23,6 +23,8 @@ var data: PackedInt32Array = PackedInt32Array()
 var locked: PackedByteArray = PackedByteArray()
 ## Goes up on every change, views use it to know when to redraw.
 var version: int = 0
+## Most cards the board may hold, 0 = no limit. Locked cards count.
+var limit: int = 0
 
 
 func _init() -> void:
@@ -67,7 +69,8 @@ func is_locked(caste: int, rule: int, slot: int) -> bool:
 func can_place(caste: int, rule: int, slot: int, card: int) -> bool:
 	if not in_range(caste, rule, slot) or not Cards.is_valid(card):
 		return false
-	if locked[index_of(caste, rule, slot)] != 0:
+	var index: int = index_of(caste, rule, slot)
+	if locked[index] != 0 or (data[index] == Cards.NONE and is_full()):
 		return false
 	return Cards.kind(card) == slot_kind(slot)
 
@@ -172,6 +175,20 @@ func card_count() -> int:
 	return total
 
 
+func is_full() -> bool:
+	return limit > 0 and card_count() >= limit
+
+
+## Takes cards off from the bottom until the board keeps its limit (old saves, codes).
+func trim() -> void:
+	for index: int in range(SIZE - 1, -1, -1):
+		if limit <= 0 or card_count() <= limit:
+			return
+		if locked[index] == 0:
+			data[index] = Cards.NONE
+			version += 1
+
+
 ## Removes every card that is not locked.
 func clear_unlocked() -> void:
 	for index: int in SIZE:
@@ -184,6 +201,7 @@ func copy() -> RuleSet:
 	var other: RuleSet = RuleSet.new()
 	other.data = data.duplicate()
 	other.locked = locked.duplicate()
+	other.limit = limit
 	return other
 
 
@@ -213,6 +231,7 @@ func load_array(list: Array) -> void:
 		elif Cards.is_valid(card) and Cards.kind(card) == slot_kind(slot):
 			data[index] = card
 	version += 1
+	trim()
 
 
 ## Loads the program of another colony as far as this board allows it: locked slots keep
@@ -232,4 +251,6 @@ func apply_shared(other: RuleSet, allowed: PackedInt32Array, castes: int) -> int
 			data[index] = Cards.NONE
 			skipped += 1
 	version += 1
-	return skipped
+	var before: int = card_count()
+	trim()
+	return skipped + before - card_count()

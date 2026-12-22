@@ -46,15 +46,15 @@ func count_loss() -> void:
 
 ## True while a step towards the known solution is open.
 func has_next_step() -> bool:
-	return ladder.level != HintLadder.Level.NONE
+	return ladder.level != HintLadder.Level.NONE and not ladder.quiet
 
 
 ## What to do next, in words. The goal of the scenario when nothing is left to do.
 func text() -> String:
 	var moves: bool = ladder.kind == HintLadder.Kind.MOVE_UP
 	var level: HintLadder.Level = ladder.level
-	if level == HintLadder.Level.NONE:
-		return tr(_def.brief_key)
+	if level == HintLadder.Level.NONE or ladder.quiet:
+		return tr(_def.brief_key).format(_def.brief_values())
 	if level == HintLadder.Level.NUDGE or _def.hint_level == HintLadder.Level.CARD:
 		return tr(_def.hint_key())
 	if ladder.caste != _panel.caste_shown:
@@ -70,7 +70,8 @@ func show() -> void:
 	var level: HintLadder.Level = ladder.level
 	_hand.point(null, null, Cards.NONE)
 	_panel.hint_card = Cards.NONE
-	_hud.show_text(text(), has_next_step() and level != HintLadder.Level.CARD)
+	var more: bool = level != HintLadder.Level.NONE and level != HintLadder.Level.CARD
+	_hud.show_text(text(), more)
 	if level < HintLadder.Level.SLOT:
 		return
 	if ladder.caste != _panel.caste_shown:

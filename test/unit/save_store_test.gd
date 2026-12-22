@@ -45,10 +45,17 @@ func test_fixture_v2_loads_and_migrates() -> void:
 	assert_int(SaveProfile.runs(data)).is_equal(5)
 
 
-func test_fixture_v4_loads_unchanged() -> void:
-	var store: SaveStore = _store_with("v4.json")
+func test_fixture_v5_loads_unchanged() -> void:
+	var store: SaveStore = _store_with("v5.json")
 	var data: Dictionary = store.load_data()
 	assert_int(store.last_status).is_equal(SaveStore.Status.OK)
+	assert_int(ColonyProgress.total_stars(data)).is_greater(0)
+
+
+func test_fixture_v4_migrates_and_keeps_everything() -> void:
+	var store: SaveStore = _store_with("v4.json")
+	var data: Dictionary = store.load_data()
+	assert_int(store.last_status).is_equal(SaveStore.Status.MIGRATED)
 	assert_int(ColonyProgress.stars(data, "crumbs")).is_equal(3)
 	assert_int(ColonyProgress.best_cards(data, "highway")).is_equal(12)
 	assert_str(ColonyProgress.skin(data)).is_equal("skin_ember")
