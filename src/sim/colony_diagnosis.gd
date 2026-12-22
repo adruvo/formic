@@ -26,6 +26,9 @@ func _find(sim: ColonySim) -> String:
 		or sim.lose_reason == ColonySim.LoseReason.EXTINCT
 	):
 		found = _deaths(sim)
+	if found.is_empty() and sim.spoiled * ColonySim.SPOILS > sim.stock:
+		values = {"count": sim.spoiled}
+		found = "DIAG_SPOILED"
 	if found.is_empty():
 		found = _hidden_rule(rules)
 	if found.is_empty() and sim.map.has_work and sim.delivered < sim.def.goal_food:
@@ -89,7 +92,7 @@ func _food_chain(sim: ColonySim) -> String:
 	if sim.dropped > sim.delivered:
 		values = {"count": sim.dropped}
 		return "DIAG_DROPPED_EARLY"
-	if not _uses(rules, Cards.A_GO_HOME):
+	if not _uses(rules, Cards.A_GO_HOME) and sim.def.cards.has(Cards.A_GO_HOME):
 		return "DIAG_NO_HOME"
 	if sim.delivered * 4 < sim.picked and sim.delivered < 10:
 		return "DIAG_CARRY_STUCK"
@@ -123,7 +126,8 @@ func _trails(sim: ColonySim) -> String:
 		if lays and not follows:
 			return "DIAG_TRAIL_UNUSED"
 		if follows and not lays:
-			return "DIAG_TRAIL_MISSING"
+			var strange: bool = channel == 0 and not sim.def.scents.is_empty()
+			return "DIAG_WRONG_TRAIL" if strange else "DIAG_TRAIL_MISSING"
 	values = {}
 	if sim.def.cards.has(Cards.M_LAY_A) and not _uses(rules, Cards.M_LAY_A):
 		return "DIAG_NO_TRAIL"

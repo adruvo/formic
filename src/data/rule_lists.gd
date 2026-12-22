@@ -18,6 +18,44 @@ static func rule(
 	return list
 
 
+## A whole program as text, one rule on each line, for example "sees_food not_carrying grab".
+## The words are the keys of the cards, a rule takes them in any order.
+static func program(caste: int, text: String) -> PackedInt32Array:
+	var list: PackedInt32Array = PackedInt32Array()
+	var row: int = -1
+	for line: String in text.replace("/", "\n").split("\n"):
+		if line.strip_edges().is_empty():
+			continue
+		row += 1
+		var next_condition: int = RuleSet.SLOT_CONDITION_A
+		for word: String in line.strip_edges().split(" ", false):
+			var card: int = Cards.by_key(word.strip_edges().to_upper())
+			var slot: int = next_condition
+			if Cards.kind(card) == Cards.Kind.ACTION:
+				slot = RuleSet.SLOT_ACTION
+			elif Cards.kind(card) == Cards.Kind.MARKER:
+				slot = RuleSet.SLOT_MARKER
+			else:
+				next_condition += 1
+			list.append_array(PackedInt32Array([caste, row, slot, card]))
+	return list
+
+
+## The same rules, a few rows further down.
+static func below(rows: int, list: PackedInt32Array) -> PackedInt32Array:
+	var moved: PackedInt32Array = list.duplicate()
+	for start: int in range(0, moved.size() - 3, 4):
+		moved[start + 1] += rows
+	return moved
+
+
+## The cards of a tray except one.
+static func without(cards: PackedInt32Array, card: int) -> PackedInt32Array:
+	var list: PackedInt32Array = cards.duplicate()
+	list.erase(card)
+	return list
+
+
 static func grab(row: int) -> PackedInt32Array:
 	return rule(W, row, Cards.C_SEES_FOOD, Cards.C_NOT_CARRYING, Cards.A_GRAB)
 

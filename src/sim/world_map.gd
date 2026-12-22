@@ -30,6 +30,10 @@ var food: PackedInt32Array = PackedInt32Array()
 ## Nearest food cell an ant standing here can see, -1 when none.
 var food_near: PackedInt32Array = PackedInt32Array()
 var food_total: int = 0
+## 1 where the food is a toadstool.
+var poison: PackedByteArray = PackedByteArray()
+## 1 on warm ground that shelters from frost.
+var warm: PackedByteArray = PackedByteArray()
 ## Nearest clay or stream cell an ant can see, -1 when none.
 var work_near: PackedInt32Array = PackedInt32Array()
 var has_work: bool = false
@@ -67,6 +71,8 @@ var _last_anchor: PackedInt32Array = PackedInt32Array()
 func _init() -> void:
 	terrain.resize(CELLS)
 	food.resize(CELLS)
+	poison.resize(CELLS)
+	warm.resize(CELLS)
 	food_near.resize(CELLS)
 	food_near.fill(-1)
 	_closed.resize(CELLS)
@@ -92,6 +98,11 @@ static func build(def: ScenarioDef, rng: SimRng) -> WorldMap:
 	map._clear_around_nest()
 	for pile: Vector3i in def.food:
 		map.add_pile(pile, def.food_per_cell)
+	for pile: Vector3i in def.poison:
+		map.add_pile(pile, def.food_per_cell)
+		map._mark(map.poison, pile)
+	for place: Vector3i in def.warm:
+		map._mark(map.warm, place)
 	map.finish()
 	return map
 
@@ -135,6 +146,23 @@ func add_pile(pile: Vector3i, per_cell: int) -> void:
 			if dx * dx + dy * dy <= radius * radius:
 				food[y * W + x] += per_cell
 				food_total += per_cell
+
+
+func _mark(mask: PackedByteArray, circle: Vector3i) -> void:
+	for cell: int in cells_around(circle.x, circle.y, circle.z):
+		mask[cell] = 1
+
+
+## Cells of a filled circle inside the map.
+static func cells_around(center_x: int, center_y: int, radius: int) -> PackedInt32Array:
+	var cells: PackedInt32Array = PackedInt32Array()
+	for y: int in range(maxi(center_y - radius, 0), mini(center_y + radius + 1, H)):
+		for x: int in range(maxi(center_x - radius, 0), mini(center_x + radius + 1, W)):
+			var dx: int = x - center_x
+			var dy: int = y - center_y
+			if dx * dx + dy * dy <= radius * radius:
+				cells.append(y * W + x)
+	return cells
 
 
 ## Call after editing terrain or food by hand: rebuilds everything that is derived.
@@ -353,6 +381,9 @@ func at_nest(cell: int) -> bool:
 func take_food(cell: int) -> bool:
 	if food[cell] <= 0:
 		return false
+	# Toadstools grow back as fast as anybody picks them.
+	if poison[cell] != 0:
+		return true
 	food[cell] -= 1
 	food_total -= 1
 	food_version += 1

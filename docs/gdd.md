@@ -94,46 +94,55 @@ scenario, all cards learned so far are in the tray, and the map asks a question 
 slot. To keep the empty board from being tedious, "My last board" lays out the program of the
 last scenario with one press.
 
-Three things keep solutions open:
+Every scenario from the second chapter on needs its own idea, and tests hold it to that:
 
+- The program of the first hour (forager, trail A, plain guards) wins no scenario after Order
+  Matters, and neither does the known solution of any earlier scenario. `balance_cross_test.gd`
+  plays every such pair on three seeds and fails when one of them wins two.
+- Most open boards have a second winning program that is built differently (`ScenarioDef.other`),
+  not the first one with a card less. The test plays them too and asks for two thirds.
 - New cards come one or two at a time and change what the old ones are good for. Trail B is a
-  way home in Breadcrumbs, an alarm in Alarm! and a road to the enemy in The Red Nest.
-- Every scenario has at least two known winning programs of different size (reference and
-  lean). Where the reference wins by speed, the lean one wins with fewer cards.
-- The plain forager with plain guards, the program of the first hour, still passes Beetle Road and
-  sometimes four others; the other 13 scenarios from chapter 3 on beat it on every seed.
+  way home in Breadcrumbs, an alarm in Alarm! and a call for help in The Red Nest.
+
+A program must not live on luck either: the known one also wins four times out of five when it is
+laid some seconds late, while the ants already stand around.
+
+The rules of the land that make this possible: toadstools look like food and spoil four stored
+crumbs each; some maps have smells that were there before the ants and never fade; warm compost
+shelters from frost; a slain rival is prey; undisturbed spiders mend; and Winter Larder is won
+by lasting, not by gathering.
 
 ### The campaign
 
-| # | Scenario | Chapter and ground | The question | New cards |
-|---|----------|--------------------|--------------|-----------|
+| # | Scenario | Chapter and ground | The idea it needs | New cards |
+|---|----------|--------------------|-------------------|-----------|
 | 1 | First Crumbs | 1 Leaf Litter | what is a rule | Wander |
 | 2 | Homeward | 1 | WHEN: a condition | Has food, Go home |
 | 3 | The Highway | 1 | laying a trail | Trail A |
 | 4 | Follow Your Nose | 1 | using a trail | Smells A, Follow A |
 | 5 | Order Matters | 1 | first match wins | - |
-| 6 | Two Ifs | 2 Moss Meadow | two conditions must both hold | No food, At nest, Drop |
-| 7 | Your Own Road | 2 | three rules together | - |
-| 8 | Empty Board | 2 | the whole forager from nothing | Grab |
-| 9 | Eight Cards | 2 | which cards can go, when only eight fit | Sees food |
-| 10 | Breadcrumbs | 2 | get home without a Go home card | trail B |
-| 11 | Beetle Road | 3 Dark Wood | a second caste | Sees foe, Attack |
-| 12 | Alarm! | 3 | one caste signals the other | Flee |
-| 13 | Stag Party | 3 | an enemy stronger than one soldier | Hurt |
-| 14 | The Web | 3 | two hunters in a gap, few losses | - |
-| 15 | The Long Haul | 4 Dry Bank | ants that must eat | Hungry |
-| 16 | Sand Traps | 4 | a danger nobody can fight | - |
+| 6 | Toadstools | 2 Moss Meadow | two conditions: walk on where it smells of C, however tasty it looks | No food, At nest, Drop |
+| 7 | Two Trails | 2 | trail A belongs to strangers and leads astray, so lay and follow B | - |
+| 8 | Empty Board | 2 | no Wander card: following a trail that is not there is a search | Grab |
+| 9 | Eight Cards | 2 | food everywhere, eight cards: leave the trails out | Sees food |
+| 10 | Breadcrumbs | 2 | no Go home card: ants without food mark the way back with B | trail B |
+| 11 | Beetle Road | 3 Dark Wood | soldiers clear the road and lay the trail, workers wait at home for its smell | Sees foe, Attack |
+| 12 | Alarm! | 3 | carriers pass the alarm on: B leads home, where the soldiers wait | Flee |
+| 13 | Stag Party | 3 | fight at the own door, the hurt go home, the prey feeds the colony | Hurt |
+| 14 | The Web | 3 | every third crumb raises a soldier: keep them home on Low stock until the army is complete, then all go at once | Low stock |
+| 15 | The Long Haul | 4 Dry Bank | ants that must eat turn back in time | Hungry |
+| 16 | Sand Traps | 4 | trust the nose before the eyes | - |
 | 17 | Short Leash | 4 | stay close | Far out |
-| 18 | A Few Brave Ants | 4 | not everybody has to search | Scout, 1 in 4 |
+| 18 | A Few Brave Ants | 4 | only scouts search, the others wait for a trail | Scout, 1 in 4 |
 | 19 | Behind the Wall | 5 Clay and Water | the map can be changed | Barrier, Dig |
 | 20 | Living Bridge | 5 | a way that costs ants | Bridge |
 | 21 | Storm Season | 5 | get out in time | Bad sky |
-| 22 | Water and Clay | 5 | six rules for eight jobs | - |
-| 23 | First Frost | 6 First Frost | home before the frost | - |
-| 24 | Winter Larder | 6 | frost and hunger together | - |
-| 25 | The Red Nest | 6 | attack a base | - |
-| 26 | Siege | 7 The Hollow | soldiers that dig | - |
-| 27 | The Long Night | 7 | frost, spiders and raiders, two castes | - |
+| 22 | Water and Clay | 5 | scouts become the bridge, the others dig | - |
+| 23 | First Frost | 6 First Frost | too far to get home: wait out the frost on warm compost, it smells of C | - |
+| 24 | Winter Larder | 6 | every way out costs ants: go only while the stock is low | - |
+| 25 | The Red Nest | 6 | the wounded lay B on the way home, fresh soldiers follow it to the fight | - |
+| 26 | Siege | 7 The Hollow | soldiers that dig, or workers that dig for them | - |
+| 27 | The Long Night | 7 | one sky, two answers: workers hide, soldiers hold | - |
 | 28 | The Red Queen | 7 | everything: bridge, wall, two red nests | - |
 
 The Red Queen is the end of the campaign. After it the ending plays: the grown colony at
@@ -173,16 +182,15 @@ which stays bright, with the next open step in words and the hint hand on the sl
 ### Why improve
 
 A win names one next goal: the par time, the par card count, or, with all three stars, the
-smallest card count that is known to work (`ScenarioDef.spare`, played by the balance test).
-Most scenarios have such a lean program. Example: in "Two Ifs" the reference solution has 12
-cards, 11 are enough.
+smallest card count that is known to work (`ScenarioDef.lean`, played by the balance test).
 
 Sandbox: all cards, both castes, beetles, a growing colony up to 2000 ants, no goal.
 
 ## Meta
 
-- Colony map: one page per chapter with the painted maps along an ant trail; scenarios open one
-  after another, stars, the leaf and the best card count are shown.
+- Colony map: a cut through the growing nest on one screen. Every chapter is a chamber with its
+  maps in it, shafts join them and ants carry crumbs along; a new chamber is dug when the
+  chapter before it is done. The wooden plate at the bottom tells about the chosen map.
 - Hatchery: royal jelly buys the sandbox (4) and ant colors (2 to 12). Fixed prices, no
   randomness, no real money.
 - Fewest cards leaderboard per scenario through `Platform.backend`.
@@ -195,14 +203,27 @@ Sandbox: all cards, both castes, beetles, a growing colony up to 2000 ants, no g
 
 The ground is painted once per map: soil grain, moss, roots, twigs, leaf litter, pebbles,
 grass, mushrooms and a nest mound, in eight palettes (`Biome`: loam, moss, autumn, sand, river,
-dusk, frost, hollow). Light drifts over it as if through leaves. Ants are cream with a dark rim and slightly
-different shades, so they stay readable on every ground and inside a crowd.
+dusk, frost, hollow). Light drifts over it as if through leaves. Ants are brown and glossy with slightly
+different shades. From afar a heavy belly and a bright head carry the shape and show the
+direction, the crumb sits in front; soldiers have ivory jaws, raiders are black with embers.
 
 Crowds: ants keep to the right, walk around each other and spread further sideways the more
 there are, so a busy trail is a road with two directions. Trails are glowing droplets, wider
 and brighter with traffic. Crumbs are carried high in front of the head and pile up around
 the entrance, which glows while food comes in. The camera zooms (wheel, triggers, pinch, the
 + and - buttons) and pans (drag, W A S D, right stick, two fingers).
+
+Moments: the first food at home, the first road, a grown colony, the first slain rival and every
+red nest that falls get a ring of crumbs on the map and a short wooden ribbon; the ribbon speaks
+of the small ones only in the first chapter. A won colony celebrates for a second before the
+stars come. Reduced motion keeps the rings and the words and drops what flies.
+
+The interface is made of the same world: the board is wood, goals are written on a leaf, the
+cards lie in a cut through the soil, words of praise are wax. The map takes about two thirds of
+the width at 1920x1080 and fills its window: only the rock around the map is cut off.
+
+On a phone the rules stand beside the map at full height and the cards wait in a drawer under
+it, opened by the Cards button, by picking a slot or by a hint. Landscape only.
 
 Cards are cream tiles with a colored top edge per kind (blue conditions, orange actions,
 trail colors for markers), icons drawn in code. They are things: a thick tile that rises under

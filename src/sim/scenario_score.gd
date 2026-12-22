@@ -22,6 +22,7 @@ static func offers_leaf(def: ScenarioDef) -> bool:
 			not def.enemies.is_empty()
 			or not def.stream_rects.is_empty()
 			or def.hunger
+			or def.chill > 0.0
 			or def.weather_period() > 0
 		)
 	)

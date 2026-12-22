@@ -22,62 +22,88 @@ static func haul() -> ScenarioDef:
 	def.goal_food = 140
 	def.max_deaths = 5
 	def.time_limit = 330
-	def.par_time = 170
+	def.par_time = 160
 	def.par_cards = 14
 	def.par_losses = 0
 	def.cards = RuleLists.campaign_cards([Cards.C_HUNGRY, Cards.C_STOCK_LOW])
-	def.unlocks = [Cards.C_HUNGRY, Cards.C_STOCK_LOW]
+	def.unlocks = [Cards.C_HUNGRY]
 	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_HUNGRY, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.forager(1, true)
+		RuleLists
+		. program(
+			W,
+			"""
+		hungry go_home
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		smells_a follow_a
+		wander
+		"""
+		)
 	)
-	def.spare = [W, 4, RuleSet.SLOT_CONDITION_A]
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		hungry go_home
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		stock_low go_home
+		follow_a
+		"""
+		)
+	)
 	return def
 
 
-## Antlions wait between the nest and the food. Nobody can fight them here.
+## A row of antlion pits with narrow gaps. An ant that turns around at the sight of a pit never
+## gets through, one that ignores them dies. Where there is a road, the nose must come first.
 static func pits() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("pits", 91)
 	def.biome = "sand"
 	def.nest = Vector2i(14, 30)
-	def.food = [Vector3i(76, 18, 3), Vector3i(76, 44, 3)]
+	def.food = [Vector3i(76, 22, 3), Vector3i(76, 38, 3)]
 	def.food_per_cell = 9
-	def.pebbles = 9
+	def.pebbles = 0
 	def.workers = 60
-	def.max_ants = 110
-	def.brood_cost = 4
-	def.goal_food = 100
-	def.max_deaths = 14
-	def.time_limit = 360
-	def.par_time = 240
+	def.max_ants = 60
+	def.goal_food = 120
+	def.max_deaths = 12
+	def.time_limit = 330
+	def.par_time = 170
 	def.par_cards = 14
 	def.enemies = [
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 36, 19),
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 36, 41),
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 54, 30),
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 58, 9),
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 58, 51),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 6),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 14),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 22),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 30),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 38),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 46),
 	]
-	def.par_losses = 0
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		1,
-		RuleSet.SLOT_CONDITION_B,
-	]
+	def.par_losses = 3
 	def.cards = RuleLists.campaign_cards(
 		[Cards.C_SEES_ENEMY, Cards.A_FLEE, Cards.C_SMELLS_B, Cards.A_FOLLOW_B, Cards.M_LAY_B]
 	)
 	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_FLEE)
-		+ RuleLists.forager(1, true)
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		smells_a follow_a
+		sees_enemy flee
+		wander
+		"""
+		)
 	)
 	return def
 
 
-## Plenty of food close by, death everywhere else: ants need a leash.
+## Plenty of food close by, death everywhere else, and no trail to hold on to.
 static func leash() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("leash", 101)
 	def.biome = "sand"
@@ -90,8 +116,9 @@ static func leash() -> ScenarioDef:
 	def.goal_food = 380
 	def.max_deaths = 2
 	def.time_limit = 240
-	def.par_time = 90
-	def.par_cards = 14
+	def.par_time = 150
+	def.par_cards = 11
+	def.par_losses = 0
 	def.enemies = [
 		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 14, 16),
 		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 82, 16),
@@ -99,67 +126,94 @@ static func leash() -> ScenarioDef:
 		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 82, 44),
 		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 30, 7),
 		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 66, 53),
-	]
-	def.par_losses = 0
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		4,
-		RuleSet.SLOT_ACTION,
-		W,
-		3,
-		RuleSet.SLOT_MARKER,
-		W,
-		1,
-		RuleSet.SLOT_CONDITION_B,
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 66, 7),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 30, 53),
 	]
 	def.cards = RuleLists.campaign_cards([Cards.C_FAR])
 	def.unlocks = [Cards.C_FAR]
 	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_FAR, Cards.NONE, Cards.A_GO_HOME) + RuleLists.forager(1, true)
+		RuleLists
+		. program(
+			W,
+			"""
+		far go_home
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home
+		wander
+		"""
+		)
+	)
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		far go_home
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		smells_a follow_a
+		wander
+		"""
+		)
 	)
 	return def
 
 
-## Seeds drop here and there and are gone at once. Some ants must never stop looking.
+## Every search costs lives, so only the scouts look for food and the others wait at home.
 static func scouts() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("scouts", 111)
 	def.biome = "sand"
 	def.nest = Vector2i(16, 16)
-	def.food = [Vector3i(54, 34, 4)]
+	def.food = [Vector3i(50, 32, 4)]
 	def.food_per_cell = 8
-	def.regrow_seconds = 0
 	def.rock_circles = [Vector3i(50, 20, 4), Vector3i(30, 48, 3)]
 	def.pebbles = 12
 	def.workers = 66
 	def.max_ants = 66
-	def.start_stock = 0
-	def.hunger = false
-	def.energy_seconds = 80
-	def.goal_food = 170
-	def.max_deaths = 13
+	def.goal_food = 220
+	def.max_deaths = 14
 	def.time_limit = 300
-	def.par_time = 185
+	def.par_time = 160
 	def.par_cards = 13
 	def.enemies = [
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 42, 9),
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 68, 20),
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 26, 44),
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 48, 53),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 74, 32),
 	]
-	def.par_losses = 7
-	def.cards = RuleLists.campaign_cards(
-		[Cards.C_SEES_ENEMY, Cards.C_FAR, Cards.C_SCOUT, Cards.C_CHANCE]
-	)
+	def.par_losses = 8
+	def.cards = RuleLists.campaign_cards([Cards.C_FAR, Cards.C_SCOUT, Cards.C_CHANCE])
 	def.unlocks = [Cards.C_SCOUT, Cards.C_CHANCE]
 	def.solution = (
-		RuleLists.grab(0)
-		+ RuleLists.drop(1)
-		+ RuleLists.homeward(2)
-		+ RuleLists.rule(W, 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(W, 4, Cards.C_SCOUT, Cards.NONE, Cards.A_WANDER)
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		smells_a follow_a
+		scout wander
+		"""
+		)
+	)
+	# Who is not a scout waits at home, right where the trail begins.
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		smells_a follow_a
+		scout wander
+		go_home
+		"""
+		)
 	)
 	return def
 
@@ -181,24 +235,34 @@ static func clay() -> ScenarioDef:
 	def.time_limit = 300
 	def.par_time = 135
 	def.par_cards = 14
-	def.par_losses = 0
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		0,
-		RuleSet.SLOT_CONDITION_B,
-	]
 	def.cards = RuleLists.campaign_cards([Cards.C_BARRIER, Cards.A_DIG, Cards.C_SCOUT])
 	def.unlocks = [Cards.C_BARRIER, Cards.A_DIG]
 	def.solution = (
-		RuleLists.grab(0)
-		+ RuleLists.drop(1)
-		+ RuleLists.homeward(2)
-		+ RuleLists.rule(W, 3, Cards.C_BARRIER, Cards.NONE, Cards.A_DIG)
-		+ RuleLists.rule(W, 4, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(W, 5, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		barrier dig
+		smells_a follow_a
+		wander
+		"""
+		)
+	)
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		barrier scout dig
+		follow_a
+		"""
+		)
 	)
 	return def
 
@@ -217,31 +281,39 @@ static func bridge() -> ScenarioDef:
 	def.max_ants = 80
 	def.goal_food = 150
 	def.time_limit = 300
-	def.par_time = 200
+	def.par_time = 205
 	def.par_cards = 15
-	def.par_losses = 11
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		3,
-		RuleSet.SLOT_CONDITION_B,
-		W,
-		0,
-		RuleSet.SLOT_CONDITION_B,
-	]
+	def.par_losses = 12
 	def.cards = RuleLists.campaign_cards(
 		[Cards.C_BARRIER, Cards.A_DIG, Cards.C_SCOUT, Cards.A_BRIDGE]
 	)
 	def.unlocks = [Cards.A_BRIDGE]
 	def.solution = (
-		RuleLists.grab(0)
-		+ RuleLists.drop(1)
-		+ RuleLists.homeward(2)
-		+ RuleLists.rule(W, 3, Cards.C_BARRIER, Cards.C_SCOUT, Cards.A_BRIDGE)
-		+ RuleLists.rule(W, 4, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(W, 5, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		barrier scout bridge
+		smells_a follow_a
+		wander
+		"""
+		)
+	)
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		barrier bridge
+		follow_a
+		"""
+		)
 	)
 	return def
 
@@ -256,7 +328,6 @@ static func storm() -> ScenarioDef:
 	def.rock_circles = [Vector3i(26, 14, 3), Vector3i(26, 46, 3), Vector3i(60, 30, 3)]
 	def.pebbles = 6
 	def.workers = 60
-	def.soldiers = 12
 	def.max_ants = 72
 	def.flood_period = 70
 	def.flood_duration = 8
@@ -264,44 +335,26 @@ static func storm() -> ScenarioDef:
 	def.max_deaths = 3
 	def.time_limit = 360
 	def.par_time = 205
-	def.par_cards = 16
-	def.uses_soldiers = true
-	def.enemies = [
-		Vector4i(95, ScenarioDef.ENEMY_RAIDER, 8, 6),
-		Vector4i(97, ScenarioDef.ENEMY_RAIDER, 8, 54),
-		Vector4i(170, ScenarioDef.ENEMY_RAIDER, 22, 6),
-	]
+	def.par_cards = 14
 	def.par_losses = 0
-	def.cards = (
+	def.cards = RuleLists.campaign_cards(
+		[Cards.C_SMELLS_B, Cards.A_FOLLOW_B, Cards.M_LAY_B, Cards.C_FAR, Cards.C_STORM]
+	)
+	def.unlocks = [Cards.C_STORM, Cards.A_FOLLOW_C, Cards.M_LAY_C]
+	def.solution = (
 		RuleLists
-		. campaign_cards(
-			[
-				Cards.C_SEES_ENEMY,
-				Cards.A_ATTACK,
-				Cards.A_FLEE,
-				Cards.C_SMELLS_B,
-				Cards.A_FOLLOW_B,
-				Cards.M_LAY_B,
-				Cards.C_HUNGRY,
-				Cards.C_STOCK_LOW,
-				Cards.C_STORM,
-			]
+		. program(
+			W,
+			"""
+		storm go_home
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		smells_a follow_a
+		wander
+		"""
 		)
 	)
-	def.unlocks = [Cards.C_STORM, Cards.C_SMELLS_C, Cards.A_FOLLOW_C, Cards.M_LAY_C]
-	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_STORM, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.forager(1, true)
-		+ RuleLists.rule(S, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
-	)
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		1,
-		RuleSet.SLOT_CONDITION_B,
-	]
 	return def
 
 
@@ -313,24 +366,16 @@ static func island() -> ScenarioDef:
 	def.food = [Vector3i(56, 15, 3), Vector3i(80, 42, 3)]
 	def.food_per_cell = 6
 	def.stream_rects = [Rect2i(42, 3, 2, 24), Rect2i(68, 3, 2, 24), Rect2i(42, 25, 28, 2)]
-	def.clay_rects = [Rect2i(60, 27, 5, 30)]
+	def.clay_rects = [Rect2i(60, 27, 5, 30), Rect2i(70, 26, 23, 3)]
 	def.pebbles = 6
 	def.workers = 80
 	def.max_ants = 120
 	def.brood_cost = 4
-	def.goal_food = 230
-	def.time_limit = 330
-	def.par_time = 215
+	def.goal_food = 200
+	def.time_limit = 420
+	def.par_time = 220
 	def.par_cards = 15
-	def.par_losses = 9
-	def.spare = [
-		W,
-		3,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		0,
-		RuleSet.SLOT_CONDITION_B,
-	]
+	def.par_losses = 14
 	def.cards = RuleLists.campaign_cards(
 		[
 			Cards.C_BARRIER,
@@ -344,13 +389,31 @@ static func island() -> ScenarioDef:
 		]
 	)
 	def.solution = (
-		RuleLists.grab(0)
-		+ RuleLists.drop(1)
-		+ RuleLists.homeward(2)
-		+ RuleLists.rule(W, 3, Cards.C_BARRIER, Cards.C_SCOUT, Cards.A_BRIDGE)
-		+ RuleLists.rule(W, 4, Cards.C_BARRIER, Cards.NONE, Cards.A_DIG)
-		+ RuleLists.rule(W, 5, Cards.NONE, Cards.NONE, Cards.A_FOLLOW_A)
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		barrier scout bridge
+		barrier dig
+		follow_a
+		"""
+		)
+	)
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		barrier scout dig
+		barrier bridge
+		follow_a
+		"""
+		)
 	)
 	return def
-
-## Every minute the frost comes. Who is too far out when it does will not make it home.

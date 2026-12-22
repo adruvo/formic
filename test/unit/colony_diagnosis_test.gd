@@ -28,7 +28,9 @@ func _why(def: ScenarioDef, list: PackedInt32Array) -> ColonyDiagnosis:
 
 
 func _key(list: PackedInt32Array) -> String:
-	return _why(_open_def(), list).key
+	var def: ScenarioDef = _open_def()
+	def.cards = [Cards.A_GO_HOME]
+	return _why(def, list).key
 
 
 func _wander(rule: int) -> PackedInt32Array:
@@ -83,7 +85,36 @@ func test_deaths_are_explained_by_their_cause() -> void:
 		assert_str(why.key).starts_with(expected[id])
 	var beetles: ScenarioDef = Scenarios.by_id("beetles")
 	var blind: ColonyDiagnosis = _why(beetles, RuleLists.forager(0, true))
-	assert_str(blind.key).is_equal("DIAG_NO_ATTACK")
+	assert_str(blind.key).is_equal("DIAG_BITTEN")
+	var lame: ScenarioDef = _open_def()
+	lame.uses_soldiers = true
+	lame.soldiers = 6
+	lame.goal_food = 0
+	lame.goal_kills = 1
+	lame.enemies = [Vector4i(0, EnemySwarm.BEETLE, 60, 30)]
+	assert_str(_why(lame, _wander(0)).key).is_not_equal("DIAG_SLOW")
+	lame.workers = 0
+	assert_str(_why(lame, _wander(0)).key).is_equal("DIAG_NO_ATTACK")
+
+
+func test_toadstools_and_strange_trails_are_named() -> void:
+	var poisoned: ScenarioDef = _open_def()
+	poisoned.food = []
+	poisoned.poison = [Vector3i(30, 30, 2)]
+	var bad: ColonyDiagnosis = _why(poisoned, RuleLists.forager(0, true))
+	assert_str(bad.key).is_equal("DIAG_SPOILED")
+	assert_int(bad.values.get("count", 0)).is_greater(0)
+	var led_astray: ScenarioDef = _open_def()
+	led_astray.goal_food = 5000
+	led_astray.scents = [Vector4i(40, 50, 8, 0)]
+	var list: PackedInt32Array = RuleLists.program(
+		W,
+		(
+			"sees_food not_carrying grab\ncarrying at_nest drop\ncarrying go_home\n"
+			+ "smells_a follow_a\nwander"
+		)
+	)
+	assert_str(_why(led_astray, list).key).is_equal("DIAG_WRONG_TRAIL")
 
 
 func test_every_explanation_is_translated_with_its_placeholders() -> void:

@@ -61,6 +61,7 @@ MENU_CONTINUE,Continue,Pokračovať
 MENU_SCENARIOS,Colony map,Mapa kolónií
 MENU_STARS,Stars: {stars} / {max},Hviezdy: {stars} / {max}
 GAME_RESTART,Restart,Odznova
+GAME_CARDS,Cards,Karty
 HINT_PLAY_PAUSE,Run / stop,Štart / stop
 HINT_FASTER,Faster,Rýchlejšie
 HUD_FOOD,Food,Jedlo
@@ -89,7 +90,7 @@ CARD_SMELLS_A_TIP,true when trail A is under the ant.,"platí, keď je pod mravc
 CARD_SMELLS_B,Smells B,Cíti B
 CARD_SMELLS_B_TIP,true when trail B is under the ant.,"platí, keď je pod mravcom stopa B."
 CARD_SMELLS_C,Smells C,Cíti C
-CARD_SMELLS_C_TIP,true when trail C is under the ant.,"platí, keď je pod mravcom stopa C."
+CARD_SMELLS_C_TIP,"true when smell C is under the ant. Toadstools and warm places smell of it, too.","platí, keď je pod mravcom pach C. Voňajú ním aj muchotrávky a teplé miesta."
 CARD_SEES_ENEMY,Sees foe,Votrelec
 CARD_SEES_ENEMY_TIP,true when a beetle or raider is within six steps.,"platí, keď je chrobák alebo nájazdník do šiestich krokov."
 CARD_HUNGRY,Hungry,Hladný
@@ -97,7 +98,7 @@ CARD_HUNGRY_TIP,true when the ant is running out of energy. Ants eat at the nest
 CARD_CHANCE,1 in 4,1 zo 4
 CARD_CHANCE_TIP,"true for one ant in four, and every few seconds it is another one.","platí pre jedného mravca zo štyroch, každých pár sekúnd pre iného."
 CARD_STOCK_LOW,Low stock,Núdza
-CARD_STOCK_LOW_TIP,true while the nest holds fewer than 20 food.,"platí, kým má hniezdo menej ako 20 jedla."
+CARD_STOCK_LOW_TIP,true while the nest holds fewer than {limit} food.,"platí, kým má hniezdo menej ako {limit} jedla."
 CARD_STORM,Bad sky,Nečas
 CARD_STORM_TIP,true from the first warning until the flood or frost is over.,"platí od prvého varovania, kým neprejde záplava alebo mráz."
 CARD_WANDER,Wander,Túlaj sa
@@ -130,18 +131,18 @@ TUTOR_CRUMBS,No rule tells your ants to look for food. Drag the Wander card into
 SCENARIO_HIGHWAY,The Highway,Diaľnica
 SCENARIO_HIGHWAY_BRIEF,The food is far away. Bring {goal} home.,Jedlo je ďaleko. Prines domov {goal}.
 TUTOR_HIGHWAY,Finding the far pile by luck takes forever. Let ants on their way home leave a trail.,Nájsť ďalekú kôpku náhodou trvá večnosť. Nech mravce cestou domov nechávajú stopu.
-SCENARIO_ROAD,Your Own Road,Vlastná cesta
-SCENARIO_ROAD_BRIEF,Build the trail rules yourself. Bring {goal} food.,Postav pravidlá stopy sám. Prines {goal} jedla.
-TUTOR_ROAD,"Three rules: carry food home with a trail, follow the trail, otherwise wander.","Tri pravidlá: s jedlom choď domov a nechávaj stopu, potom sleduj stopu, inak sa túlaj."
+SCENARIO_ROAD,Two Trails,Dve stopy
+SCENARIO_ROAD_BRIEF,"Strangers have laid trail A, and it leads nowhere. Bring {goal} food.",Cudzie mravce tu nechali stopu A a tá nikam nevedie. Prines {goal} jedla.
+TUTOR_ROAD,"Trail A belongs to somebody else. Build your own road with trail B: lay it on the way home, then follow it.",Stopa A patrí niekomu inému. Postav si vlastnú cestu zo stopy B: nechávaj ju cestou domov a potom ju sleduj.
 SCENARIO_SCRATCH,Empty Board,Prázdna doska
-SCENARIO_SCRATCH_BRIEF,From here on you build the whole colony. Bring {goal} food.,Odteraz staviaš celú kolóniu sám. Prines {goal} jedla.
-TUTOR_SCRATCH,"Everything you need, you have already built once. Start with grab and drop, then build the road.","Všetko potrebné už poznáš. Začni kartami Zober a Polož, potom postav cestu."
+SCENARIO_SCRATCH_BRIEF,"Nobody here can wander, and the board is empty. Bring {goal} food.",Túlať sa tu nevie nikto a doska je prázdna. Prines {goal} jedla.
+TUTOR_SCRATCH,There is no Wander card. But an ant that follows a trail and finds none looks around by itself.,"Karta Túlaj sa tu nie je. Mravec, čo sleduje stopu a žiadnu nenájde, však hľadá sám."
 SCENARIO_BEETLES,Beetle Road,Cesta chrobákov
-SCENARIO_BEETLES_BRIEF,Kill both beetles and bring {goal} food.,Zabi oboch chrobákov a prines {goal} jedla.
-TUTOR_BEETLES,Beetles sit on the road. Soldiers have their own rules: open their tab and teach them to attack.,Na ceste sedia chrobáky. Vojaci majú vlastné pravidlá: otvor ich záložku a nauč ich útočiť.
+SCENARIO_BEETLES_BRIEF,"Beetles sit on the road. Kill {kills}, bring {goal} food, lose no more than {losses} ants.","Na ceste sedia chrobáky. Zabi {kills}, prines {goal} jedla a nestrať viac ako {losses} mravcov."
+TUTOR_BEETLES,Let the soldiers open the road and lay the first trail. Workers can stay at home until they smell it.,"Nech cestu otvoria vojaci a oni položia prvú stopu. Robotnice môžu počkať doma, kým ju neucítia."
 SCENARIO_ALARM,Alarm!,Poplach!
-SCENARIO_ALARM_BRIEF,Bring {goal} food. Lose no more than {losses} ants.,Prines {goal} jedla. Nestrať viac ako {losses} mravcov.
-TUTOR_ALARM,Workers that see a foe should run and mark the place with trail B. Soldiers can follow it.,"Robotnica, čo vidí votrelca, nech utečie a označí miesto stopou B. Vojaci po nej prídu."
+SCENARIO_ALARM_BRIEF,"Beetles come from all sides. Kill {kills}, bring {goal} food, lose no more than {losses} ants.","Chrobáky prichádzajú zo všetkých strán. Zabi {kills}, prines {goal} jedla a nestrať viac ako {losses} mravcov."
+TUTOR_ALARM,"Trail A means food, trail B means danger. Who sees a foe lays B, who smells B passes it on, soldiers follow it.","Stopa A znamená jedlo, stopa B nebezpečenstvo. Kto vidí votrelca, nechá B, kto ju cíti, nesie ju ďalej a vojaci po nej prídu."
 SCENARIO_HAUL,The Long Haul,Dlhá cesta
 SCENARIO_HAUL_BRIEF,Bring the stock to {goal}. Lose no more than {losses} ants.,Nazbieraj v hniezde {goal} jedla. Nestrať viac ako {losses} mravcov.
 TUTOR_HAUL,Ants starve far from home. Send the hungry ones back to the nest to eat.,Ďaleko od domova mravce hladujú. Hladné pošli najesť sa do hniezda.
@@ -250,9 +251,9 @@ TUTOR_SCENT,Ants already leave trail A on the way home. Let those that smell it 
 SCENARIO_ORDER,Order Matters,Na poradí záleží
 SCENARIO_ORDER_BRIEF,"All cards are here, in the wrong order. Bring {goal} food.","Všetky karty tu sú, len v zlom poradí. Prines {goal} jedla."
 TUTOR_ORDER,"An ant does the first rule from the top that fits. Wander always fits, so nothing below it ever runs.","Mravec urobí prvé pravidlo zhora, ktoré platí. Túlaj sa platí vždy, preto sa nič pod ním nespustí."
-SCENARIO_TWOIFS,Two Ifs,Dve podmienky
-SCENARIO_TWOIFS_BRIEF,Ants drop food as soon as they have it. Bring {goal} home.,"Mravce púšťajú jedlo hneď, ako ho zoberú. Prines domov {goal}."
-TUTOR_TWOIFS,Ants drop food far from home. Give Drop a second condition: then both must be true.,Mravce púšťajú jedlo ďaleko od domova. Daj karte Polož druhú podmienku: musia platiť obe.
+SCENARIO_TWOIFS,Toadstools,Muchotrávky
+SCENARIO_TWOIFS_BRIEF,"Toadstools grow on the way, and each one spoils the larder. Bring {goal} food.",Cestou rastú muchotrávky a každá pokazí zásoby. Prines {goal} jedla.
+TUTOR_TWOIFS,"Toadstools smell of C. Give the new rule two conditions, so that ants on their way out walk past them.","Muchotrávky voňajú po C. Daj novému pravidlu dve podmienky, nech ich mravce cestou von obídu."
 SCENARIO_RESTLESS,Eight Cards,Osem kariet
 SCENARIO_RESTLESS_BRIEF,"Seeds fall everywhere, but the board holds only {cards} cards. Bring {goal} food.","Semienka padajú všade, no na dosku sa zmestí len {cards} kariet. Prines {goal} jedla."
 TUTOR_RESTLESS,No room for trails here. Which cards can a forager not live without?,Na stopy tu nie je miesto. Bez ktorých kariet sa zberač nezaobíde?
@@ -279,16 +280,16 @@ CARD_BRIDGE,Bridge,Most
 CARD_BRIDGE_TIP,lie down in the water for the others. This ant never comes back.,"ľahni si do vody, aby prešli ostatní. Tento mravec sa už nevráti."
 SCENARIO_BREADCRUMBS,Breadcrumbs,Omrvinková cesta
 SCENARIO_BREADCRUMBS_BRIEF,Nobody here knows the way home. Bring {goal} food anyway.,Nikto tu nepozná cestu domov. Aj tak prines {goal} jedla.
-TUTOR_BREADCRUMBS,There is no Go home card. An ant that walks out could mark the way back with a second trail.,"Karta Domov tu nie je. Mravec, čo ide von, si môže cestu späť označiť druhou stopou."
+TUTOR_BREADCRUMBS,"There is no Go home card. An ant that walks out can mark the way back, and one with food can follow the mark.","Karta Domov tu nie je. Mravec, čo ide von, si môže cestu späť označiť a s jedlom ísť po značke."
 SCENARIO_GATE,Stag Party,Rohatá návšteva
-SCENARIO_GATE_BRIEF,"Stag beetles march on the nest. Kill {kills}, bring {goal} food, lose no more than {losses} ants.","Na hniezdo tiahnu roháče. Zabi {kills}, prines {goal} jedla a nestrať viac ako {losses} mravcov."
-TUTOR_GATE,One stag is stronger than one soldier. A hurt soldier that goes home heals and fights again.,Roháč je silnejší než jeden vojak. Zranený vojak sa doma uzdraví a môže bojovať znova.
+SCENARIO_GATE_BRIEF,"Stag beetles march on the nest. Kill {kills}, store {goal} food, lose no more than {losses} ants.","Na hniezdo tiahnu roháče. Zabi {kills}, nazbieraj {goal} jedla a nestrať viac ako {losses} mravcov."
+TUTOR_GATE,Every soldier counts: let the hurt ones heal at home and fight at the door. A dead stag is a pile of food.,Počíta sa každý vojak: zranení nech sa doma liečia a ostatní bojujú pri dverách. Mŕtvy roháč je kopa jedla.
 SCENARIO_SPIDER,The Web,Pavučina
-SCENARIO_SPIDER_BRIEF,"Two spiders guard the gap. Kill both, bring {goal} food, lose no more than {losses} ants.","Medzeru strážia dva pavúky. Zabi oba, prines {goal} jedla, nestrať viac ako {losses} mravcov."
-TUTOR_SPIDER,A spider kills a worker with one bite. Keep workers away and send soldiers that rest in time.,"Pavúk zabije robotnicu jedným uhryznutím. Drž ich ďalej a pošli vojakov, čo si včas oddýchnu."
+SCENARIO_SPIDER_BRIEF,"Two spiders in the gap, and their wounds heal. Kill both and store {goal} food. {cards} cards, {losses} ants to lose.","V medzere sú dva pavúky a rany sa im hoja. Zabi oba a nazbieraj {goal} jedla. {cards} kariet, stratiť smieš {losses} mravcov."
+TUTOR_SPIDER,"Every third crumb raises a soldier. Sent one by one they die one by one. Low stock keeps them at home until all have hatched.","Každá tretia omrvinka vychová vojaka. Po jednom vojaci aj zomrú. Núdza ich podrží doma, kým sa nevyliahnu všetci."
 SCENARIO_PITS,Sand Traps,Pieskové pasce
 SCENARIO_PITS_BRIEF,"Antlions wait in their pits. Bring {goal} food, lose no more than {losses} ants.","V jamkách číhajú mravcolevy. Prines {goal} jedla, nestrať viac ako {losses} mravcov."
-TUTOR_PITS,Nobody can fight an antlion here. An ant that sees one has to walk around it.,"S mravcolevom tu nikto nezvíťazí. Kto ho uvidí, musí ho obísť."
+TUTOR_PITS,"A trail around the pits is safe, fear of every pit is slow. What comes first: the nose or the eyes?","Stopa okolo jamiek je bezpečná, strach z každej jamky zdržuje. Čo má prednosť: nos, alebo oči?"
 SCENARIO_LEASH,Short Leash,Krátka vôdzka
 SCENARIO_LEASH_BRIEF,"Food is close, spiders are farther out. Bring {goal}, lose no more than {losses} ants.","Jedlo je blízko, pavúky ďalej. Prines {goal}, nestrať viac ako {losses} mravce."
 TUTOR_LEASH,There is enough food close by. Turn ants around before they walk too far.,"Jedla je dosť aj blízko. Otoč mravce skôr, než zájdu priďaleko."
@@ -303,22 +304,22 @@ SCENARIO_BRIDGE_BRIEF,A stream cuts off the food. Bring {goal} across.,Potok del
 TUTOR_BRIDGE,"A bridge is made of ants, and they stay in the water. Do not send everybody.",Most je z mravcov a tie vo vode ostanú. Neposielaj tam všetkých.
 SCENARIO_ISLAND,Water and Clay,Voda a hlina
 SCENARIO_ISLAND_BRIEF,"One pile behind water, one behind clay. You need both: bring {goal} food.","Jedna kôpka za vodou, druhá za hlinou. Treba obe: prines {goal} jedla."
-TUTOR_ISLAND,Six rules have to do everything. Follow also means: look around when there is no trail.,"Na všetko máš len šesť pravidiel. Sleduj zároveň znamená: hľadaj, keď stopa nie je."
+TUTOR_ISLAND,"Water needs a few ants, clay needs many. Two rules with Barrier can share the work.","Voda potrebuje pár mravcov, hlina veľa. Dve pravidlá s Prekážkou si vedia prácu rozdeliť."
 SCENARIO_FROST,First Frost,Prvý mráz
-SCENARIO_FROST_BRIEF,"Frost kills everyone outside. Bring {goal} food, lose no more than {losses} ants.","Mráz zabije každého vonku. Prines {goal} jedla, nestrať viac ako {losses} mravcov."
-TUTOR_FROST,The sky warns you seven seconds before the frost. Who is not home by then freezes.,"Obloha varuje sedem sekúnd pred mrazom. Kto dovtedy nie je doma, zamrzne."
+SCENARIO_FROST_BRIEF,"The food is too far for a run home before the frost. Bring {goal} food, lose no more than {losses} ants.","Jedlo je priďaleko na útek domov pred mrazom. Prines {goal} jedla, nestrať viac ako {losses} mravcov."
+TUTOR_FROST,"The compost heap by the food stays warm and smells of C. Who is close to it can wait there, the others run home.","Kompost pri jedle hreje a vonia po C. Kto je pri ňom, môže prečkať tam, ostatní nech bežia domov."
 SCENARIO_LARDER,Winter Larder,Zimná špajza
-SCENARIO_LARDER_BRIEF,"Frost outside, hunger inside. Store {goal} food, lose no more than {losses} ants.","Vonku mráz, vnútri hlad. Nazbieraj {goal} jedla, nestrať viac ako {losses} mravcov."
-TUTOR_LARDER,"Two dangers, two rules at the top. Then four are left for the food.","Dve nebezpečenstvá, dve pravidlá navrchu. Na jedlo ostávajú štyri."
+SCENARIO_LARDER_BRIEF,Winter does not end. Keep the colony alive for {time} and lose no more than {losses} ants.,Zima nekončí. Udrž kolóniu nažive {time} a nestrať viac ako {losses} mravcov.
+TUTOR_LARDER,"Every step outside can kill, but an empty larder kills too. Go out only when the stock is low.","Každý krok vonku môže zabiť, prázdna špajza však tiež. Choď von, len keď je núdza."
 SCENARIO_RIVALS,The Red Nest,Červené hniezdo
 SCENARIO_RIVALS_BRIEF,Tear down the red nest and bring {goal} food.,Zbor červené hniezdo a prines {goal} jedla.
-TUTOR_RIVALS,The red nest sends raiders until soldiers have torn it down. Somebody has to show them the way.,"Červené hniezdo posiela nájazdníkov, kým ho vojaci nezboria. Niekto im musí ukázať cestu."
+TUTOR_RIVALS,The way to the red nest is long. A hurt soldier that goes home can show the fresh ones where the fight is.,"Cesta k červenému hniezdu je dlhá. Zranený vojak, čo ide domov, môže čerstvým ukázať, kde sa bojuje."
 SCENARIO_SIEGE,Siege,Obliehanie
 SCENARIO_SIEGE_BRIEF,"The rivals hide behind clay. Break in, tear the nest down and bring {goal} food.","Súperi sa skryli za hlinu. Prelom múr, zbor hniezdo a prines {goal} jedla."
-TUTOR_SIEGE,"Soldiers can dig, too. What comes first for them: the wall or the enemy?","Aj vojaci vedia kopať. Čo má u nich prednosť: múr, alebo nepriateľ?"
+TUTOR_SIEGE,"Somebody has to dig: soldiers, or workers that open the way for them. And what comes first, the wall or the enemy?","Niekto musí kopať: vojaci, alebo robotnice, čo im otvoria cestu. A čo má prednosť, múr, alebo nepriateľ?"
 SCENARIO_NIGHTFALL,The Long Night,Dlhá noc
-SCENARIO_NIGHTFALL_BRIEF,"Frost, spiders, raiders. Bring {goal} food and lose no more than {losses} ants.","Mráz, pavúky, nájazdníci. Prines {goal} jedla a nestrať viac ako {losses} mravcov."
-TUTOR_NIGHTFALL,Both castes need a plan for the frost. The rest is a matter of order.,Obe kasty potrebujú plán na mráz. Zvyšok je otázka poradia.
+SCENARIO_NIGHTFALL_BRIEF,"Raiders come with the frost. Kill {kills}, bring {goal} food, lose no more than {losses} ants.","Nájazdníci chodia s mrazom. Zabi {kills}, prines {goal} jedla, nestrať viac ako {losses} mravcov."
+TUTOR_NIGHTFALL,"The same sky can mean two things: workers run home, soldiers still have a fight to finish at the door.","Tá istá obloha môže znamenať dve veci: robotnice bežia domov, vojaci majú pri dverách ešte boj."
 SCENARIO_QUEEN,The Red Queen,Červená kráľovná
 SCENARIO_QUEEN_BRIEF,"Cross the water, break the wall, tear down both nests and bring {goal} food.","Prejdi vodu, prelom múr, zbor obe hniezda a prines {goal} jedla."
 TUTOR_QUEEN,"Everything you know, on one board. A trail over the bridge shows your soldiers the way.","Všetko, čo vieš, na jednej doske. Stopa cez most ukáže vojakom cestu."
@@ -374,3 +375,12 @@ ENDING_MAP,Back to the colony,Späť ku kolónii
 RESULT_LOSSES,Ants lost,Straty
 RESULT_BEST_SHORT,best {value},naj {value}
 MENU_LEAVES,Leaves: {leaves},Listy: {leaves}
+HUD_HOLD,Hold out,Vydrž
+HUD_SPOILED,Spoiled {count},Pokazené {count}
+DIAG_SPOILED,{count} toadstools went into the larder and spoiled the food. Let ants that smell C walk past.,"Do špajze sa dostalo {count} muchotrávok a pokazili zásoby. Nech mravce, čo cítia C, idú ďalej."
+DIAG_WRONG_TRAIL,"Your ants follow trail A, but strangers laid it. Use the other trail for your own road.","Mravce sledujú stopu A, tú však nechal niekto cudzí. Na vlastnú cestu použi druhú stopu."
+MOMENT_FOOD,First food at home!,Prvé jedlo je doma!
+MOMENT_TRAIL,The colony has a road!,Kolónia má cestu!
+MOMENT_GROWN,The nest is growing!,Hniezdo rastie!
+MOMENT_RIVAL,A rival has fallen!,Votrelec padol!
+MOMENT_HILL,The red nest falls!,Červené hniezdo padlo!

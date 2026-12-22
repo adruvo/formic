@@ -1,7 +1,7 @@
 class_name CampaignEarly
 extends RefCounted
-## Chapters 1 to 3: the leaf litter, where every scenario teaches one card, the moss meadow,
-## where the board starts empty, and the dark wood with its first enemies.
+## Chapters 1 and 2: the leaf litter, where every scenario teaches one card, and the moss
+## meadow, where the board starts empty.
 
 const W: int = RuleSet.WORKER
 const S: int = RuleSet.SOLDIER
@@ -105,7 +105,7 @@ static func scent() -> ScenarioDef:
 		+ RuleLists.rule(W, 4, 0, 0, Cards.A_WANDER)
 	)
 	def.solution = RuleLists.rule(W, 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
-	def.spare = [W, 3, RuleSet.SLOT_CONDITION_A]
+	def.lean = RuleLists.rule(W, 3, Cards.NONE, Cards.NONE, Cards.A_FOLLOW_A)
 	return def
 
 
@@ -145,87 +145,69 @@ static func order() -> ScenarioDef:
 		+ RuleLists.rule(W, 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
 		+ RuleLists.rule(W, 4, Cards.NONE, Cards.NONE, Cards.A_WANDER)
 	)
-	def.spare = [W, 3, RuleSet.SLOT_CONDITION_A]
+	def.lean = (
+		RuleLists.homeward(2)
+		+ RuleLists.rule(W, 3, Cards.NONE, Cards.NONE, Cards.A_FOLLOW_A)
+		+ RuleLists.rule(W, 4, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+	)
 	return def
 
 
+## Toadstools stand on the way and look like food. Where it smells of C, an ant without a load
+## has to keep to the road: only two conditions together say that.
 static func two_ifs() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("twoifs", 51)
 	def.biome = "moss"
-	def.nest = Vector2i(48, 44)
-	def.food = [Vector3i(16, 20, 3), Vector3i(48, 10, 3), Vector3i(80, 20, 3)]
+	def.nest = Vector2i(48, 46)
+	def.food = [Vector3i(16, 14, 3), Vector3i(48, 9, 3), Vector3i(80, 14, 3)]
+	def.poison = [Vector3i(33, 29, 2), Vector3i(48, 27, 2), Vector3i(63, 29, 2)]
+	def.scents = [Vector4i(33, 29, 7, 2), Vector4i(48, 27, 7, 2), Vector4i(63, 29, 7, 2)]
 	def.food_per_cell = 9
-	def.rock_circles = [Vector3i(32, 32, 4), Vector3i(64, 32, 4)]
-	def.pebbles = 10
-	def.workers = 44
-	def.max_ants = 100
+	def.pebbles = 8
+	def.workers = 50
+	def.max_ants = 110
 	def.brood_cost = 4
-	def.goal_food = 190
+	def.goal_food = 120
 	def.time_limit = 240
-	def.par_time = 90
-	def.par_cards = 12
-	def.par_losses = 0
-	def.cards = [
-		Cards.C_CARRYING, Cards.C_NOT_CARRYING, Cards.C_SEES_FOOD, Cards.C_AT_NEST, Cards.C_SMELLS_A
-	]
-	def.unlocks = [Cards.C_NOT_CARRYING, Cards.C_AT_NEST]
-	def.preset_locked = (
-		RuleLists.rule(W, 0, Cards.C_SEES_FOOD, Cards.NONE, Cards.A_GRAB)
-		+ RuleLists.rule(W, 1, Cards.C_CARRYING, Cards.NONE, Cards.A_DROP)
-		+ RuleLists.homeward(2)
-		+ RuleLists.rule(W, 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(W, 4, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+	def.par_time = 80
+	def.par_cards = 15
+	def.cards = RuleLists.campaign_cards([Cards.C_SMELLS_C])
+	def.unlocks = [Cards.C_NOT_CARRYING, Cards.C_AT_NEST, Cards.C_SMELLS_C]
+	def.preset_free = RuleLists.below(1, RuleLists.forager(0, true))
+	def.solution = RuleLists.program(W, "smells_c not_carrying follow_a")
+	def.lean = (
+		RuleLists.program(W, "smells_c wander") + RuleLists.below(1, RuleLists.forager(0, true))
 	)
-	def.solution = [
-		W,
-		0,
-		RuleSet.SLOT_CONDITION_B,
-		Cards.C_NOT_CARRYING,
-		W,
-		1,
-		RuleSet.SLOT_CONDITION_B,
-		Cards.C_AT_NEST
-	]
-	def.spare = [W, 0, RuleSet.SLOT_CONDITION_B]
 	return def
 
 
+## An old trail A of strangers leads into nothing, and everybody who trusts it is lost there.
 static func road() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("road", 33)
 	def.biome = "moss"
 	def.nest = Vector2i(48, 30)
 	def.food = [Vector3i(12, 10, 3), Vector3i(84, 50, 3)]
 	def.food_per_cell = 7
-	def.rock_rects = [Rect2i(26, 3, 3, 30), Rect2i(66, 26, 3, 31)]
-	def.rock_circles = [Vector3i(40, 46, 3), Vector3i(58, 12, 3)]
+	def.scents = [Vector4i(48, 14, 12, 0), Vector4i(48, 46, 12, 0)]
+	def.rock_rects = [Rect2i(26, 3, 3, 26), Rect2i(66, 31, 3, 26)]
 	def.pebbles = 8
 	def.workers = 40
 	def.max_ants = 100
 	def.brood_cost = 4
 	def.goal_food = 100
-	def.time_limit = 300
-	def.par_time = 140
+	def.time_limit = 270
+	def.par_time = 105
 	def.par_cards = 12
-	def.par_losses = 0
-	def.cards = [
-		Cards.C_CARRYING,
-		Cards.C_SMELLS_A,
-		Cards.A_GO_HOME,
-		Cards.A_FOLLOW_A,
-		Cards.A_WANDER,
-		Cards.M_LAY_A,
-	]
-	def.unlocks = [Cards.C_SEES_FOOD, Cards.A_GRAB, Cards.A_DROP]
+	def.cards = RuleLists.campaign_cards([Cards.C_SMELLS_B, Cards.A_FOLLOW_B, Cards.M_LAY_B])
+	def.unlocks = [Cards.C_SMELLS_B, Cards.A_FOLLOW_B, Cards.M_LAY_B]
 	def.preset_locked = RuleLists.grab(0) + RuleLists.drop(1)
-	def.solution = (
-		RuleLists.rule(W, 2, Cards.C_CARRYING, Cards.NONE, Cards.A_GO_HOME, Cards.M_LAY_A)
-		+ RuleLists.rule(W, 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(W, 4, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+	def.solution = RuleLists.below(
+		2, RuleLists.program(W, "carrying go_home lay_b / smells_b follow_b / wander")
 	)
-	def.spare = [W, 3, RuleSet.SLOT_CONDITION_A]
 	return def
 
 
+## The first empty board, and the card that every program ended with is missing.
 static func scratch() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("scratch", 44)
 	def.biome = "moss"
@@ -238,20 +220,23 @@ static func scratch() -> ScenarioDef:
 	def.max_ants = 140
 	def.brood_cost = 4
 	def.goal_food = 320
-	def.time_limit = 300
-	def.par_time = 115
-	def.par_cards = 12
-	def.par_losses = 0
-	def.cards = RuleLists.campaign_cards([])
-	def.solution = RuleLists.forager(0, true)
-	def.spare = [
-		W,
-		3,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		0,
-		RuleSet.SLOT_CONDITION_B,
-	]
+	def.time_limit = 240
+	def.par_time = 110
+	def.par_cards = 10
+	def.cards = RuleLists.without(RuleLists.campaign_cards([]), Cards.A_WANDER)
+	def.unlocks = [Cards.C_SEES_FOOD, Cards.A_GRAB, Cards.A_DROP]
+	def.solution = (
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		follow_a
+		"""
+		)
+	)
 	return def
 
 
@@ -268,20 +253,23 @@ static func restless() -> ScenarioDef:
 	def.max_ants = 50
 	def.goal_food = 290
 	def.time_limit = 250
-	def.par_time = 225
+	def.par_time = 215
 	def.par_cards = 8
 	def.card_limit = 8
-	def.spare = [W, 2, RuleSet.SLOT_CONDITION_A]
-	def.par_losses = 0
 	def.cards = RuleLists.campaign_cards([])
-	def.unlocks = []
-	def.preset_locked = PackedInt32Array()
 	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_CARRYING, Cards.C_AT_NEST, Cards.A_DROP)
-		+ RuleLists.rule(W, 1, Cards.C_CARRYING, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.rule(W, 2, Cards.C_SEES_FOOD, Cards.NONE, Cards.A_GRAB)
-		+ RuleLists.rule(W, 3, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+		RuleLists
+		. program(
+			W,
+			"""
+		carrying at_nest drop
+		carrying go_home
+		sees_food grab
+		wander
+		"""
+		)
 	)
+	def.lean = RuleLists.program(W, "carrying at_nest drop / carrying go_home / grab")
 	return def
 
 
@@ -299,243 +287,38 @@ static func breadcrumbs() -> ScenarioDef:
 	def.brood_cost = 4
 	def.goal_food = 100
 	def.time_limit = 300
-	def.par_time = 225
-	def.par_cards = 13
-	def.par_losses = 0
-	def.spare = [
-		W,
-		3,
-		RuleSet.SLOT_ACTION,
-		W,
-		2,
-		RuleSet.SLOT_MARKER,
-	]
-	def.cards = RuleLists.campaign_cards([Cards.C_SMELLS_B, Cards.A_FOLLOW_B, Cards.M_LAY_B])
-	def.cards.remove_at(def.cards.find(Cards.A_GO_HOME))
-	def.unlocks = [Cards.C_SMELLS_B, Cards.A_FOLLOW_B, Cards.M_LAY_B]
+	def.par_time = 130
+	def.par_cards = 10
+	def.cards = RuleLists.without(
+		RuleLists.campaign_cards([Cards.C_SMELLS_B, Cards.A_FOLLOW_B, Cards.M_LAY_B]),
+		Cards.A_GO_HOME
+	)
 	def.solution = (
-		RuleLists.grab(0)
-		+ RuleLists.drop(1)
-		+ RuleLists.rule(W, 2, Cards.C_CARRYING, Cards.NONE, Cards.A_FOLLOW_B, Cards.M_LAY_A)
-		+ RuleLists.rule(W, 3, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(W, 4, Cards.NONE, Cards.NONE, Cards.A_WANDER, Cards.M_LAY_B)
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying follow_b
+		wander lay_b
+		"""
+		)
+	)
+	# The busiest form: a second trail that leads out to the food.
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying follow_b lay_a
+		follow_a lay_b
+		"""
+		)
 	)
 	return def
 
-
-static func beetles() -> ScenarioDef:
-	var def: ScenarioDef = Scenarios.base("beetles", 55)
-	def.biome = "dusk"
-	def.nest = Vector2i(14, 30)
-	def.food = [Vector3i(82, 30, 4)]
-	def.food_per_cell = 6
-	def.rock_rects = [Rect2i(40, 3, 6, 21), Rect2i(40, 36, 6, 21)]
-	def.rock_circles = [Vector3i(62, 16, 4), Vector3i(62, 44, 4)]
-	def.pebbles = 6
-	def.workers = 50
-	def.soldiers = 14
-	def.max_ants = 120
-	def.brood_cost = 5
-	def.goal_food = 60
-	def.goal_kills = 2
-	def.time_limit = 300
-	def.par_time = 160
-	def.par_cards = 17
-	def.uses_soldiers = true
-	def.enemies = [
-		Vector4i(0, ScenarioDef.ENEMY_BEETLE, 43, 30),
-		Vector4i(0, ScenarioDef.ENEMY_BEETLE, 64, 30),
-	]
-	def.par_losses = 6
-	def.cards = RuleLists.campaign_cards([Cards.C_SEES_ENEMY, Cards.A_ATTACK])
-	def.unlocks = [Cards.C_SEES_ENEMY, Cards.A_ATTACK]
-	def.solution = (
-		RuleLists.rule(S, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
-		+ RuleLists.forager(0, true)
-		+ RuleLists.rule(S, 1, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(S, 2, Cards.NONE, Cards.NONE, Cards.A_WANDER)
-	)
-	def.spare = [
-		W,
-		3,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		0,
-		RuleSet.SLOT_CONDITION_B,
-		S,
-		1,
-		RuleSet.SLOT_ACTION,
-		S,
-		0,
-		RuleSet.SLOT_CONDITION_A,
-	]
-	return def
-
-
-static func alarm() -> ScenarioDef:
-	var def: ScenarioDef = Scenarios.base("alarm", 66)
-	def.biome = "dusk"
-	def.nest = Vector2i(48, 30)
-	def.food = [Vector3i(12, 12, 3), Vector3i(84, 48, 3)]
-	def.food_per_cell = 12
-	def.rock_circles = [Vector3i(30, 34, 4), Vector3i(66, 24, 4), Vector3i(48, 10, 3)]
-	def.pebbles = 8
-	def.workers = 50
-	def.soldiers = 16
-	def.max_ants = 120
-	def.brood_cost = 5
-	def.start_stock = 10
-	def.goal_food = 300
-	def.max_deaths = 25
-	def.time_limit = 300
-	def.par_time = 155
-	def.par_cards = 20
-	def.uses_soldiers = true
-	def.enemies = [
-		Vector4i(15, ScenarioDef.ENEMY_BEETLE, 18, 18),
-		Vector4i(30, ScenarioDef.ENEMY_BEETLE, 78, 42),
-		Vector4i(40, ScenarioDef.ENEMY_RAIDER, 90, 6),
-		Vector4i(42, ScenarioDef.ENEMY_RAIDER, 90, 8),
-		Vector4i(70, ScenarioDef.ENEMY_BEETLE, 30, 22),
-		Vector4i(100, ScenarioDef.ENEMY_BEETLE, 66, 38),
-		Vector4i(80, ScenarioDef.ENEMY_RAIDER, 6, 52),
-		Vector4i(82, ScenarioDef.ENEMY_RAIDER, 6, 54),
-		Vector4i(84, ScenarioDef.ENEMY_RAIDER, 8, 54),
-		Vector4i(130, ScenarioDef.ENEMY_RAIDER, 90, 6),
-		Vector4i(132, ScenarioDef.ENEMY_RAIDER, 6, 6),
-	]
-	def.par_losses = 5
-	def.cards = RuleLists.campaign_cards(
-		[
-			Cards.C_SEES_ENEMY,
-			Cards.A_ATTACK,
-			Cards.A_FLEE,
-			Cards.C_SMELLS_B,
-			Cards.A_FOLLOW_B,
-			Cards.M_LAY_B
-		]
-	)
-	def.unlocks = [Cards.A_FLEE]
-	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_FLEE, Cards.M_LAY_B)
-		+ RuleLists.forager(1, true)
-		+ RuleLists.rule(S, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
-		+ RuleLists.rule(S, 1, Cards.C_SMELLS_B, Cards.NONE, Cards.A_FOLLOW_B)
-		+ RuleLists.rule(S, 2, Cards.NONE, Cards.NONE, Cards.A_WANDER)
-	)
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		1,
-		RuleSet.SLOT_CONDITION_B,
-		W,
-		0,
-		RuleSet.SLOT_MARKER,
-		S,
-		2,
-		RuleSet.SLOT_ACTION,
-		S,
-		1,
-		RuleSet.SLOT_CONDITION_A,
-		S,
-		1,
-		RuleSet.SLOT_ACTION,
-		S,
-		0,
-		RuleSet.SLOT_CONDITION_A,
-	]
-	return def
-
-
-## Raiders come from every side. Soldiers that chase them leave the door open.
-static func gate() -> ScenarioDef:
-	var def: ScenarioDef = Scenarios.base("gate", 71)
-	def.biome = "dusk"
-	def.nest = Vector2i(48, 30)
-	def.food = [Vector3i(26, 16, 3), Vector3i(70, 44, 3), Vector3i(72, 14, 2)]
-	def.food_per_cell = 7
-	def.rock_circles = [Vector3i(36, 34, 3), Vector3i(60, 26, 3)]
-	def.pebbles = 8
-	def.workers = 50
-	def.soldiers = 14
-	def.max_ants = 110
-	def.brood_cost = 5
-	def.start_stock = 30
-	def.goal_food = 400
-	def.time_limit = 270
-	def.par_time = 165
-	def.par_cards = 20
-	def.uses_soldiers = true
-	def.enemies = [
-		Vector4i(10, ScenarioDef.ENEMY_STAG, 88, 30),
-		Vector4i(50, ScenarioDef.ENEMY_STAG, 48, 6),
-		Vector4i(90, ScenarioDef.ENEMY_STAG, 6, 50),
-		Vector4i(94, ScenarioDef.ENEMY_STAG, 6, 12),
-		Vector4i(130, ScenarioDef.ENEMY_STAG, 88, 8),
-	]
-	def.max_deaths = 30
-	def.goal_kills = 5
-	def.par_losses = 2
-	def.spare = [
-		W,
-		0,
-		RuleSet.SLOT_MARKER,
-		S,
-		2,
-		RuleSet.SLOT_ACTION,
-		S,
-		0,
-		RuleSet.SLOT_ACTION,
-	]
-	def.cards = RuleLists.war_cards([Cards.C_HURT])
-	def.unlocks = [Cards.C_HURT]
-	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_FLEE, Cards.M_LAY_B)
-		+ RuleLists.forager(1, true)
-		+ RuleLists.rule(S, 0, Cards.C_HURT, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.rule(S, 1, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
-		+ RuleLists.rule(S, 2, Cards.NONE, Cards.NONE, Cards.A_FOLLOW_A)
-	)
-	return def
-
-
-## Spiders kill a worker with one bite. Soldiers survive if they rest in time.
-static func spider() -> ScenarioDef:
-	var def: ScenarioDef = Scenarios.base("spider", 81)
-	def.biome = "dusk"
-	def.nest = Vector2i(14, 30)
-	def.food = [Vector3i(82, 14, 3), Vector3i(82, 46, 3), Vector3i(30, 48, 1)]
-	def.food_per_cell = 7
-	def.rock_rects = [Rect2i(44, 3, 4, 16), Rect2i(44, 26, 4, 9), Rect2i(44, 42, 4, 15)]
-	def.pebbles = 7
-	def.workers = 50
-	def.soldiers = 22
-	def.max_ants = 120
-	def.brood_cost = 4
-	def.goal_food = 90
-	def.goal_kills = 2
-	def.max_deaths = 24
-	def.time_limit = 330
-	def.par_time = 195
-	def.par_cards = 18
-	def.uses_soldiers = true
-	def.enemies = [
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 48, 22),
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 48, 38),
-	]
-	def.par_losses = 9
-	def.cards = RuleLists.war_cards([Cards.C_HURT])
-	def.unlocks = []
-	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_FLEE)
-		+ RuleLists.grab(1)
-		+ RuleLists.drop(2)
-		+ RuleLists.homeward(3)
-		+ RuleLists.rule(W, 4, Cards.NONE, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(S, 0, Cards.C_HURT, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.rule(S, 1, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
-		+ RuleLists.rule(S, 2, Cards.NONE, Cards.NONE, Cards.A_WANDER)
-	)
-	return def
+## The beetles sit right where the workers would look for food. Soldiers go first, carry the
+## first crumbs home and so open a road, the workers wait until they smell it.

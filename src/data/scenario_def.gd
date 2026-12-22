@@ -30,12 +30,22 @@ var pebbles: int = 0
 ## (center x, center y, radius)
 var food: Array[Vector3i] = []
 var food_per_cell: int = 6
+## Toadstools, (center x, center y, radius). They look like food to an ant, but every piece
+## that reaches the nest spoils some of the stock.
+var poison: Array[Vector3i] = []
+## Smells of the land that never fade, (center x, center y, radius, channel 0 to 2). They
+## are strongest in the middle.
+var scents: Array[Vector4i] = []
+## Warm places out on the map that shelter from frost, (center x, center y, radius).
+var warm: Array[Vector3i] = []
 
 var workers: int = 40
 var soldiers: int = 0
 var max_ants: int = 60
 ## Food delivered per new worker, 0 = the colony does not grow.
 var brood_cost: int = 0
+## The colony raises soldiers instead of workers.
+var brood_soldiers: bool = false
 var start_stock: int = 0
 var hunger: bool = false
 ## How long an ant lasts without a meal when hunger is on.
@@ -47,10 +57,16 @@ var flood_duration: int = 0
 ## floods or frost.
 var frost_period: int = 0
 var frost_duration: int = 0
+## Winter without a break: the chance that an ant outside takes harm in one of its updates.
+var chill: float = 0.0
 ## (second, kind, x, y)
 var enemies: Array[Vector4i] = []
 ## Seconds between two raiders that leave a rival nest.
 var hill_seconds: int = 12
+## Spiders that no ant disturbs mend: a hit point after so many updates, 0 for never.
+var spiders_heal: int = 0
+## Pieces of food a slain rival leaves behind.
+var prey: int = 0
 var stock_low_limit: int = 20
 ## Sandbox: seconds between new food piles, 0 = food never comes back.
 var regrow_seconds: int = 0
@@ -60,6 +76,8 @@ var goal_food: int = 0
 var goal_kills: int = 0
 ## Win only after every rival nest has fallen.
 var goal_hill: bool = false
+## Win by lasting until the time is up. max_deaths and hunger are what can go wrong.
+var goal_hold: bool = false
 ## Lose when this many seconds have passed. 0 = no limit (sandbox).
 var time_limit: int = 180
 ## Lose when more ants than this have died. 0 = losses do not matter.
@@ -85,9 +103,10 @@ var preset_free: PackedInt32Array = PackedInt32Array()
 var solution: PackedInt32Array = PackedInt32Array()
 ## True when the solution replaces the free cards of the board instead of adding to them.
 var solution_clears: bool = false
-## Flat [caste, rule, slot] groups: cards the solution also wins without, the tricks a
-## player can find after the win. The balance test plays it.
-var spare: PackedInt32Array = PackedInt32Array()
+## The smallest program that is known to win, for players who want to find it after the win.
+var lean: PackedInt32Array = PackedInt32Array()
+## A second program that wins with another idea. All of them are played by the balance test.
+var other: PackedInt32Array = PackedInt32Array()
 ## HintLadder.Level the help starts at: 1 says it in words, 3 shows card and slot at once.
 var hint_level: int = 1
 var uses_soldiers: bool = false
@@ -123,9 +142,18 @@ func solved_rules() -> RuleSet:
 
 ## The smallest board that is known to win.
 func lean_rules() -> RuleSet:
-	var rules: RuleSet = solved_rules()
-	for start: int in range(0, spare.size() - 2, 3):
-		rules.remove(spare[start], spare[start + 1], spare[start + 2])
+	return _rules_with(lean) if not lean.is_empty() else solved_rules()
+
+
+## The board of the second idea.
+func other_rules() -> RuleSet:
+	return _rules_with(other)
+
+
+func _rules_with(list: PackedInt32Array) -> RuleSet:
+	var rules: RuleSet = starting_rules()
+	rules.clear_unlocked()
+	rules.apply_list(list, false)
 	return rules
 
 
@@ -142,6 +170,8 @@ func brief_values() -> Dictionary:
 		"losses": max_deaths,
 		"cards": card_limit,
 		"food": goal_food,
+		"limit": stock_low_limit,
+		"time": "%d:%02d" % [floori(time_limit / 60.0), time_limit % 60],
 	}
 
 

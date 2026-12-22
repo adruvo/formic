@@ -1,7 +1,8 @@
 class_name Scenarios
 extends RefCounted
 ## The scenario table: seven chapters, the sandbox and the little colony that lives behind
-## the main menu. The scenarios themselves are in CampaignEarly, CampaignMiddle and CampaignLate.
+## the main menu. The scenarios themselves are in CampaignEarly,
+## CampaignWood, CampaignMiddle and CampaignLate.
 
 const SANDBOX_ID: String = "sandbox"
 const MENU_ID: String = "menu"
@@ -61,10 +62,10 @@ static func _chapter(chapter: int) -> Array[ScenarioDef]:
 			]
 		2:
 			return [
-				CampaignEarly.beetles(),
-				CampaignEarly.alarm(),
-				CampaignEarly.gate(),
-				CampaignEarly.spider(),
+				CampaignWood.beetles(),
+				CampaignWood.alarm(),
+				CampaignWood.gate(),
+				CampaignWood.spider(),
 			]
 		3:
 			return [

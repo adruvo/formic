@@ -165,7 +165,8 @@ func test_scenario_list_is_a_tutorial_arc() -> void:
 		assert_object(Scenarios.by_id(def.id)).is_not_null()
 		assert_array(Biome.ids()).contains([def.biome])
 		assert_str(def.hint_key()).is_equal("TUTOR_" + def.id.to_upper())
-		assert_int(def.par_time).is_less(def.time_limit)
+		if not def.goal_hold:
+			assert_int(def.par_time).is_less(def.time_limit)
 		for card: int in def.unlocks:
 			assert_bool(known.has(card)).is_false()
 			known[card] = true
@@ -215,7 +216,7 @@ func test_scenario_texts_exist_in_both_languages() -> void:
 				assert_str(String(translation.get_message(tutor))).is_not_empty()
 				# The numbers in the brief are the numbers of the goal.
 				var brief: String = translation.get_message(def.brief_key)
-				assert_str(brief).contains("{goal}")
+				assert_str(brief).contains("{time}" if def.goal_hold else "{goal}")
 				assert_str(brief.format(def.brief_values())).not_contains("{")
 				if def.max_deaths > 0:
 					assert_str(brief).contains("{losses}")

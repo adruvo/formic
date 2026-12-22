@@ -17,7 +17,8 @@ func _check(id: String) -> void:
 			wins += 1
 			total_seconds += solved.seconds()
 			assert_float(solved.seconds()).is_greater(10.0)
-			assert_float(solved.seconds()).is_less(float(def.time_limit))
+			if not def.goal_hold:
+				assert_float(solved.seconds()).is_less(float(def.time_limit))
 	assert_int(wins).is_equal(SEEDS.size())
 	# The solution is a fair par: on average it is inside one and a half par times.
 	assert_float(total_seconds / float(maxi(wins, 1))).is_less(float(def.par_time) * 1.5)

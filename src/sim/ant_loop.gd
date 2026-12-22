@@ -37,6 +37,9 @@ const SENSE_SIN: float = 0.5646
 const FOLLOW_TURN: float = 0.4
 const SMELL_THRESHOLD: float = 0.03
 const DEPOSIT: float = 1.0
+## Steps around the middle of the nest where no trail holds. Ants that wait on the mound
+## still smell what leads up to it.
+const SCENTLESS: int = 1
 const FIELD_CAP: float = 10.0
 const CHARGE_DECAY: float = 0.99
 const GRAB_REACH_SQUARED: float = 0.8
@@ -146,6 +149,9 @@ func run(sim: ColonySim, phase: int) -> void:
 	var work_near: PackedInt32Array = map.work_near
 	var has_work: bool = map.has_work
 	var freezing: bool = sim.freezing
+	var freeze_chance: float = FREEZE_CHANCE if freezing else sim.def.chill
+	var cold: bool = freeze_chance > 0.0
+	var warm: PackedByteArray = map.warm
 	var hp: PackedByteArray = sim.hp
 	var max_hp: PackedInt32Array = ColonySim.MAX_HP
 	var hunger: bool = sim.def.hunger
@@ -210,9 +216,9 @@ func run(sim: ColonySim, phase: int) -> void:
 				facts |= FACT_HUNGRY
 
 		var home_steps: int = home_dist[cell]
-		if freezing and home_steps > SHELTER:
+		if cold and home_steps > SHELTER and warm[cell] == 0:
 			random = (random * 1103515245 + 12345) & 0x7fffffff
-			if float(random) * RANDOM_SCALE < FREEZE_CHANCE:
+			if float(random) * RANDOM_SCALE < freeze_chance:
 				if hp[i] <= 1:
 					sim.kill_ant(i, ColonySim.DeathCause.FROZEN)
 					continue
@@ -316,6 +322,7 @@ func run(sim: ColonySim, phase: int) -> void:
 						angle += PI
 						pace = 0.0
 						sim.picked += 1
+						sim.tainted[i] = map.poison[target]
 						sim.add_event(ColonySim.EVENT_PICKUP, ax, ay)
 				else:
 					angle = atan2(food_dy, food_dx) + roll * 0.3
@@ -326,10 +333,14 @@ func run(sim: ColonySim, phase: int) -> void:
 				carrying[i] = 0
 				angle += PI
 				if not outside:
-					sim.deliver(ax, ay)
+					if sim.tainted[i] != 0:
+						sim.spoil(ax, ay)
+					else:
+						sim.deliver(ax, ay)
 				else:
 					sim.dropped += 1
-					map.add_food(cell)
+					if sim.tainted[i] == 0:
+						map.add_food(cell)
 		elif action == 27:
 			if enemy >= 0 and enemy_gap < ATTACK_REACH_SQUARED * enemy_girth[enemy]:
 				pace = 0.0
@@ -384,6 +395,13 @@ func run(sim: ColonySim, phase: int) -> void:
 					next_x = ax
 				next_cell = int(next_y) * w + int(next_x)
 			if next_cell == cell:
+				# Rounding can put an ant a hair inside a rock. It walks out towards the nest.
+				if blocked[cell] != 0:
+					next_x = ax + cos(home_angle[cell]) * SPEED
+					next_y = ay + sin(home_angle[cell]) * SPEED
+					next_cell = int(next_y) * w + int(next_x)
+					crowd[cell] -= 1
+					crowd[next_cell] += 1
 				x[i] = next_x
 				y[i] = next_y
 			elif (
@@ -405,7 +423,7 @@ func run(sim: ColonySim, phase: int) -> void:
 		# now stands, so an ant that reacts to a scent by laying it keeps smelling it.
 		if marker != 0:
 			var scent: float = charge[i] if chosen == rule_of[i] else 1.0
-			if outside:
+			if home_dist[cell] > SCENTLESS:
 				var index: int = cell * 3 + marker - 40
 				var stored: float = scents[index] + deposit * scent
 				scents[index] = stored if stored < cap else cap

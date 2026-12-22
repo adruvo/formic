@@ -6,133 +6,178 @@ const W: int = RuleSet.WORKER
 const S: int = RuleSet.SOLDIER
 
 
+## The way home is too long for the warning. A warm compost heap that smells of C lies half
+## way: whoever smells it goes there, the others go home.
 static func frost() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("frost", 151)
 	def.biome = "frost"
-	def.nest = Vector2i(40, 30)
-	def.food = [Vector3i(24, 20, 2), Vector3i(26, 44, 2), Vector3i(58, 40, 2), Vector3i(86, 12, 3)]
+	def.nest = Vector2i(12, 30)
+	def.food = [Vector3i(80, 18, 3), Vector3i(80, 42, 3)]
 	def.food_per_cell = 12
+	def.warm = [Vector3i(62, 30, 6)]
+	def.scents = [Vector4i(62, 30, 25, 2)]
 	def.frost_period = 45
-	def.frost_duration = 10
-	def.rock_circles = [Vector3i(52, 20, 3), Vector3i(70, 32, 4)]
-	def.pebbles = 8
-	def.workers = 45
-	def.max_ants = 45
-	def.goal_food = 440
-	def.max_deaths = 14
-	def.time_limit = 300
-	def.par_time = 165
-	def.par_cards = 14
-	def.par_losses = 0
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		1,
-		RuleSet.SLOT_CONDITION_B,
-	]
-	def.cards = RuleLists.campaign_cards([Cards.C_STORM, Cards.C_FAR, Cards.C_SCOUT])
+	def.frost_duration = 9
+	def.rock_circles = [Vector3i(40, 14, 3), Vector3i(40, 46, 3)]
+	def.pebbles = 6
+	def.workers = 60
+	def.max_ants = 60
+	def.goal_food = 110
+	def.max_deaths = 10
+	def.time_limit = 330
+	def.par_time = 260
+	def.par_cards = 15
+	def.par_losses = 1
+	def.cards = RuleLists.campaign_cards(
+		[Cards.C_STORM, Cards.C_FAR, Cards.C_SCOUT, Cards.C_SMELLS_C, Cards.A_FOLLOW_C]
+	)
 	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_STORM, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.forager(1, true)
+		RuleLists
+		. program(
+			W,
+			"""
+		storm smells_c follow_c
+		storm go_home
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		follow_a
+		"""
+		)
+	)
+	# Distance instead of smell: whoever is far out goes to the heap.
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		storm far follow_c
+		storm go_home
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		follow_a
+		"""
+		)
 	)
 	return def
 
 
-## Frost outside, hunger inside. The stock must grow faster than the colony eats it.
+## Snow that never stops: every walk costs lives, and an empty larder costs all of them. The
+## colony goes out only while the stock is low.
 static func larder() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("larder", 161)
 	def.biome = "frost"
-	def.nest = Vector2i(16, 44)
-	def.food = [Vector3i(40, 40, 3), Vector3i(34, 18, 3), Vector3i(70, 30, 4)]
-	def.food_per_cell = 12
-	def.frost_period = 60
-	def.frost_duration = 12
+	def.nest = Vector2i(40, 32)
+	def.food = [Vector3i(60, 20, 3), Vector3i(22, 18, 3), Vector3i(58, 48, 3)]
+	def.food_per_cell = 14
+	def.chill = 0.0016
 	def.hunger = true
-	def.energy_seconds = 60
-	def.start_stock = 40
-	def.rock_circles = [Vector3i(54, 44, 4), Vector3i(52, 18, 3)]
+	def.energy_seconds = 30
+	def.start_stock = 15
+	def.rock_circles = [Vector3i(54, 34, 3)]
 	def.pebbles = 8
 	def.workers = 60
 	def.max_ants = 60
-	def.goal_food = 480
-	def.max_deaths = 12
-	def.time_limit = 330
-	def.par_time = 185
-	def.par_cards = 14
-	def.par_losses = 0
-	def.spare = [W, 1, RuleSet.SLOT_ACTION]
+	def.goal_hold = true
+	def.max_deaths = 17
+	def.time_limit = 240
+	def.par_time = 240
+	def.par_cards = 12
+	def.par_losses = 4
 	def.cards = RuleLists.campaign_cards(
-		[Cards.C_STORM, Cards.C_FAR, Cards.C_SCOUT, Cards.C_HUNGRY, Cards.C_STOCK_LOW]
+		[Cards.C_FAR, Cards.C_SCOUT, Cards.C_HUNGRY, Cards.C_STOCK_LOW]
 	)
 	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_STORM, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.rule(W, 1, Cards.C_HUNGRY, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.grab(2)
-		+ RuleLists.drop(3)
-		+ RuleLists.homeward(4)
-		+ RuleLists.rule(W, 5, Cards.NONE, Cards.NONE, Cards.A_FOLLOW_A)
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		stock_low follow_a
+		go_home
+		"""
+		)
+	)
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		scout follow_a
+		go_home
+		"""
+		)
 	)
 	return def
 
 
-## The first rival nest. It sends raiders until it is torn down.
+## The red nest is far and strong. Soldiers that crawl home hurt lay trail B on the way, and the
+## fresh ones follow it back to the fight.
 static func rivals() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("rivals", 171)
 	def.biome = "frost"
 	def.nest = Vector2i(14, 14)
-	def.food = [Vector3i(44, 14, 3), Vector3i(20, 46, 3)]
+	def.food = [Vector3i(40, 12, 3), Vector3i(16, 44, 3)]
 	def.food_per_cell = 9
 	def.rock_circles = [Vector3i(46, 32, 5), Vector3i(66, 18, 4)]
 	def.pebbles = 8
 	def.workers = 50
-	def.soldiers = 26
-	def.max_ants = 120
+	def.soldiers = 34
+	def.max_ants = 108
 	def.brood_cost = 5
 	def.start_stock = 20
-	def.goal_food = 300
+	def.goal_food = 150
 	def.goal_hill = true
-	def.time_limit = 220
-	def.par_time = 115
+	def.time_limit = 240
+	def.par_time = 195
 	def.par_cards = 20
 	def.uses_soldiers = true
-	def.enemies = [Vector4i(0, ScenarioDef.ENEMY_HILL, 80, 46)]
-	def.hill_seconds = 14
-	def.par_losses = 3
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		4,
-		RuleSet.SLOT_ACTION,
-		W,
-		3,
-		RuleSet.SLOT_MARKER,
-		W,
-		1,
-		RuleSet.SLOT_CONDITION_B,
-		W,
-		0,
-		RuleSet.SLOT_ACTION,
-		S,
-		1,
-		RuleSet.SLOT_CONDITION_A,
-		S,
-		1,
-		RuleSet.SLOT_ACTION,
-		S,
-		0,
-		RuleSet.SLOT_CONDITION_A,
+	def.enemies = [
+		Vector4i(0, ScenarioDef.ENEMY_HILL, 80, 46),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 70, 42),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 76, 38),
 	]
+	def.hill_seconds = 14
+	def.par_losses = 11
 	def.cards = RuleLists.war_cards([Cards.C_HURT, Cards.C_FAR, Cards.C_SCOUT])
 	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_FLEE, Cards.M_LAY_B)
-		+ RuleLists.forager(1, true)
-		+ RuleLists.rule(S, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
-		+ RuleLists.rule(S, 1, Cards.C_SMELLS_B, Cards.NONE, Cards.A_FOLLOW_B)
-		+ RuleLists.rule(S, 2, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+		RuleLists.forager(0, true)
+		+ RuleLists.program(
+			S, "hurt go_home lay_b / sees_enemy attack / smells_b follow_b / wander"
+		)
+	)
+	# The workers call for help instead, and only then do the hurt pass the call on.
+	def.other = (
+		(
+			RuleLists
+			. program(
+				W,
+				"""
+			sees_enemy flee lay_b
+			sees_food not_carrying grab
+			carrying at_nest drop
+			carrying go_home lay_a
+			follow_a
+			"""
+			)
+		)
+		+ (
+			RuleLists
+			. program(
+				S,
+				"""
+			hurt go_home lay_b
+			sees_enemy attack
+			follow_b
+			"""
+			)
+		)
 	)
 	return def
 
@@ -155,7 +200,7 @@ static func siege() -> ScenarioDef:
 	def.goal_hill = true
 	def.time_limit = 330
 	def.par_time = 180
-	def.par_cards = 19
+	def.par_cards = 17
 	def.uses_soldiers = true
 	def.enemies = [
 		Vector4i(0, ScenarioDef.ENEMY_HILL, 82, 30),
@@ -163,41 +208,46 @@ static func siege() -> ScenarioDef:
 		Vector4i(0, ScenarioDef.ENEMY_BEETLE, 58, 46),
 	]
 	def.hill_seconds = 10
-	def.par_losses = 7
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		4,
-		RuleSet.SLOT_ACTION,
-		W,
-		3,
-		RuleSet.SLOT_MARKER,
-		W,
-		1,
-		RuleSet.SLOT_CONDITION_B,
-		W,
-		0,
-		RuleSet.SLOT_ACTION,
-		S,
-		1,
-		RuleSet.SLOT_CONDITION_A,
-	]
+	def.par_losses = 9
 	def.cards = RuleLists.war_cards(
 		[Cards.C_HURT, Cards.C_FAR, Cards.C_SCOUT, Cards.C_BARRIER, Cards.A_DIG]
 	)
 	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_FLEE)
-		+ RuleLists.forager(1, true)
-		+ RuleLists.rule(S, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
-		+ RuleLists.rule(S, 1, Cards.C_BARRIER, Cards.NONE, Cards.A_DIG)
-		+ RuleLists.rule(S, 2, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+		RuleLists.forager(0, true)
+		+ RuleLists.program(S, "sees_enemy attack / barrier dig / wander")
+	)
+	def.other = (
+		(
+			RuleLists
+			. program(
+				W,
+				"""
+			sees_food not_carrying grab
+			carrying at_nest drop
+			carrying go_home lay_a
+			barrier dig
+			smells_a follow_a
+			wander
+			"""
+			)
+		)
+		+ (
+			RuleLists
+			. program(
+				S,
+				"""
+			sees_enemy attack
+			smells_a follow_a
+			wander
+			"""
+			)
+		)
 	)
 	return def
 
 
-## Frost, spiders and raiders in one long night.
+## The raiders come with the frost, when the workers have to be at home. Soldiers stand the
+## cold for a while: the same sky sends one caste home and the other one out.
 static func nightfall() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("nightfall", 191)
 	def.biome = "hollow"
@@ -216,50 +266,88 @@ static func nightfall() -> ScenarioDef:
 	def.goal_food = 560
 	def.max_deaths = 36
 	def.time_limit = 330
-	def.par_time = 140
+	def.par_time = 170
 	def.par_cards = 21
 	def.uses_soldiers = true
-	def.enemies = RuleLists.waves(ScenarioDef.ENEMY_RAIDER, 30, 40, 5, 4)
+	def.enemies = RuleLists.waves(ScenarioDef.ENEMY_RAIDER, 36, 55, 4, 6)
 	def.enemies.append(Vector4i(0, ScenarioDef.ENEMY_SPIDER, 32, 12))
-	def.enemies.append(Vector4i(0, ScenarioDef.ENEMY_SPIDER, 66, 48))
-	def.par_losses = 7
-	def.spare = [
-		W,
-		2,
-		RuleSet.SLOT_CONDITION_B,
-		S,
-		3,
-		RuleSet.SLOT_ACTION,
-		S,
-		2,
-		RuleSet.SLOT_CONDITION_A,
-		S,
-		2,
-		RuleSet.SLOT_ACTION,
-		S,
-		1,
-		RuleSet.SLOT_CONDITION_A,
-		S,
-		0,
-		RuleSet.SLOT_ACTION,
-	]
+	def.goal_kills = 18
+	def.par_losses = 6
 	def.cards = RuleLists.war_cards([Cards.C_HURT, Cards.C_FAR, Cards.C_SCOUT, Cards.C_STORM])
 	def.solution = (
-		RuleLists.rule(W, 0, Cards.C_STORM, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.rule(W, 1, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_FLEE)
-		+ RuleLists.grab(2)
-		+ RuleLists.drop(3)
-		+ RuleLists.homeward(4)
-		+ RuleLists.rule(W, 5, Cards.NONE, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(S, 0, Cards.C_STORM, Cards.NONE, Cards.A_GO_HOME)
-		+ RuleLists.rule(S, 1, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
-		+ RuleLists.rule(S, 2, Cards.C_SMELLS_A, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(S, 3, Cards.NONE, Cards.NONE, Cards.A_WANDER)
+		(
+			RuleLists
+			. program(
+				W,
+				"""
+			storm go_home
+			sees_enemy flee
+			sees_food not_carrying grab
+			carrying at_nest drop
+			carrying go_home lay_a
+			follow_a
+			"""
+			)
+		)
+		+ RuleLists.program(S, "sees_enemy attack / hurt go_home / storm go_home / wander")
+	)
+	def.lean = (
+		(
+			RuleLists
+			. program(
+				W,
+				"""
+			storm go_home
+			sees_enemy flee
+			sees_food not_carrying grab
+			carrying at_nest drop
+			carrying go_home lay_a
+			follow_a
+			"""
+			)
+		)
+		+ (
+			RuleLists
+			. program(
+				S,
+				"""
+			sees_enemy attack
+			go_home
+			"""
+			)
+		)
+	)
+	def.other = (
+		(
+			RuleLists
+			. program(
+				W,
+				"""
+			storm go_home
+			sees_enemy flee
+			sees_food not_carrying grab
+			carrying at_nest drop
+			carrying go_home lay_a
+			follow_a
+			"""
+			)
+		)
+		+ (
+			RuleLists
+			. program(
+				S,
+				"""
+			sees_enemy attack
+			storm go_home
+			follow_a
+			"""
+			)
+		)
 	)
 	return def
 
 
-## The last scenario: three rival nests behind water and clay, spiders at the door.
+## The last scenario: rival nests behind water and clay, spiders at the door.
 static func queen() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("queen", 201)
 	def.biome = "hollow"
@@ -276,9 +364,9 @@ static func queen() -> ScenarioDef:
 	def.goal_food = 260
 	def.goal_hill = true
 	def.time_limit = 540
-	def.par_time = 315
+	def.par_time = 360
 	def.par_cards = 20
-	def.par_losses = 42
+	def.par_losses = 55
 	def.uses_soldiers = true
 	def.enemies = [
 		Vector4i(0, ScenarioDef.ENEMY_HILL, 80, 14),
@@ -287,39 +375,50 @@ static func queen() -> ScenarioDef:
 		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 56, 46),
 	]
 	def.hill_seconds = 12
-	def.spare = [
-		W,
-		4,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		4,
-		RuleSet.SLOT_ACTION,
-		W,
-		3,
-		RuleSet.SLOT_CONDITION_B,
-		W,
-		3,
-		RuleSet.SLOT_CONDITION_A,
-		W,
-		2,
-		RuleSet.SLOT_MARKER,
-		W,
-		0,
-		RuleSet.SLOT_CONDITION_B,
-		S,
-		1,
-		RuleSet.SLOT_CONDITION_A,
-	]
 	def.cards = Cards.all_ids()
 	def.solution = (
-		RuleLists.grab(0)
-		+ RuleLists.drop(1)
-		+ RuleLists.homeward(2)
-		+ RuleLists.rule(W, 3, Cards.C_BARRIER, Cards.C_SCOUT, Cards.A_BRIDGE)
-		+ RuleLists.rule(W, 4, Cards.C_BARRIER, Cards.NONE, Cards.A_DIG)
-		+ RuleLists.rule(W, 5, Cards.NONE, Cards.NONE, Cards.A_FOLLOW_A)
-		+ RuleLists.rule(S, 0, Cards.C_SEES_ENEMY, Cards.NONE, Cards.A_ATTACK)
-		+ RuleLists.rule(S, 1, Cards.C_BARRIER, Cards.NONE, Cards.A_DIG)
-		+ RuleLists.rule(S, 2, Cards.NONE, Cards.NONE, Cards.A_FOLLOW_A)
+		(
+			RuleLists
+			. program(
+				W,
+				"""
+			sees_food not_carrying grab
+			carrying at_nest drop
+			carrying go_home lay_a
+			barrier scout bridge
+			barrier dig
+			follow_a
+			"""
+			)
+		)
+		+ RuleLists.program(S, "sees_enemy attack / barrier dig / follow_a")
+	)
+	def.other = (
+		(
+			RuleLists
+			. program(
+				W,
+				"""
+			sees_food not_carrying grab
+			carrying at_nest drop
+			carrying go_home lay_a
+			barrier scout bridge
+			follow_a
+			"""
+			)
+		)
+		+ (
+			RuleLists
+			. program(
+				S,
+				"""
+			sees_enemy attack
+			barrier dig
+			hurt go_home lay_b
+			smells_b follow_b
+			wander
+			"""
+			)
+		)
 	)
 	return def

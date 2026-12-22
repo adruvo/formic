@@ -39,6 +39,12 @@ const EVENT_ENEMY_ARRIVED: int = 8
 const EVENT_DUG: int = 9
 const EVENT_BRIDGE: int = 10
 const EVENT_FROST: int = 11
+const EVENT_SPOILED: int = 12
+## Stock a delivered toadstool spoils.
+const SPOILS: int = 4
+const SCENT_EVERY_TICKS: int = 6
+## How steeply a smell of the land falls off. A flat one would let ants circle around it.
+const SCENT_SLOPE: float = 5.0
 
 var def: ScenarioDef
 var map: WorldMap
@@ -60,6 +66,8 @@ var bridged: int = 0
 var picked: int = 0
 var dropped: int = 0
 var kills: int = 0
+## Toadstools carried into the nest.
+var spoiled: int = 0
 var stolen: int = 0
 var hatched: int = 0
 var alive_count: int = 0
@@ -78,6 +86,8 @@ var previous_x: PackedFloat32Array = PackedFloat32Array()
 var previous_y: PackedFloat32Array = PackedFloat32Array()
 var heading: PackedFloat32Array = PackedFloat32Array()
 var carrying: PackedByteArray = PackedByteArray()
+## 1 while the load of the ant is a toadstool.
+var tainted: PackedByteArray = PackedByteArray()
 var caste: PackedByteArray = PackedByteArray()
 var alive: PackedByteArray = PackedByteArray()
 var hp: PackedByteArray = PackedByteArray()
@@ -103,6 +113,9 @@ var _brood_progress: int = 0
 var _rng: SimRng
 var _meals: int = 0
 var _loop: AntLoop = AntLoop.new()
+## Where the smells of the land come from: index into the scent field and strength.
+var _source_at: PackedInt32Array = PackedInt32Array()
+var _source_strength: PackedFloat32Array = PackedFloat32Array()
 ## Rule counters that take_rule_hits() already handed out.
 var _hits_taken: PackedInt32Array = PackedInt32Array()
 
@@ -116,18 +129,40 @@ func _init(scenario: ScenarioDef, rule_set: RuleSet, seed_override: int = -1) ->
 	map = WorldMap.build(scenario, rng)
 	field = PheromoneField.new(WorldMap.W, WorldMap.H)
 	enemies = EnemySwarm.new(scenario.enemies, rng.next_int(), scenario.hill_seconds)
+	enemies.heal_every = scenario.spiders_heal
 	random_state = (rng.next_int() & 0x7fffffff) | 1
 	stock = scenario.start_stock
 	capacity = maxi(scenario.max_ants, scenario.workers + scenario.soldiers)
 	for list: PackedFloat32Array in [x, y, previous_x, previous_y, heading, energy, charge, lane]:
 		list.resize(capacity)
-	for list: PackedByteArray in [carrying, caste, alive, hp, rule_of]:
+	for list: PackedByteArray in [carrying, tainted, caste, alive, hp, rule_of]:
 		list.resize(capacity)
 	crowd.resize(WorldMap.CELLS)
 	rule_hits.resize(RuleSet.CASTES * HIT_STRIDE)
 	_hits_taken.resize(RuleSet.CASTES * HIT_STRIDE)
+	_find_sources()
 	_queued[RuleSet.WORKER] = scenario.workers
 	_queued[RuleSet.SOLDIER] = scenario.soldiers
+
+
+## Every smell of the land gets weaker from its middle outward, so ants can climb it.
+func _find_sources() -> void:
+	for scent: Vector4i in def.scents:
+		for cell: int in WorldMap.cells_around(scent.x, scent.y, scent.z):
+			if map.terrain[cell] == WorldMap.ROCK:
+				continue
+			@warning_ignore("integer_division")
+			var at: Vector2 = Vector2(cell % WorldMap.W, cell / WorldMap.W)
+			var share: float = at.distance_to(Vector2(scent.x, scent.y)) / float(scent.z + 1)
+			_source_at.append(cell * PheromoneField.CHANNELS + scent.w)
+			_source_strength.append(exp(-SCENT_SLOPE * share) * AntLoop.FIELD_CAP)
+	_refresh_sources()
+
+
+func _refresh_sources() -> void:
+	var data: PackedFloat32Array = field.data
+	for index: int in _source_at.size():
+		data[_source_at[index]] = _source_strength[index] / field.scale
 
 
 func seconds() -> float:
@@ -258,6 +293,8 @@ func step() -> void:
 	_hatch_queued()
 	_update_weather()
 	field.step(map.blocked)
+	if tick % SCENT_EVERY_TICKS == 0 and not _source_at.is_empty():
+		_refresh_sources()
 	_loop.run(self, tick % PHASES)
 	if tick % ENEMY_EVERY_TICKS == 0:
 		_update_enemies()
@@ -334,6 +371,13 @@ func join_bridge(index: int, cell: int) -> void:
 func count_kill(enemy: int) -> void:
 	kills += 1
 	add_event(EVENT_ENEMY_DIED, enemies.x[enemy], enemies.y[enemy])
+	var at_x: int = int(enemies.x[enemy])
+	var at_y: int = int(enemies.y[enemy])
+	var cells: PackedInt32Array = WorldMap.cells_around(at_x, at_y, 1)
+	for piece: int in def.prey:
+		var cell: int = cells[piece % cells.size()]
+		if map.blocked[cell] == 0:
+			map.add_food(cell)
 
 
 func _remove(index: int) -> void:
@@ -358,6 +402,13 @@ func eat_meal() -> void:
 		stock -= 1
 
 
+## A toadstool in the larder spoils food that was already there.
+func spoil(at_x: float, at_y: float) -> void:
+	stock = maxi(stock - SPOILS, 0)
+	spoiled += 1
+	add_event(EVENT_SPOILED, at_x, at_y)
+
+
 func deliver(at_x: float, at_y: float) -> void:
 	stock += 1
 	delivered += 1
@@ -368,7 +419,7 @@ func deliver(at_x: float, at_y: float) -> void:
 	if _brood_progress >= def.brood_cost and colony_size() < def.max_ants:
 		_brood_progress = 0
 		hatched += 1
-		_queued[RuleSet.WORKER] += 1
+		_queued[RuleSet.SOLDIER if def.brood_soldiers else RuleSet.WORKER] += 1
 		add_event(EVENT_HATCH, float(map.nest.x), float(map.nest.y))
 
 
@@ -401,11 +452,15 @@ func _check_outcome() -> void:
 	var kills_done: bool = def.goal_kills <= 0 or kills >= def.goal_kills
 	var hill_done: bool = not def.goal_hill or enemies.hills_left() == 0
 	var has_goal: bool = def.goal_food > 0 or def.goal_kills > 0 or def.goal_hill
+	has_goal = has_goal and not def.goal_hold
 	if has_goal and food_done and kills_done and hill_done:
 		outcome = Outcome.WON
 	elif def.max_deaths > 0 and deaths > def.max_deaths:
 		lose_reason = LoseReason.LOSSES
 	elif def.time_limit > 0 and tick >= def.time_limit * TICKS_PER_SECOND:
+		if def.goal_hold and food_done:
+			outcome = Outcome.WON
+			return
 		lose_reason = LoseReason.TIME
 	elif colony_size() <= 0:
 		lose_reason = LoseReason.EXTINCT

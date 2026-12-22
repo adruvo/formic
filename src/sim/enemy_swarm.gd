@@ -46,6 +46,10 @@ var girth: PackedFloat32Array = PackedFloat32Array()
 ## Index + 1 of an enemy near each coarse cell, 0 when none. Ants look here.
 var grid: PackedInt32Array = PackedInt32Array()
 
+## Updates without an ant near it after which a spider gets a hit point back, 0 for never.
+## Where they heal, one ant after another never wears them down, a crowd does.
+var heal_every: int = 0
+
 var _anchor_x: PackedFloat32Array = PackedFloat32Array()
 var _anchor_y: PackedFloat32Array = PackedFloat32Array()
 var _cooldown: PackedInt32Array = PackedInt32Array()
@@ -171,6 +175,7 @@ func _hunt(index: int, map: WorldMap, crowd: PackedInt32Array) -> void:
 	if away < SPIDER_LEASH * SPIDER_LEASH and not crowd.is_empty():
 		prey = _feel(at_x, at_y, heading[index], crowd)
 	if prey == INF:
+		_rest(index)
 		if away < 1.0:
 			return
 		prey = atan2(back_y, back_x)
@@ -180,6 +185,15 @@ func _hunt(index: int, map: WorldMap, crowd: PackedInt32Array) -> void:
 	if map.blocked[int(next_y) * WorldMap.W + int(next_x)] == 0:
 		x[index] = next_x
 		y[index] = next_y
+
+
+func _rest(index: int) -> void:
+	if heal_every == 0 or hp[index] >= MAX_HP[SPIDER]:
+		return
+	_cooldown[index] -= 1
+	if _cooldown[index] <= 0:
+		_cooldown[index] = heal_every
+		hp[index] += 1
 
 
 ## Direction to the nearest ants around a point, INF when there are none.

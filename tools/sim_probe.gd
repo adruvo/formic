@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless tuning helper: plays every scenario with its starting board, with the plain
 ## forager that every player knows after chapter 2 (it should not be enough any more), with
-## the reference solution and with the lean one, then times the ant loop with 2000 ants.
+## the reference solution, with the lean one and with the second idea, then times the ant loop
+## with 2000 ants.
 ## Run: tools\sim_probe.cmd            (all scenarios and the bench)
 ##      tools\sim_probe.cmd storm      (one scenario, or several: storm,frost)
 ##      tools\sim_probe.cmd bench
@@ -28,8 +29,10 @@ func _process(_delta: float) -> bool:
 			plain.apply_shared(_list_board(known), def.cards, RuleSet.CASTES)
 			_add(def, "plain", plain)
 			_add(def, "solved", def.solved_rules())
-			if not def.spare.is_empty():
+			if not def.lean.is_empty():
 				_add(def, "lean", def.lean_rules())
+			if not def.other.is_empty():
+				_add(def, "other", def.other_rules())
 	_lines.resize(_defs.size())
 	# All threads but two: other programs want to run as well.
 	var workers: int = maxi(OS.get_processor_count() - 8, 2)

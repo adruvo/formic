@@ -79,6 +79,14 @@ static func is_valid(card: int) -> bool:
 	return KEYS.has(card)
 
 
+## Card with one of the KEYS, NONE when there is none.
+static func by_key(key: String) -> int:
+	for card: int in KEYS:
+		if KEYS[card] == key:
+			return card
+	return NONE
+
+
 static func kind(card: int) -> Kind:
 	if card >= M_LAY_A:
 		return Kind.MARKER
