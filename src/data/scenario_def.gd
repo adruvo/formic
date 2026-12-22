@@ -83,6 +83,8 @@ var time_limit: int = 180
 ## Lose when more ants than this have died. 0 = losses do not matter.
 var max_deaths: int = 0
 var par_time: int = 90
+## Where the time is given (goal_hold) the second star asks for this much food at the end.
+var par_stock: int = 0
 var par_cards: int = 10
 ## The leaf: most ants a careful colony loses (dead ones and those in a bridge).
 var par_losses: int = 0
@@ -169,7 +171,7 @@ func brief_values() -> Dictionary:
 		"kills": goal_kills,
 		"losses": max_deaths,
 		"cards": card_limit,
-		"food": goal_food,
+		"food": par_stock if par_stock > 0 else goal_food,
 		"limit": stock_low_limit,
 		"time": "%d:%02d" % [floori(time_limit / 60.0), time_limit % 60],
 	}

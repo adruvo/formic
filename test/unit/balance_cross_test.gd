@@ -4,7 +4,8 @@ extends GdUnitTestSuite
 ## when one of them is good enough there. One lucky run out of three is not good enough: a
 ## program has to win on two of the three seeds.
 ##
-## The other half: most open boards have a second winning program that is built differently.
+## The other half: the known program always wins, and every open board has a second winning
+## program that is built differently.
 
 const SEEDS: PackedInt32Array = [5, 9, 23]
 const LATE_SEEDS: PackedInt32Array = [2, 7, 11, 31, 44]
@@ -17,16 +18,8 @@ var _sims: Array[ColonySim] = []
 var _names: PackedStringArray = PackedStringArray()
 
 
-func test_the_first_hour_program_wins_nowhere_later() -> void:
-	var first_hour: RuleSet = _board(RuleLists.forager(0, true) + RuleLists.guard())
-	for def: ScenarioDef in _later():
-		_add(def, first_hour, "the first hour program")
-	_expect_no_winner()
-
-
-## The program every player already has must be a bad bet, not a coin toss: three wins out of
-## twelve seeds at most, in every single scenario.
-func test_the_first_hour_program_is_never_a_good_bet() -> void:
+## The program every player already has wins nowhere, not on a single one of twelve seeds.
+func test_the_first_hour_program_never_wins_later() -> void:
 	var first_hour: RuleSet = _board(RuleLists.forager(0, true) + RuleLists.guard())
 	for def: ScenarioDef in _later():
 		for seed_value: int in BET_SEEDS:
@@ -38,7 +31,7 @@ func test_the_first_hour_program_is_never_a_good_bet() -> void:
 		var wins: int = 0
 		for turn: int in BET_SEEDS:
 			wins += int(_sims[index * BET_SEEDS + turn].outcome == ColonySim.Outcome.WON)
-		assert_int(wins).override_failure_message(_names[index]).is_less_equal(3)
+		assert_int(wins).override_failure_message(_names[index]).is_equal(0)
 	_sims.clear()
 	_names.clear()
 
@@ -62,22 +55,41 @@ func test_no_earlier_solution_wins_a_later_scenario() -> void:
 	_expect_no_winner()
 
 
-func test_most_open_boards_have_a_second_idea() -> void:
-	var with_second: int = 0
-	var open: int = 0
+## The right idea must not need luck. Where nothing can go wrong three seeds tell enough, where
+## ants die twelve have to be won, every one of them.
+func test_the_known_program_wins_every_time() -> void:
+	for def: ScenarioDef in _later():
+		_expect_all_won(def, def.solved_rules(), "known program of " + def.id)
+
+
+func test_every_open_board_has_a_second_idea() -> void:
 	for def: ScenarioDef in _later():
 		if not def.is_open_board():
 			continue
-		open += 1
-		if def.other.is_empty():
-			continue
-		with_second += 1
+		assert_bool(def.other.is_empty()).override_failure_message(def.id).is_false()
 		assert_bool(_is_different(def)).override_failure_message(def.id).is_true()
-		var wins: int = 0
-		for sim: ColonySim in ColonyBatch.play(def, [def.other_rules()], SEEDS).sims:
-			wins += int(sim.outcome == ColonySim.Outcome.WON)
-		assert_int(wins).override_failure_message("second idea of " + def.id).is_greater_equal(2)
-	assert_int(with_second * 3).is_greater_equal(open * 2)
+		_expect_all_won(def, def.other_rules(), "second idea of " + def.id)
+
+
+func _expect_all_won(def: ScenarioDef, rules: RuleSet, label: String) -> void:
+	var seeds: PackedInt32Array = SEEDS
+	if ScenarioScore.offers_leaf(def):
+		seeds = PackedInt32Array(range(BET_SEEDS))
+	var wins: int = 0
+	for sim: ColonySim in ColonyBatch.play(def, [rules], seeds).sims:
+		wins += int(sim.outcome == ColonySim.Outcome.WON)
+	assert_int(wins).override_failure_message(label).is_equal(seeds.size())
+
+
+## Winter Larder gives the time, so its star asks for a fuller larder: the careful program does
+## not get it, the brave one does.
+func test_the_star_of_the_larder_needs_the_brave_program() -> void:
+	var def: ScenarioDef = Scenarios.by_id("larder")
+	var seeds: PackedInt32Array = PackedInt32Array(range(BET_SEEDS))
+	for sim: ColonySim in ColonyBatch.play(def, [def.solved_rules()], seeds).sims:
+		assert_bool(ScenarioScore.time_star(def, sim.seconds(), sim.stock)).is_false()
+	for sim: ColonySim in ColonyBatch.play(def, [def.other_rules()], seeds).sims:
+		assert_bool(ScenarioScore.time_star(def, sim.seconds(), sim.stock)).is_true()
 
 
 ## A player lays the cards while the colony already runs. The right idea must not depend on a

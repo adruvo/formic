@@ -98,14 +98,16 @@ Every scenario from the second chapter on needs its own idea, and tests hold it 
 
 - The program of the first hour (forager, trail A, plain guards) wins no scenario after Order
   Matters, and neither does the known solution of any earlier scenario. `balance_cross_test.gd`
-  plays every such pair on three seeds and fails when one of them wins two.
-- Most open boards have a second winning program that is built differently (`ScenarioDef.other`),
-  not the first one with a card less. The test plays them too and asks for two thirds.
+  plays every such pair on three seeds and fails when one of them wins two; the program of the
+  first hour must lose all of twelve seeds.
+- Every open board has a second winning program that is built differently (`ScenarioDef.other`),
+  not the first one with a card less. The test plays them too.
 - New cards come one or two at a time and change what the old ones are good for. Trail B is a
   way home in Breadcrumbs, an alarm in Alarm! and a call for help in The Red Nest.
 
-A program must not live on luck either: the known one also wins four times out of five when it is
-laid some seconds late, while the ants already stand around.
+A right idea must not need luck: the known program and the second one win every one of twelve
+seeds. The known one also has to win when it is laid some seconds late, while the ants already
+stand around.
 
 The rules of the land that make this possible: toadstools look like food and spoil four stored
 crumbs each; some maps have smells that were there before the ants and never fade; warm compost
@@ -152,12 +154,17 @@ The starting board always loses and a reference solution always wins on three se
 by a test for every scenario). First win is expected inside two minutes: the first scenario
 needs one card, and a ghost hand shows where it goes.
 
+The clock of a scenario waits for the first rule. An empty board can be read in peace, and a slow
+reader loses no star.
+
 ### Goals that invite another try
 
 A win gives up to three stars: the goal, the par time, the par card count. Scenarios with
 danger have one more goal, the leaf: win with next to no lost ants (`par_losses`; ants in a
 bridge count). Fast programs send everybody, careful ones do not, so the leaf and the time
-star often ask for different boards. Stars and leaves are collected over all wins, and each
+star often ask for different boards. Winter Larder gives the time, so its second star asks for
+food left at the end (`par_stock`): the careful program survives, the brave one fills the larder.
+The colony map names what the stars ask for before a scenario is opened. Stars and leaves are collected over all wins, and each
 gives one royal jelly. The result shows time, cards and losses beside par, the own best and
 what is known to work.
 
@@ -171,6 +178,13 @@ On a board that starts empty (from Empty Board on) it stays quiet until the play
 because another program than the known one may be on its way; a click on "My last board" lays out
 the cards of the scenario before.
 When all rules are there in the wrong order it points at the arrow that moves one up.
+
+### Why do they stand still
+
+Ants that no rule fits stand still under a question mark. A note over them says how many, what
+they sense, which condition fails and which rule to change; on the board that rule glows and the
+failing cards are crossed out. It stays while most of the colony stands and no food comes in, and
+is told once per board otherwise, because waiting is the plan in Beetle Road or A Few Brave Ants.
 
 ### Why did it fail
 

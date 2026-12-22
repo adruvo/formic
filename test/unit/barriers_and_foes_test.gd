@@ -133,3 +133,36 @@ func test_demo_and_ending() -> void:
 	assert_object(Scenarios.by_id("ending")).is_null()
 	for def: ScenarioDef in [Scenarios.by_id("crumbs"), Scenarios.by_id("storm")]:
 		assert_bool(def.is_open_board()).is_equal(def.id == "storm")
+
+
+## A stag party that pushes against a stone for good would be won or lost by luck.
+func test_raiders_find_their_way_round_the_stones() -> void:
+	var gate: ScenarioDef = Scenarios.by_id("gate")
+	for seed_value: int in 12:
+		var map: WorldMap = WorldMap.build(gate, SimRng.new(seed_value))
+		var swarm: EnemySwarm = EnemySwarm.new([], seed_value)
+		for corner: Vector2 in [Vector2(5.5, 5.5), Vector2(90.5, 5.5), Vector2(90.5, 54.5)]:
+			swarm.add(EnemySwarm.RAIDER, corner.x, corner.y)
+		var stolen: int = 0
+		for tick: int in 9000:
+			stolen += swarm.step(tick, map, 1000)
+		assert_int(stolen).override_failure_message("seed %d" % seed_value).is_greater(0)
+
+
+func test_where_the_time_is_given_the_larder_earns_the_star() -> void:
+	var def: ScenarioDef = Scenarios.by_id("larder")
+	assert_int(def.par_stock).is_greater(0)
+	assert_bool(ScenarioScore.time_star(def, 1.0, def.par_stock - 1)).is_false()
+	assert_bool(ScenarioScore.time_star(def, 9999.0, def.par_stock)).is_true()
+	assert_int(ScenarioScore.stars(def, true, 1.0, 99, def.par_stock)).is_equal(2)
+	var clay: ScenarioDef = Scenarios.by_id("clay")
+	assert_bool(ScenarioScore.time_star(clay, float(clay.par_time), 0)).is_true()
+
+
+func test_a_board_knows_whether_anybody_has_work() -> void:
+	var rules: RuleSet = RuleSet.new()
+	assert_bool(rules.has_active_rule()).is_false()
+	rules.place(W, 2, RuleSet.SLOT_CONDITION_A, Cards.C_CARRYING)
+	assert_bool(rules.has_active_rule()).is_false()
+	rules.place(RuleSet.SOLDIER, 1, RuleSet.SLOT_ACTION, Cards.A_WANDER)
+	assert_bool(rules.has_active_rule()).is_true()

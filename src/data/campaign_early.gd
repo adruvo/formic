@@ -178,6 +178,19 @@ static func two_ifs() -> ScenarioDef:
 	def.lean = (
 		RuleLists.program(W, "smells_c wander") + RuleLists.below(1, RuleLists.forager(0, true))
 	)
+	# Grab is the search as well, and the smell itself points to the road.
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		carrying at_nest drop
+		carrying go_home lay_a
+		smells_c follow_a
+		grab
+		"""
+		)
+	)
 	return def
 
 
@@ -203,6 +216,10 @@ static func road() -> ScenarioDef:
 	def.preset_locked = RuleLists.grab(0) + RuleLists.drop(1)
 	def.solution = RuleLists.below(
 		2, RuleLists.program(W, "carrying go_home lay_b / smells_b follow_b / wander")
+	)
+	# The false road as a wall: whoever smells it turns back home and starts again.
+	def.other = RuleLists.below(
+		2, RuleLists.program(W, "carrying go_home lay_b / smells_a go_home / follow_b")
 	)
 	return def
 
@@ -234,6 +251,20 @@ static func scratch() -> ScenarioDef:
 		carrying at_nest drop
 		carrying go_home lay_a
 		follow_a
+		"""
+		)
+	)
+	# Ants without food that are told to grab go and look for some.
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		carrying at_nest drop
+		carrying go_home lay_a
+		sees_food grab
+		smells_a follow_a
+		grab
 		"""
 		)
 	)
@@ -270,6 +301,8 @@ static func restless() -> ScenarioDef:
 		)
 	)
 	def.lean = RuleLists.program(W, "carrying at_nest drop / carrying go_home / grab")
+	# Grab is the search as well, so two cards do the work of three.
+	def.other = def.lean
 	return def
 
 

@@ -1,12 +1,15 @@
 class_name ScenarioScore
 extends RefCounted
-## Star rating of a finished scenario: one star for the goal, one for being fast, one for
-## a small program. A leaf on top for a win that cost next to no ants.
+## Star rating of a finished scenario: one star for the goal, one for being fast (or for a full
+## larder where the time is given), one for a small program. A leaf on top for a win that cost
+## next to no ants.
 
 const MAX_STARS: int = 3
 
 
-static func time_star(def: ScenarioDef, seconds: float) -> bool:
+static func time_star(def: ScenarioDef, seconds: float, stock: int = 0) -> bool:
+	if def.par_stock > 0:
+		return stock >= def.par_stock
 	return seconds <= float(def.par_time)
 
 
@@ -32,11 +35,11 @@ static func leaf(def: ScenarioDef, won: bool, losses: int) -> bool:
 	return won and offers_leaf(def) and losses <= def.par_losses
 
 
-static func stars(def: ScenarioDef, won: bool, seconds: float, cards: int) -> int:
+static func stars(def: ScenarioDef, won: bool, seconds: float, cards: int, stock: int = 0) -> int:
 	if not won:
 		return 0
 	var total: int = 1
-	if time_star(def, seconds):
+	if time_star(def, seconds, stock):
 		total += 1
 	if cards_star(def, cards):
 		total += 1

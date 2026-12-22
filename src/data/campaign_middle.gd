@@ -67,20 +67,20 @@ static func pits() -> ScenarioDef:
 	def.food = [Vector3i(76, 22, 3), Vector3i(76, 38, 3)]
 	def.food_per_cell = 9
 	def.pebbles = 0
-	def.workers = 60
-	def.max_ants = 60
+	def.workers = 80
+	def.max_ants = 80
 	def.goal_food = 120
 	def.max_deaths = 12
-	def.time_limit = 330
+	def.time_limit = 400
 	def.par_time = 170
 	def.par_cards = 14
 	def.enemies = [
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 6),
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 14),
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 22),
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 30),
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 38),
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 46),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 5),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 13),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 21),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 29),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 37),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 45),
 	]
 	def.par_losses = 3
 	def.cards = RuleLists.campaign_cards(
@@ -100,6 +100,21 @@ static func pits() -> ScenarioDef:
 		"""
 		)
 	)
+	# A pit in sight means go home and try again. Slower, and nobody turns in circles.
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		smells_a follow_a
+		sees_enemy go_home
+		wander
+		"""
+		)
+	)
 	return def
 
 
@@ -108,26 +123,30 @@ static func leash() -> ScenarioDef:
 	var def: ScenarioDef = Scenarios.base("leash", 101)
 	def.biome = "sand"
 	def.nest = Vector2i(48, 30)
-	def.food = [Vector3i(34, 22, 2), Vector3i(62, 22, 2), Vector3i(34, 40, 2), Vector3i(62, 40, 2)]
-	def.food_per_cell = 10
+	def.food = [Vector3i(31, 20, 2), Vector3i(65, 20, 2), Vector3i(31, 42, 2), Vector3i(65, 42, 2)]
+	def.food_per_cell = 8
 	def.pebbles = 8
-	def.workers = 32
-	def.max_ants = 32
+	def.workers = 40
+	def.max_ants = 40
 	def.goal_food = 380
 	def.max_deaths = 2
-	def.time_limit = 240
-	def.par_time = 150
+	def.time_limit = 300
+	def.par_time = 195
 	def.par_cards = 11
 	def.par_losses = 0
 	def.enemies = [
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 14, 16),
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 82, 16),
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 14, 44),
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 82, 44),
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 30, 7),
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 66, 53),
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 66, 7),
-		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 30, 53),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 12, 9),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 12, 23),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 12, 37),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 12, 51),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 84, 9),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 84, 23),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 84, 37),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 84, 51),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 30, 5),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 66, 5),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 30, 54),
+		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 66, 54),
 	]
 	def.cards = RuleLists.campaign_cards([Cards.C_FAR])
 	def.unlocks = [Cards.C_FAR]
@@ -170,10 +189,10 @@ static func scouts() -> ScenarioDef:
 	def.food_per_cell = 8
 	def.rock_circles = [Vector3i(50, 20, 4), Vector3i(30, 48, 3)]
 	def.pebbles = 12
-	def.workers = 66
-	def.max_ants = 66
-	def.goal_food = 220
-	def.max_deaths = 14
+	def.workers = 84
+	def.max_ants = 84
+	def.goal_food = 260
+	def.max_deaths = 16
 	def.time_limit = 300
 	def.par_time = 160
 	def.par_cards = 13
@@ -274,16 +293,16 @@ static func bridge() -> ScenarioDef:
 	def.nest = Vector2i(18, 30)
 	def.food = [Vector3i(74, 16, 3), Vector3i(74, 44, 3)]
 	def.food_per_cell = 9
-	def.stream_rects = [Rect2i(42, 3, 3, 54)]
+	def.stream_rects = [Rect2i(42, 3, 2, 54)]
 	def.rock_circles = [Vector3i(30, 14, 3), Vector3i(58, 30, 3)]
 	def.pebbles = 8
 	def.workers = 80
 	def.max_ants = 80
 	def.goal_food = 150
 	def.time_limit = 300
-	def.par_time = 205
+	def.par_time = 180
 	def.par_cards = 15
-	def.par_losses = 12
+	def.par_losses = 9
 	def.cards = RuleLists.campaign_cards(
 		[Cards.C_BARRIER, Cards.A_DIG, Cards.C_SCOUT, Cards.A_BRIDGE]
 	)
@@ -338,7 +357,14 @@ static func storm() -> ScenarioDef:
 	def.par_cards = 14
 	def.par_losses = 0
 	def.cards = RuleLists.campaign_cards(
-		[Cards.C_SMELLS_B, Cards.A_FOLLOW_B, Cards.M_LAY_B, Cards.C_FAR, Cards.C_STORM]
+		[
+			Cards.C_SMELLS_B,
+			Cards.A_FOLLOW_B,
+			Cards.M_LAY_B,
+			Cards.C_FAR,
+			Cards.C_STORM,
+			Cards.C_SCOUT
+		]
 	)
 	def.unlocks = [Cards.C_STORM, Cards.A_FOLLOW_C, Cards.M_LAY_C]
 	def.solution = (
@@ -352,6 +378,21 @@ static func storm() -> ScenarioDef:
 		carrying go_home lay_a
 		smells_a follow_a
 		wander
+		"""
+		)
+	)
+	# Only the scouts look for food, the others wait at home, dry, until there is a road.
+	def.other = (
+		RuleLists
+		. program(
+			W,
+			"""
+		storm go_home
+		sees_food not_carrying grab
+		carrying at_nest drop
+		carrying go_home lay_a
+		smells_a follow_a
+		scout wander
 		"""
 		)
 	)

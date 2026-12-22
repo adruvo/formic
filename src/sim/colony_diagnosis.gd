@@ -59,11 +59,14 @@ func _deaths(sim: ColonySim) -> String:
 		return "DIAG_DROWNED" if not _uses(rules, Cards.C_STORM) else "DIAG_DROWNED_LATE"
 	if worst == by[ColonySim.DeathCause.STARVED]:
 		return "DIAG_STARVED" if not _uses(rules, Cards.C_HUNGRY) else "DIAG_STARVED_LATE"
+	# Never ask for a card that the scenario does not offer.
+	var run: String = "DIAG_BITTEN" if sim.def.cards.has(Cards.A_FLEE) else "DIAG_BITTEN_AWAY"
 	if not _uses(rules, Cards.A_FLEE) and not _uses(rules, Cards.A_ATTACK):
-		return "DIAG_BITTEN"
+		var fights: bool = sim.def.uses_soldiers and sim.def.cards.has(Cards.A_ATTACK)
+		return "DIAG_NO_ATTACK" if fights and run != "DIAG_BITTEN" else run
 	if sim.def.uses_soldiers and not _caste_uses(rules, RuleSet.SOLDIER, Cards.A_ATTACK):
 		return "DIAG_NO_ATTACK"
-	return "DIAG_BITTEN" if not _uses(rules, Cards.A_FLEE) else "DIAG_BITTEN_STILL"
+	return run if not _uses(rules, Cards.A_FLEE) else "DIAG_BITTEN_STILL"
 
 
 ## A rule without conditions always runs, so nothing below it ever does.

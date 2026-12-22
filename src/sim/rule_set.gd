@@ -142,6 +142,15 @@ func rule_is_active(caste: int, rule: int) -> bool:
 	return card_at(caste, rule, SLOT_ACTION) != Cards.NONE
 
 
+## False while no ant of any caste has anything to do.
+func has_active_rule() -> bool:
+	for caste: int in CASTES:
+		for rule: int in MAX_RULES:
+			if rule_is_active(caste, rule):
+				return true
+	return false
+
+
 ## True for an action without a condition: it runs for every ant that reaches it.
 func rule_is_always(caste: int, rule: int) -> bool:
 	return (

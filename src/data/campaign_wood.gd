@@ -15,14 +15,14 @@ static func beetles() -> ScenarioDef:
 	def.rock_rects = [Rect2i(34, 3, 6, 21), Rect2i(34, 37, 6, 20)]
 	def.rock_circles = [Vector3i(56, 12, 4), Vector3i(56, 48, 4)]
 	def.pebbles = 6
-	def.workers = 80
+	def.workers = 100
 	def.soldiers = 20
-	def.max_ants = 120
+	def.max_ants = 140
 	def.brood_cost = 5
 	def.goal_food = 80
 	def.goal_kills = 3
 	def.max_deaths = 7
-	def.time_limit = 360
+	def.time_limit = 420
 	def.par_time = 215
 	def.par_cards = 25
 	def.uses_soldiers = true
@@ -62,7 +62,7 @@ static func beetles() -> ScenarioDef:
 			)
 		)
 	)
-	# The soldiers do everything and the workers stay at home. Slower, and it needs luck.
+	# The soldiers do everything and the workers stay at home. Slower.
 	def.other = (
 		RuleLists
 		. program(
@@ -92,14 +92,14 @@ static func alarm() -> ScenarioDef:
 	def.rock_circles = [Vector3i(30, 34, 4), Vector3i(66, 24, 4), Vector3i(48, 10, 3)]
 	def.pebbles = 8
 	def.workers = 60
-	def.soldiers = 14
+	def.soldiers = 19
 	def.max_ants = 120
 	def.brood_cost = 5
 	def.goal_food = 200
-	def.goal_kills = 6
+	def.goal_kills = 8
 	def.max_deaths = 16
 	def.time_limit = 240
-	def.par_time = 130
+	def.par_time = 140
 	def.par_cards = 22
 	def.uses_soldiers = true
 	def.enemies = [
@@ -109,6 +109,8 @@ static func alarm() -> ScenarioDef:
 		Vector4i(55, ScenarioDef.ENEMY_BEETLE, 74, 46),
 		Vector4i(90, ScenarioDef.ENEMY_BEETLE, 20, 20),
 		Vector4i(90, ScenarioDef.ENEMY_BEETLE, 76, 40),
+		Vector4i(120, ScenarioDef.ENEMY_BEETLE, 18, 16),
+		Vector4i(120, ScenarioDef.ENEMY_BEETLE, 78, 44),
 	]
 	def.par_losses = 8
 	def.cards = RuleLists.war_cards([])
@@ -177,7 +179,7 @@ static func gate() -> ScenarioDef:
 	def.start_stock = 20
 	def.goal_food = 300
 	def.goal_kills = 5
-	def.max_deaths = 5
+	def.max_deaths = 3
 	def.time_limit = 270
 	def.par_time = 140
 	def.par_cards = 17
@@ -244,22 +246,22 @@ static func spider() -> ScenarioDef:
 	def.biome = "dusk"
 	def.nest = Vector2i(14, 30)
 	def.food = [Vector3i(41, 30, 3), Vector3i(82, 14, 3), Vector3i(82, 46, 3)]
-	def.food_per_cell = 5
+	def.food_per_cell = 6
 	def.rock_rects = [Rect2i(48, 3, 4, 16), Rect2i(48, 26, 4, 9), Rect2i(48, 42, 4, 15)]
 	def.pebbles = 7
 	def.prey = 20
 	def.workers = 70
 	def.soldiers = 4
-	def.max_ants = 122
+	def.max_ants = 132
 	# Every third crumb raises a soldier. The stock is low until the last one has hatched.
 	def.brood_soldiers = true
 	def.brood_cost = 3
-	def.stock_low_limit = 144
-	def.spiders_heal = 4
-	def.goal_food = 184
+	def.stock_low_limit = 173
+	def.spiders_heal = 3
+	def.goal_food = 213
 	def.card_limit = 20
 	def.goal_kills = 2
-	def.max_deaths = 18
+	def.max_deaths = 22
 	def.time_limit = 300
 	def.par_time = 170
 	def.par_cards = 20

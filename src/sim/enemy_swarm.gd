@@ -237,6 +237,12 @@ func _move(index: int, map: WorldMap) -> bool:
 	var speed: float = SPEED[kind[index]]
 	var next_x: float = at_x + cos(angle) * speed
 	var next_y: float = at_y + sin(angle) * speed
+	if kind[index] != BEETLE and map.blocked[int(next_y) * WorldMap.W + int(next_x)] != 0:
+		# Who marches on the nest slides along a stone, or it would push against it for good.
+		if map.blocked[int(at_y) * WorldMap.W + int(next_x)] == 0:
+			next_y = at_y
+		else:
+			next_x = at_x
 	if map.blocked[int(next_y) * WorldMap.W + int(next_x)] != 0:
 		angle += PI * 0.5 + _rng.range_float(0.0, PI)
 	else:

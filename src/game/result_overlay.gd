@@ -14,6 +14,8 @@ var stars: int = 0
 var seconds: int = 0
 var cards: int = 0
 var losses: int = 0
+## Food in the nest at the end.
+var stock: int = 0
 ## The win cost next to no ants.
 var leaf: bool = false
 ## Best time, cards and losses before this run, 0 (losses: -1) for none.
@@ -117,11 +119,14 @@ func _build_win(column: VBoxContainer) -> void:
 		_leaf_mark = LeafMark.new(84.0)
 		_leaf_mark.pivot_offset = Vector2(42.0, 42.0)
 		medals.add_child(_leaf_mark)
-	var time_ok: bool = ScenarioScore.time_star(def, float(seconds))
+	var time_ok: bool = ScenarioScore.time_star(def, float(seconds), stock)
 	var cards_ok: bool = ScenarioScore.cards_star(def, cards)
 	var time_text: String = "%s / %s" % [GameHud.clock(seconds), GameHud.clock(def.par_time)]
 	var old_time: String = GameHud.clock(best_before[0]) if best_before[0] > 0 else ""
-	_line(column, "RESULT_STAR_TIME", time_text, time_ok, old_time, seconds < best_before[0])
+	if def.par_stock > 0:
+		_line(column, "RESULT_STAR_STOCK", "%d / %d" % [stock, def.par_stock], time_ok, "", false)
+	else:
+		_line(column, "RESULT_STAR_TIME", time_text, time_ok, old_time, seconds < best_before[0])
 	var old_cards: String = str(best_before[1]) if best_before[1] > 0 else ""
 	var cards_text: String = "%d / %d" % [cards, def.par_cards]
 	_line(column, "RESULT_STAR_CARDS", cards_text, cards_ok, old_cards, cards < best_before[1])
@@ -192,7 +197,9 @@ func _text(parent: Control, variation: StringName, text: String) -> Label:
 func _next_goal() -> String:
 	if not ScenarioScore.cards_star(def, cards):
 		return tr("RESULT_GOAL_CARDS").format({"cards": def.par_cards})
-	if not ScenarioScore.time_star(def, float(seconds)):
+	if not ScenarioScore.time_star(def, float(seconds), stock):
+		if def.par_stock > 0:
+			return tr("RESULT_GOAL_STOCK").format({"food": def.par_stock})
 		return tr("RESULT_GOAL_TIME").format({"time": GameHud.clock(def.par_time)})
 	if ScenarioScore.offers_leaf(def) and not leaf:
 		return tr("RESULT_GOAL_LEAF").format({"count": def.par_losses})

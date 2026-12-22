@@ -22,9 +22,9 @@ static func frost() -> ScenarioDef:
 	def.pebbles = 6
 	def.workers = 60
 	def.max_ants = 60
-	def.goal_food = 110
+	def.goal_food = 100
 	def.max_deaths = 10
-	def.time_limit = 330
+	def.time_limit = 390
 	def.par_time = 260
 	def.par_cards = 15
 	def.par_losses = 1
@@ -83,6 +83,7 @@ static func larder() -> ScenarioDef:
 	def.max_deaths = 17
 	def.time_limit = 240
 	def.par_time = 240
+	def.par_stock = 100
 	def.par_cards = 12
 	def.par_losses = 4
 	def.cards = RuleLists.campaign_cards(
@@ -101,6 +102,7 @@ static func larder() -> ScenarioDef:
 		"""
 		)
 	)
+	# A third of the colony walks all winter. It costs more ants and fills the larder.
 	def.other = (
 		RuleLists
 		. program(
@@ -127,7 +129,7 @@ static func rivals() -> ScenarioDef:
 	def.food_per_cell = 9
 	def.rock_circles = [Vector3i(46, 32, 5), Vector3i(66, 18, 4)]
 	def.pebbles = 8
-	def.workers = 50
+	def.workers = 80
 	def.soldiers = 34
 	def.max_ants = 108
 	def.brood_cost = 5
@@ -135,6 +137,7 @@ static func rivals() -> ScenarioDef:
 	def.goal_food = 150
 	def.goal_hill = true
 	def.time_limit = 240
+	def.max_deaths = 21
 	def.par_time = 195
 	def.par_cards = 20
 	def.uses_soldiers = true
@@ -198,7 +201,7 @@ static func siege() -> ScenarioDef:
 	def.brood_cost = 5
 	def.goal_food = 340
 	def.goal_hill = true
-	def.time_limit = 330
+	def.time_limit = 390
 	def.par_time = 180
 	def.par_cards = 17
 	def.uses_soldiers = true

@@ -85,7 +85,12 @@ func test_deaths_are_explained_by_their_cause() -> void:
 		assert_str(why.key).starts_with(expected[id])
 	var beetles: ScenarioDef = Scenarios.by_id("beetles")
 	var blind: ColonyDiagnosis = _why(beetles, RuleLists.forager(0, true))
-	assert_str(blind.key).is_equal("DIAG_BITTEN")
+	# The advice never names a card that is not on the shelf.
+	assert_bool(beetles.cards.has(Cards.A_FLEE)).is_false()
+	assert_str(blind.key).is_equal("DIAG_NO_ATTACK")
+	var leash: ScenarioDef = Scenarios.by_id("leash")
+	assert_bool(leash.cards.has(Cards.A_FLEE)).is_false()
+	assert_str(_why(leash, RuleLists.forager(0, true)).key).is_equal("DIAG_BITTEN_AWAY")
 	var lame: ScenarioDef = _open_def()
 	lame.uses_soldiers = true
 	lame.soldiers = 6

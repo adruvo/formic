@@ -159,6 +159,7 @@ RESULT_LOST_LOSSES,Too many ants died.,Zomrelo priveľa mravcov.
 RESULT_LOST_TIP,Change one card and try again.,Zmeň jednu kartu a skús to znova.
 RESULT_STAR_GOAL,Goal reached,Cieľ splnený
 RESULT_STAR_TIME,In time,Včas
+RESULT_STAR_STOCK,Food for the winter,Zásoby na zimu
 RESULT_STAR_CARDS,Few cards,Málo kariet
 RESULT_JELLY,+{amount} royal jelly,+{amount} materskej kašičky
 RESULT_RANK,"Fewest cards board: {cards} cards, rank {rank}","Rebríček kariet: {cards} kariet, miesto {rank}"
@@ -168,7 +169,9 @@ RESULT_DONE,Finish,Dokončiť
 RESULT_RETRY,Try again,Skúsiť znova
 RESULT_MAP,Map,Mapa
 MAP_HATCHERY,Hatchery,Liaheň
-MAP_BEST_CARDS,{cards} cards,{cards} kariet
+MAP_STARS,"For the stars: up to {cards} cards, within {time}.","Na hviezdy: najviac {cards} kariet, čas do {time}."
+MAP_STARS_FOOD,"For the stars: up to {cards} cards, {food} food left.","Na hviezdy: najviac {cards} kariet, na konci {food} jedla."
+MAP_BEST,"Your best: {cards} cards, {time}","Tvoje naj: {cards} kariet, {time}"
 MAP_SANDBOX,Sandbox,Pieskovisko
 MAP_SANDBOX_LOCKED,Sandbox: in the hatchery,Pieskovisko: v liahni
 MAP_SANDBOX_FULL,Sandbox (full game),Pieskovisko (plná hra)
@@ -224,6 +227,7 @@ DIAG_DROWNED_LATE,{count} ants drowned. Your storm rule sits too low or leads th
 DIAG_STARVED,{count} ants starved. No rule sends hungry ants home to eat.,Od hladu zomrelo {count} mravcov. Žiadne pravidlo neposiela hladné domov.
 DIAG_STARVED_LATE,"{count} ants starved. Put the Hungry rule higher, so it comes first.",Od hladu zomrelo {count} mravcov. Daj pravidlo s kartou Hladný vyššie.
 DIAG_BITTEN,{count} ants were bitten to death. No rule lets workers run away.,Uhryznutých bolo {count} mravcov. Žiadne pravidlo im nedovolí utiecť.
+DIAG_BITTEN_AWAY,{count} ants were bitten to death. Find a rule that keeps them away from the danger.,"Uhryznutých bolo {count} mravcov. Nájdi pravidlo, ktoré ich udrží ďalej od nebezpečenstva."
 DIAG_BITTEN_STILL,{count} ants were bitten to death. Put Flee at the top and guide soldiers to the danger.,Uhryznutých bolo {count} mravcov. Daj Uteč navrch a priveď vojakov k nebezpečenstvu.
 DIAG_NO_ATTACK,"The soldiers see the enemy, but no rule tells them to attack.","Vojaci vidia nepriateľa, ale žiadne pravidlo im nekáže útočiť."
 DIAG_FOES_LEFT,Only {count} of {goal} foes are dead. Lead the soldiers to them.,Mŕtvych je len {count} z {goal} votrelcov. Priveď k nim vojakov.
@@ -265,6 +269,7 @@ RULES_NEVER,never,nikdy
 RESULT_IMPROVE,Improve,Vylepšiť
 RESULT_GOAL_CARDS,Next star: win with {cards} cards.,Ďalšia hviezda: vyhraj s {cards} kartami.
 RESULT_GOAL_TIME,Next star: win before {time}.,Ďalšia hviezda: vyhraj do {time}.
+RESULT_GOAL_STOCK,Next star: still have {food} food at the end.,Ďalšia hviezda: maj na konci ešte {food} jedla.
 RESULT_GOAL_LEAN,All stars! But it also works with {cards} cards. Can you find out how?,Všetky hviezdy! Ide to však aj s {cards} kartami. Prídeš na to ako?
 CARD_FAR,Far out,Ďaleko
 CARD_FAR_TIP,true when the ant is a long way from the nest.,"platí, keď je mravec ďaleko od hniezda."
@@ -310,9 +315,9 @@ SCENARIO_FROST_BRIEF,"The food is too far for a run home before the frost. Bring
 TUTOR_FROST,"The compost heap by the food stays warm and smells of C. Who is close to it can wait there, the others run home.","Kompost pri jedle hreje a vonia po C. Kto je pri ňom, môže prečkať tam, ostatní nech bežia domov."
 SCENARIO_LARDER,Winter Larder,Zimná špajza
 SCENARIO_LARDER_BRIEF,Winter does not end. Keep the colony alive for {time} and lose no more than {losses} ants.,Zima nekončí. Udrž kolóniu nažive {time} a nestrať viac ako {losses} mravcov.
-TUTOR_LARDER,"Every step outside can kill, but an empty larder kills too. Go out only when the stock is low.","Každý krok vonku môže zabiť, prázdna špajza však tiež. Choď von, len keď je núdza."
+TUTOR_LARDER,"Every step outside can kill, but an empty larder kills too. Who goes out, and when?","Každý krok vonku môže zabiť, prázdna špajza však tiež. Kto pôjde von a kedy?"
 SCENARIO_RIVALS,The Red Nest,Červené hniezdo
-SCENARIO_RIVALS_BRIEF,Tear down the red nest and bring {goal} food.,Zbor červené hniezdo a prines {goal} jedla.
+SCENARIO_RIVALS_BRIEF,"Tear down the red nest, bring {goal} food and lose no more than {losses} ants.","Zbor červené hniezdo, prines {goal} jedla a nestrať viac ako {losses} mravcov."
 TUTOR_RIVALS,The way to the red nest is long. A hurt soldier that goes home can show the fresh ones where the fight is.,"Cesta k červenému hniezdu je dlhá. Zranený vojak, čo ide domov, môže čerstvým ukázať, kde sa bojuje."
 SCENARIO_SIEGE,Siege,Obliehanie
 SCENARIO_SIEGE_BRIEF,"The rivals hide behind clay. Break in, tear the nest down and bring {goal} food.","Súperi sa skryli za hlinu. Prelom múr, zbor hniezdo a prines {goal} jedla."
@@ -375,6 +380,7 @@ ENDING_MAP,Back to the colony,Späť ku kolónii
 RESULT_LOSSES,Ants lost,Straty
 RESULT_BEST_SHORT,best {value},naj {value}
 MENU_LEAVES,Leaves: {leaves},Listy: {leaves}
+HUD_WAITS,The clock waits for your first rule,Čas čaká na tvoje prvé pravidlo
 HUD_HOLD,Hold out,Vydrž
 HUD_SPOILED,Spoiled {count},Pokazené {count}
 DIAG_SPOILED,{count} toadstools went into the larder and spoiled the food. Let ants that smell C walk past.,"Do špajze sa dostalo {count} muchotrávok a pokazili zásoby. Nech mravce, čo cítia C, idú ďalej."
@@ -384,3 +390,10 @@ MOMENT_TRAIL,The colony has a road!,Kolónia má cestu!
 MOMENT_GROWN,The nest is growing!,Hniezdo rastie!
 MOMENT_RIVAL,A rival has fallen!,Votrelec padol!
 MOMENT_HILL,The red nest falls!,Červené hniezdo padlo!
+IDLE_COUNT,{count} ants wait,Čakajú mravce: {count}
+IDLE_ONE,This ant waits,Tento mravec čaká
+IDLE_NO_RULES,They have no rules yet. Begin with rule {rule}.,Nemajú žiadne pravidlá. Začni pravidlom {rule}.
+IDLE_FINISH,Rule {rule} has no DO card.,Pravidlu {rule} chýba karta UROB.
+IDLE_MEANT,"If they should not wait, use rule {rule}.","Ak nemajú čakať, použi pravidlo {rule}."
+IDLE_FILL,No rule fits them. Fill rule {rule}.,Žiadne pravidlo im neplatí. Doplň pravidlo {rule}.
+IDLE_CHANGE,Nothing fits. Rule {rule} is closest: change its WHEN.,Nič neplatí. Najbližšie je pravidlo {rule}: zmeň KEĎ.

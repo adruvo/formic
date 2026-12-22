@@ -383,7 +383,7 @@ func _finish() -> void:
 		ColonyProgress.best_cards(Save.data, def.id),
 		ColonyProgress.best_losses(Save.data, def.id),
 	]
-	var stars: int = ScenarioScore.stars(def, won, float(seconds), cards)
+	var stars: int = ScenarioScore.stars(def, won, float(seconds), cards, sim.stock)
 	var gain: int = 0
 	if not won:
 		_guide.count_loss()
@@ -400,6 +400,7 @@ func _finish() -> void:
 	made.seconds = seconds
 	made.cards = cards
 	made.losses = losses
+	made.stock = sim.stock
 	made.leaf = leaf
 	made.best_before = before
 	made.jelly_gain = gain
