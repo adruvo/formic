@@ -30,6 +30,7 @@ func update(sim: ColonySim, bustle: float, delta: float, still: float) -> void:
 	_material.set_shader_parameter("growth", _growth)
 	_material.set_shader_parameter("bustle", bustle)
 	_material.set_shader_parameter("still", still)
+	_material.set_shader_parameter("layers", 1 if Juice.simple_effects else 3)
 	_material.set_shader_parameter("cold", 1.0 if sim.alive_count == 0 else 0.0)
 
 

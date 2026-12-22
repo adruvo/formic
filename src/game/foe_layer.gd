@@ -6,7 +6,7 @@ extends SwarmMesh
 const SHADER: Shader = preload("res://assets/shaders/foe.gdshader")
 const QUAD: float = 2.1
 ## Size of each kind of EnemySwarm, the last one is the web of a spider.
-const SCALES: PackedFloat32Array = [3.6, 1.9, 4.1, 3.0, 5.6, 4.8, 6.4]
+const SCALES: PackedFloat32Array = [3.6, 2.2, 4.1, 3.0, 5.6, 4.8, 6.4]
 const WEB: int = 6
 const FLASH_SECONDS: float = 0.16
 const FADE_SECONDS: float = 2.2
@@ -57,10 +57,8 @@ func write(sim: ColonySim, delta: float) -> void:
 		SwarmMesh.put(_buffer, index, _webs[index], 0.0, SCALES[WEB])
 		SwarmMesh.tint(_buffer, index, Color.WHITE)
 		SwarmMesh.custom(_buffer, index, Vector4(0.0, 0.0, float(WEB), float(index) * 0.7))
-	@warning_ignore("integer_division")
-	var moved_at: float = float(
-		sim.tick / ColonySim.ENEMY_EVERY_TICKS * ColonySim.ENEMY_EVERY_TICKS
-	)
+	var moved: int = sim.tick - sim.tick % ColonySim.ENEMY_EVERY_TICKS
+	var moved_at: float = float(moved % AntBuffer.CLOCK)
 	for index: int in foes.count:
 		_write_one(foes, index, _webs.size() + index, moved_at, delta)
 	multimesh.buffer = _buffer

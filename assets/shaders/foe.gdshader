@@ -15,8 +15,8 @@ varying float walking;
 
 void vertex() {
 	data = INSTANCE_CUSTOM;
-	float f = clamp((now - data.y) / glide_ticks, 0.0, 1.0);
-	VERTEX *= 1.0 + far * 0.12;
+	float f = clamp(mod(now - data.y, 1024.0) / glide_ticks, 0.0, 1.0);
+	VERTEX *= 1.0 + far * 0.22;
 	VERTEX.x += data.x * (f - 1.0);
 	walking = (f < 1.0 && data.x > 0.001) ? 1.0 : 0.0;
 }
@@ -132,11 +132,14 @@ void fragment() {
 		float feel = min(segment(m, vec2(0.38, 0.08), vec2(0.50, 0.25)), segment(m, vec2(0.50, 0.25), vec2(0.74, 0.30)));
 		put(vec3(0.30, 0.05, 0.07), line(feel, 0.012, aa), color, alpha);
 		float thorn = min(segment(m, vec2(0.05, 0.08), vec2(-0.06, 0.19)), segment(m, vec2(-0.08, 0.05), vec2(-0.18, 0.13)));
-		put(vec3(0.95, 0.70, 0.42), line(thorn, 0.016, aa), color, alpha);
-		dome(p, vec2(0.02, 0.0), vec2(0.19, 0.11), vec3(0.62, 0.10, 0.12), light, 0.5, aa, color, alpha);
+		put(vec3(0.95, 0.70, 0.42), line(thorn, 0.016, aa) * (1.0 - far), color, alpha);
+		// From afar the thorns would make a flower of it: a black, heavy body instead.
+		vec3 night = vec3(0.17, 0.03, 0.09);
+		dome(p, vec2(0.02, 0.0), vec2(0.19, 0.11) + far * 0.03, mix(vec3(0.62, 0.10, 0.12), night, far), light, 0.5, aa, color, alpha);
 		float band = smoothstep(0.3, 0.7, abs(fract((p.x + 0.42) * 6.5) - 0.5) * 2.0);
-		dome(p, vec2(-0.40, 0.0), vec2(0.29, 0.19), mix(vec3(0.24, 0.03, 0.07), vec3(0.74, 0.13, 0.15), band), light, 0.7, aa, color, alpha);
-		dome(p, vec2(0.33, 0.0), vec2(0.16, 0.17), vec3(0.72, 0.13, 0.14), light, 0.5, aa, color, alpha);
+		vec3 rear = mix(mix(vec3(0.24, 0.03, 0.07), vec3(0.74, 0.13, 0.15), band), night, far);
+		dome(p, vec2(-0.40, 0.0), vec2(0.29, 0.19) + far * vec2(0.07, 0.09), rear, light, 0.7, aa, color, alpha);
+		dome(p, vec2(0.33, 0.0), vec2(0.16, 0.17) + far * 0.03, mix(vec3(0.72, 0.13, 0.14), night * 1.6, far), light, 0.5, aa, color, alpha);
 		put(vec3(1.0, 0.90, 0.60), line(length(m - vec2(0.38, 0.11)), 0.030, aa), color, alpha);
 	} else if (kind == 2) {
 		// Spider: long bent legs with rings, a round body with a pale cross, eight eyes.
@@ -244,6 +247,16 @@ void fragment() {
 		alpha = thread * glint * (1.0 - smoothstep(0.75, 1.0, r)) * 0.6;
 	}
 	if (kind < 6) {
+		// From afar danger glows: a red rim around everything that bites.
+		if (kind != 3 && kind != 4) {
+			vec2 bulk = kind == 1 ? vec2(0.92, 0.56) : vec2(0.86, 0.62);
+			float ring = length((p + vec2(0.04, 0.0)) / bulk);
+			float ember = (1.0 - smoothstep(0.62, 1.12, ring)) * far * (1.0 - dead);
+			float under = ember * (1.0 - alpha);
+			color = mix(color, vec3(1.0, 0.16, 0.10), under);
+			alpha = max(alpha, ember * (kind == 1 ? 0.95 : 0.72));
+			color *= 1.0 + 0.25 * far;
+		}
 		color = mix(color, vec3(1.0, 0.93, 0.80), COLOR.g * 0.55);
 		color = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))) * vec3(0.7, 0.62, 0.55), dead * 0.8);
 	}

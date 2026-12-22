@@ -4,8 +4,12 @@ extends RefCounted
 ## the last call are written, the shader glides them in between. Runs on the thread that
 ## steps the sim.
 
+## The clock of the glide starts over after so many ticks: the graphics card keeps these
+## numbers as half floats, which cannot tell one tick from the next beyond 2048.
+const CLOCK: int = 1024
 const STRIDE: int = 16
-## Flags of the shader: 1 carries food, 2 is inspected, from 8 on the rule the ant follows.
+## Flags of the shader: 1 carries food, 2 is inspected, 4 its food is a toadstool, from 8 on
+## the rule the ant follows.
 const RULE_FLAG: int = 8
 const CASTE_SCALE: PackedFloat32Array = [1.0, 1.4]
 
@@ -44,7 +48,8 @@ func write(sim: ColonySim) -> void:
 			if index >= 0 and index < sim.count:
 				var picked: int = 2 if index == selected else 0
 				var rule: int = rule_number(sim.caste[index], sim.rule_of[index]) * RULE_FLAG
-				data[index * STRIDE + 14] = float(rule + picked + sim.carrying[index])
+				var load_flags: int = sim.carrying[index] * (1 + 4 * sim.tainted[index])
+				data[index * STRIDE + 14] = float(rule + picked + load_flags)
 		_last_selected = selected
 	if tick == _last_tick:
 		return
@@ -65,8 +70,9 @@ func _write_phase(sim: ColonySim, tick: int) -> void:
 	var alive: PackedByteArray = sim.alive
 	var caste: PackedByteArray = sim.caste
 	var carrying: PackedByteArray = sim.carrying
+	var tainted: PackedByteArray = sim.tainted
 	var rule_of: PackedByteArray = sim.rule_of
-	var stamp: float = float(tick)
+	var stamp: float = float(tick % CLOCK)
 	for index: int in range(tick % ColonySim.PHASES, sim.count, ColonySim.PHASES):
 		var at: int = index * STRIDE
 		if alive[index] == 0:
@@ -97,4 +103,5 @@ func _write_phase(sim: ColonySim, tick: int) -> void:
 		buffer[at + 13] = stamp
 		# rule_number() written out, a call per ant is too slow.
 		var flags: int = (kind * ColonySim.HIT_STRIDE + rule_of[index] + 1) * RULE_FLAG
-		buffer[at + 14] = float(flags + carrying[index] + (2 if index == selected else 0))
+		flags += carrying[index] * (1 + 4 * tainted[index])
+		buffer[at + 14] = float(flags + (2 if index == selected else 0))

@@ -5,6 +5,8 @@ shader_type canvas_item;
 uniform float growth = 0.3;
 uniform float bustle = 0.0;
 uniform float still = 0.0;
+// Sizes of pellets that are drawn, fewer with simple effects.
+uniform int layers = 3;
 // Everything stands still: the board is stopped or the colony lost.
 uniform float cold = 0.0;
 uniform float seed = 0.0;
@@ -98,7 +100,7 @@ void fragment() {
 	alpha = max(alpha, body * 0.94);
 	// Three sizes of pellets, thinning out towards the rim.
 	float spread = 1.0 - smoothstep(0.55, 1.18, length(p) / radius_of_mound());
-	for (int layer = 0; layer < 3; layer++) {
+	for (int layer = 0; layer < layers; layer++) {
 		float scale = 1.9 + float(layer) * 0.8;
 		vec3 grain = pellets(p * scale + float(layer) * 13.7, spread * 0.92);
 		vec3 tint = mix(soil_dark * 1.15, soil_light * 1.3, grain.y);

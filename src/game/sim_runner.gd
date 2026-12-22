@@ -1,12 +1,13 @@
 class_name SimRunner
 extends RefCounted
-## Steps a ColonySim, at high speeds on a worker thread while the main thread draws.
+## Steps a ColonySim on a worker thread while the main thread draws.
 ## Only one batch runs at a time and the sim itself is single threaded, so the result is
 ## the same as stepping it in a loop. The owner must call finish() before it touches the
 ## sim, its rules or its map.
 
-## Batches smaller than this run at once on the main thread.
-const THREAD_FROM: int = 3
+## Batches smaller than this run at once on the main thread. A single tick is worth a thread:
+## with 2000 ants it takes a millisecond that the main thread can use for drawing.
+const THREAD_FROM: int = 1
 ## A batch stops after this time, so the game slows down instead of dropping frames.
 const BUDGET_USEC: int = 16000
 const SPEED_WINDOW: float = 0.5
@@ -21,6 +22,7 @@ var _task: int = -1
 var _window_ticks: int = 0
 var _window_time: float = 0.0
 var _measured: float = 0.0
+var _spent_usec: int = 0
 
 
 ## Starts a batch. Waits for the one before it.
@@ -69,6 +71,11 @@ func measured_speed() -> float:
 	return _measured
 
 
+## Time the last batch took on its thread, in milliseconds. For the bench.
+func batch_ms() -> float:
+	return float(_spent_usec) / 1000.0
+
+
 func _work() -> void:
 	var started: int = Time.get_ticks_usec()
 	for step: int in _ticks:
@@ -78,3 +85,4 @@ func _work() -> void:
 			break
 	if after_steps.is_valid():
 		after_steps.call()
+	_spent_usec = Time.get_ticks_usec() - started

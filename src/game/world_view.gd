@@ -7,6 +7,7 @@ extends Control
 const GROUND_SHADER: Shader = preload("res://assets/shaders/ground.gdshader")
 const TRAIL_SHADER: Shader = preload("res://assets/shaders/trails.gdshader")
 const ANT_SHADER: Shader = preload("res://assets/shaders/ant.gdshader")
+const ANT_BOLD_SHADER: Shader = preload("res://assets/shaders/ant_bold.gdshader")
 const FOOD_SHADER: Shader = preload("res://assets/shaders/food.gdshader")
 const STRIDE: int = AntBuffer.STRIDE
 const ANT_QUAD: float = 2.1
@@ -15,7 +16,11 @@ const BIG_ANTS: float = 1.5
 const SMALL_ANTS: float = 1.1
 const FOOD_REFRESH_SECONDS: float = 0.12
 const STOCKPILE: int = 46
-const FRAME: float = 10.0
+const FRAME: float = 6.0
+## Ticks between two uploads of the scents, normally and with simple effects.
+const SCENT_TICKS: int = 2
+const SCENT_TICKS_SIMPLE: int = 8
+const ENDLESS_RIME: float = 0.3
 
 var sim: ColonySim
 var camera: MapCamera = MapCamera.new(Vector2(WorldMap.W, WorldMap.H))
@@ -47,7 +52,8 @@ var _effects: WorldEffects
 var _thought: ThoughtBubble
 var _ground_material: ShaderMaterial
 var _trail_material: ShaderMaterial
-var _ant_material: ShaderMaterial
+## The same ants close up and from afar: only one of them draws at a time.
+var _ant_materials: Array[ShaderMaterial] = []
 var _scent_texture: ImageTexture
 var _terrain_texture: ImageTexture
 var _terrain_version: int = -1
@@ -59,6 +65,10 @@ var _storm: float = 0.0
 var _frost: float = 0.0
 var _bustle: float = 0.0
 var _delivered: int = 0
+## Ticks whose ants and scents are on the graphics card.
+var _ants_tick: int = -1
+var _scent_tick: int = -1
+var _shown_selected: int = -1
 
 
 func _ready() -> void:
@@ -77,17 +87,20 @@ func _ready() -> void:
 	_nest = NestView.new()
 	_layer.add_child(_nest)
 	_food = _make_swarm(SwarmMesh.shader_material(FOOD_SHADER), 1.9)
-	_ant_material = SwarmMesh.shader_material(ANT_SHADER)
-	_ant_material.set_shader_parameter("food_color", Palette.FOOD)
-	_ant_material.set_shader_parameter("spot_color", Palette.SPOTLIGHT)
-	_bridge = _make_swarm(_ant_material, ANT_QUAD)
+	for shader: Shader in [ANT_SHADER, ANT_BOLD_SHADER]:
+		_ant_materials.append(SwarmMesh.shader_material(shader))
+	_tell_ants("food_color", Palette.FOOD)
+	_tell_ants("spot_color", Palette.SPOTLIGHT)
+	_bridge = _make_swarm(_ant_materials[0], ANT_QUAD)
 	_foes = FoeLayer.new()
 	_layer.add_child(_foes)
-	_ants = _make_swarm(_ant_material, ANT_QUAD)
+	_ants = _make_swarm(_ant_materials[0], ANT_QUAD)
 	_air = AmbienceLayer.new()
 	_layer.add_child(_air)
 	_effects = WorldEffects.new()
 	_effects.view = self
+	_effects.small = MarkSwarm.new()
+	_layer.add_child(_effects.small)
 	_window.add_child(_effects)
 	_thought = ThoughtBubble.new()
 	_window.add_child(_thought)
@@ -100,6 +113,8 @@ func set_sim(value: ColonySim) -> void:
 	var same_map: bool = sim != null and sim.def == value.def and _painter != null
 	sim = value
 	_food_version = -1
+	_ants_tick = -1
+	_scent_tick = -1
 	_delivered = 0
 	ants.worker_color = worker_color
 	ants.soldier_color = soldier_color
@@ -141,7 +156,7 @@ func unit() -> float:
 
 ## 0 when ants are big on the screen, 1 when they are a few pixels long.
 func far_away() -> float:
-	return clampf(remap(unit() * ants.body_scale, 34.0, 13.0, 0.0, 1.0), 0.0, 1.0)
+	return clampf(remap(unit() * ants.body_scale, 46.0, 27.0, 0.0, 1.0), 0.0, 1.0)
 
 
 ## World position (in cells) under a point of this control.
@@ -163,12 +178,17 @@ func add_effects(events: PackedFloat32Array) -> void:
 	_effects.add(events)
 
 
+## A big mark for a moment worth it, see WorldEffects.
+func celebrate(kind: int, place: Vector2) -> void:
+	_effects.celebrate(kind, place)
+
+
 ## Makes the ants of the rule in the spotlight glow and the others step back.
 func point_out(light: RuleSpotlight) -> void:
 	var on: bool = light.rule >= 0 and light.ants > 0
 	var number: int = AntBuffer.rule_number(light.caste, light.rule) if on else 0
-	_ant_material.set_shader_parameter("spot_rule", number)
-	_ant_material.set_shader_parameter("spot", light.strength if on else 0.0)
+	_tell_ants("spot_rule", number)
+	_tell_ants("spot", light.strength if on else 0.0)
 
 
 ## Puts question marks over some ants that have no rule to follow.
@@ -200,7 +220,9 @@ func show_thought(index: int, rule: int, action: int) -> void:
 func refresh(delta: float) -> void:
 	_flood = move_toward(_flood, 1.0 if sim.map.flooded else 0.0, delta * 1.5)
 	_storm = move_toward(_storm, 1.0 if sim.storm else 0.0, delta * 0.8)
-	_frost = move_toward(_frost, 1.0 if sim.freezing else 0.0, delta * 1.2)
+	# Where winter never ends, the rime never quite leaves.
+	var rime: float = ENDLESS_RIME if sim.def.chill > 0.0 else 0.0
+	_frost = move_toward(_frost, 1.0 if sim.freezing else rime, delta * 1.2)
 	if _terrain_version != sim.map.terrain_version:
 		_update_terrain()
 	var fresh: int = sim.delivered - _delivered
@@ -211,22 +233,23 @@ func refresh(delta: float) -> void:
 	_ground_material.set_shader_parameter("storm", _storm)
 	_ground_material.set_shader_parameter("bustle", _bustle)
 	_ground_material.set_shader_parameter("still", still)
+	_ground_material.set_shader_parameter("simple", Juice.simple_effects)
 	_ground_material.set_shader_parameter("frost", _frost)
 	var far: float = far_away()
-	var now: float = float(sim.tick) + tick_alpha
-	_ant_material.set_shader_parameter("now", now)
-	_ant_material.set_shader_parameter("still", still)
-	_ant_material.set_shader_parameter("far", far)
+	var now: float = float(sim.tick % AntBuffer.CLOCK) + tick_alpha
+	_tell_ants("now", now)
+	_tell_ants("still", still)
+	_tell_ants("far", far)
+	var bold: bool = Juice.simple_effects or far >= 1.0
+	_ants.material = _ant_materials[1 if bold else 0]
+	_bridge.material = _ants.material
 	_foes.set_parameters(now, still, far)
 	_trail_material.set_shader_parameter("still", still)
 	_trail_material.set_shader_parameter("strength", sim.field.scale)
 	_trail_material.set_shader_parameter("simple", 1.0 if Juice.simple_effects else 0.0)
 	_nest.update(sim, _bustle, delta, still)
 	_air.update(_storm, still)
-	_scent_texture.update(_scent_image())
-	_ants.multimesh.visible_instance_count = sim.count
-	if sim.count > 0:
-		_ants.multimesh.buffer = ants.data
+	_upload()
 	_foes.write(sim, delta)
 	_food_timer -= delta
 	if _food_timer <= 0.0 and (_food_version != sim.map.food_version or _shown_stock != sim.stock):
@@ -237,18 +260,40 @@ func refresh(delta: float) -> void:
 		camera.snap()
 	_place_layer()
 	_effects.storm = 0.0 if sim.def.frost_period > 0 else _storm
+	_effects.snow = _frost if sim.def.frost_period > 0 or sim.def.chill > 0.0 else 0.0
 	_effects.advance(delta)
+
+
+## Ants and scents change only with a tick, and the scents so slowly that every second one is
+## enough. Frames in between glide the ants in the shader and send nothing.
+func _upload() -> void:
+	var gap: int = SCENT_TICKS_SIMPLE if Juice.simple_effects else SCENT_TICKS
+	if _scent_tick < 0 or absi(sim.tick - _scent_tick) >= gap:
+		_scent_tick = sim.tick
+		_scent_texture.update(_scent_image())
+	if sim.tick == _ants_tick and ants.selected == _shown_selected:
+		return
+	_ants_tick = sim.tick
+	_shown_selected = ants.selected
+	_ants.multimesh.visible_instance_count = sim.count
+	if sim.count > 0:
+		_ants.multimesh.buffer = ants.data
 
 
 func _draw() -> void:
 	var frame: StyleBoxFlat = StyleBoxFlat.new()
 	frame.bg_color = Palette.BACKGROUND_DEEP
-	frame.border_color = Palette.OUTLINE
+	frame.border_color = Materials.SIGN.darkened(0.25)
 	frame.set_border_width_all(6)
 	frame.set_corner_radius_all(12)
 	frame.shadow_color = Color(0.0, 0.0, 0.0, 0.5)
 	frame.shadow_size = 18
 	draw_style_box(frame, window_rect().grow(6.0))
+
+
+func _tell_ants(parameter: StringName, value: Variant) -> void:
+	for one: ShaderMaterial in _ant_materials:
+		one.set_shader_parameter(parameter, value)
 
 
 func _add_map_rect(material_value: ShaderMaterial) -> void:
@@ -277,8 +322,13 @@ func _paint_ground() -> void:
 	_ground_material.set_shader_parameter("terrain", _terrain_texture)
 	_ground_material.set_shader_parameter("light", _painter.biome.light)
 	_ground_material.set_shader_parameter("clay_color", _painter.biome.clay)
+	var heap: Vector3 = Vector3(sim.def.warm[0]) if not sim.def.warm.is_empty() else Vector3.ZERO
+	_ground_material.set_shader_parameter("warm", heap)
+	_ground_material.set_shader_parameter("snow", 1.0 if sim.def.chill > 0.0 else 0.0)
 	var clay: bool = not sim.def.clay_rects.is_empty()
 	_ground_material.set_shader_parameter("has_clay", 1.0 if clay else 0.0)
+	var wet: bool = sim.def.flood_period > 0 or not sim.def.stream_rects.is_empty()
+	_ground_material.set_shader_parameter("has_water", wet)
 	var nest: Vector2 = Vector2(sim.map.nest) + Vector2(0.5, 0.5)
 	_ground_material.set_shader_parameter("nest", nest / Vector2(WorldMap.W, WorldMap.H))
 	_air.reset(_painter.biome)
@@ -380,7 +430,8 @@ func _write_food() -> void:
 		var cell: int = cells[index]
 		@warning_ignore("integer_division")
 		var at: Vector2 = Vector2(cell % WorldMap.W, cell / WorldMap.W) + Vector2(0.5, 0.5)
-		_put_food(buffer, index, at, 1.0, clampf(float(food[cell]) / full, 0.05, 1.0), cell)
+		var fill: float = clampf(float(food[cell]) / full, 0.05, 1.0)
+		_put_food(buffer, index, at, 1.0, fill, cell, sim.map.poison[cell])
 	# What the colony has stored is piled up around the entrance.
 	var nest: Vector2 = Vector2(sim.map.nest) + Vector2(0.5, 0.5)
 	for index: int in heap:
@@ -399,7 +450,13 @@ func _stockpile_size() -> int:
 
 
 func _put_food(
-	buffer: PackedFloat32Array, index: int, at: Vector2, scale_value: float, fill: float, salt: int
+	buffer: PackedFloat32Array,
+	index: int,
+	at: Vector2,
+	scale_value: float,
+	fill: float,
+	salt: int,
+	bad: int = 0
 ) -> void:
 	var start: int = index * STRIDE
 	buffer[start] = scale_value
@@ -412,3 +469,4 @@ func _put_food(
 	buffer[start + 11] = 1.0
 	buffer[start + 12] = fill
 	buffer[start + 13] = fmod(float(salt) * 0.137, 1.0)
+	buffer[start + 14] = float(bad)

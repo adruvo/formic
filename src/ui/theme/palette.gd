@@ -6,20 +6,20 @@ extends RefCounted
 const BACKGROUND_DEEP: Color = Color("0f0a06")
 const BACKGROUND: Color = Color("1a120c")
 const BACKGROUND_GLOW: Color = Color("4a2f17")
-const SURFACE: Color = Color("241810")
-const SURFACE_RAISED: Color = Color("35251a")
-const SURFACE_HOVER: Color = Color("493324")
-const OUTLINE: Color = Color("5e4331")
-const OUTLINE_BRIGHT: Color = Color("93704f")
+const SURFACE: Color = Color("4a3020")
+const SURFACE_RAISED: Color = Color("644329")
+const SURFACE_HOVER: Color = Color("7d5736")
+const OUTLINE: Color = Color("8a6240")
+const OUTLINE_BRIGHT: Color = Color("b98a5c")
 const TEXT: Color = Color("f7ecd9")
-const TEXT_DIM: Color = Color("c9b396")
+const TEXT_DIM: Color = Color("e2cba8")
 const ACCENT: Color = Color("b4e04c")
 const ACCENT_BRIGHT: Color = Color("cdf279")
 const CARD_FACE: Color = Color("f4e7cf")
 const CARD_INK: Color = Color("2b1c10")
 const SOIL: Color = Color("2b1e14")
-const ANT: Color = Color("f6d08a")
-const SOLDIER: Color = Color("ff8a4c")
+const ANT: Color = Color("f0b45c")
+const SOLDIER: Color = Color("f0603a")
 const ENEMY: Color = Color("c08cff")
 const FOOD: Color = Color("b4e04c")
 ## Marks the ants of one rule and the rule itself. Food, trails and danger never use it.
@@ -61,7 +61,7 @@ static func card_action() -> Color:
 static func soldier(skin_item: String) -> Color:
 	if skin_item == "skin_gold":
 		return Color("e4553a")
-	return ANT if skin_item == "skin_ember" else SOLDIER
+	return Color("f6e3bd") if skin_item == "skin_ember" else SOLDIER
 
 
 ## Ant color of a hatchery skin, the plain ant color for "" and unknown names.

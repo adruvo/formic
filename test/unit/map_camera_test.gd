@@ -1,5 +1,6 @@
 extends GdUnitTestSuite
-## MapCamera: zoom keeps the point under the cursor, the view never leaves the map.
+## MapCamera: the window fills its area as long as only rock is cut off, zoom keeps the point
+## under the cursor, the view never leaves the map.
 
 const WINDOW: Vector2 = Vector2(960.0, 600.0)
 
@@ -9,14 +10,21 @@ func _moved(camera: MapCamera) -> MapCamera:
 	return camera
 
 
-func test_window_keeps_the_ratio_of_the_map() -> void:
+func test_window_fills_the_area_and_cuts_only_the_rock() -> void:
 	var camera: MapCamera = MapCamera.new(Vector2(96.0, 60.0))
-	assert_vector(camera.window(Vector2(2000.0, 600.0)).size).is_equal_approx(
-		WINDOW, Vector2.ONE * 0.01
-	)
-	var tall: Rect2 = camera.window(Vector2(960.0, 900.0))
-	assert_vector(tall.size).is_equal_approx(WINDOW, Vector2.ONE * 0.01)
-	assert_float(tall.position.y).is_equal_approx(150.0, 0.01)
+	for area: Vector2 in [WINDOW, Vector2(1000.0, 580.0), Vector2(900.0, 600.0)]:
+		assert_vector(camera.window(area).size).is_equal_approx(area, Vector2.ONE * 0.01)
+	# A very wide or tall area keeps a margin instead of hiding ground.
+	var wide: Rect2 = camera.window(Vector2(2000.0, 600.0))
+	assert_float(wide.size.y).is_equal_approx(600.0, 0.01)
+	assert_float(wide.size.x).is_less(1100.0)
+	assert_float(wide.position.x).is_equal_approx((2000.0 - wide.size.x) * 0.5, 0.01)
+	var ground: Rect2 = Rect2(0.0, 0.0, 96.0, 60.0).grow(-MapCamera.RIM)
+	for area: Vector2 in [WINDOW, Vector2(3000.0, 600.0), Vector2(700.0, 900.0)]:
+		var size: Vector2 = camera.window(area).size
+		var seen: Rect2 = Rect2(camera.to_map(Vector2.ZERO, size), Vector2.ZERO)
+		seen = seen.expand(camera.to_map(size, size))
+		assert_bool(seen.grow(0.01).encloses(ground)).is_true()
 
 
 func test_points_go_there_and_back() -> void:

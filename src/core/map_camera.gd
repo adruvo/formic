@@ -3,8 +3,9 @@ extends RefCounted
 ## Smooth zoom and pan over a map that is drawn inside a fixed window. Pure math: the view
 ## feeds it input and asks where the map lies.
 
-## Slightly above 1 so the rock rim around the map does not waste space.
-const MIN_ZOOM: float = 1.05
+const MIN_ZOOM: float = 1.0
+## Cells of rock around the map. The view may cut them off at an edge, never more.
+const RIM: float = 3.0
 const MAX_ZOOM: float = 4.2
 const FOLLOW_SPEED: float = 12.0
 
@@ -16,6 +17,8 @@ var center: Vector2 = Vector2(48.0, 30.0)
 
 var _target_zoom: float = MIN_ZOOM
 var _target_center: Vector2 = Vector2(48.0, 30.0)
+## Cells the window shows at zoom 1.
+var _shown: Vector2 = Vector2(96.0, 60.0)
 
 
 func _init(size_in_cells: Vector2 = Vector2(96.0, 60.0)) -> void:
@@ -24,21 +27,28 @@ func _init(size_in_cells: Vector2 = Vector2(96.0, 60.0)) -> void:
 	_target_center = center
 
 
-## The window that shows the map at zoom 1, centered in an area.
+## The window for the map in the middle of an area. It fills the area as long as only the
+## rock around the map is cut off, so there is no empty frame on common screens.
 func window(area: Vector2) -> Rect2:
-	var ratio: float = map_size.x / map_size.y
+	var core: Vector2 = map_size - Vector2(RIM, RIM) * 2.0
 	var room: Vector2 = area.max(Vector2.ONE)
 	var fitted: Vector2 = room
-	if fitted.x / fitted.y > ratio:
-		fitted.x = fitted.y * ratio
-	else:
-		fitted.y = fitted.x / ratio
+	fitted.x = minf(fitted.x, room.y * map_size.x / core.y)
+	fitted.y = minf(fitted.y, room.x * map_size.y / core.x)
 	return Rect2((room - fitted) * 0.5, fitted)
 
 
 ## Pixels per cell for a window of that size.
 func unit(window_size: Vector2) -> float:
-	return window_size.x / map_size.x * zoom
+	return _base(window_size) * zoom
+
+
+## Pixels per cell at zoom 1: everything inside the rock is in view and the window is full.
+func _base(window_size: Vector2) -> float:
+	var core: Vector2 = map_size - Vector2(RIM, RIM) * 2.0
+	var base: float = minf(window_size.x / core.x, window_size.y / core.y)
+	_shown = window_size / base
+	return base
 
 
 ## Where the whole map lies, relative to the top left corner of the window.
@@ -59,14 +69,14 @@ func from_map(map_point: Vector2, window_size: Vector2) -> Vector2:
 func zoom_at(window_point: Vector2, window_size: Vector2, factor: float) -> void:
 	var before: float = _target_zoom
 	_target_zoom = clampf(_target_zoom * factor, MIN_ZOOM, MAX_ZOOM)
-	var offset: Vector2 = (window_point - window_size * 0.5) / (window_size.x / map_size.x)
+	var offset: Vector2 = (window_point - window_size * 0.5) / _base(window_size)
 	_target_center += offset / before - offset / _target_zoom
 	_limit()
 
 
 ## Moves the view by screen pixels (dragging the ground).
 func pan(pixels: Vector2, window_size: Vector2) -> void:
-	_target_center -= pixels / (window_size.x / map_size.x * _target_zoom)
+	_target_center -= pixels / (_base(window_size) * _target_zoom)
 	_limit()
 
 
@@ -105,5 +115,5 @@ func update(delta: float) -> bool:
 
 ## The view never leaves the map.
 func _limit() -> void:
-	var half: Vector2 = map_size * 0.5 / _target_zoom
+	var half: Vector2 = (_shown * 0.5 / _target_zoom).min(map_size * 0.5)
 	_target_center = _target_center.clamp(half, map_size - half)

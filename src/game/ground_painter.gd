@@ -58,6 +58,8 @@ func _build(terrain: Texture2D) -> void:
 
 func _draw_litter() -> void:
 	_rng.seed = def.seed_value * 7919 + 3
+	for place: Vector3i in def.warm:
+		_compost(place)
 	for index: int in biome.root_count:
 		_root()
 	for index: int in biome.pebble_count:
@@ -76,6 +78,22 @@ func _center_of(cell: Vector2i) -> Vector2:
 	return Vector2(cell) + Vector2(0.5, 0.5)
 
 
+## A heap of rotting leaves, darker than the ground around it.
+func _compost(place: Vector3i) -> void:
+	var middle: Vector2 = _center_of(Vector2i(place.x, place.y))
+	for ring: int in 5:
+		var wide: float = float(place.z) * (1.15 - 0.17 * float(ring))
+		var tone: Color = Color("3a2214").lerp(Color("6b4020"), float(ring) / 4.0)
+		var rim: PackedVector2Array = PackedVector2Array()
+		for corner: int in 28:
+			var way: Vector2 = Vector2.from_angle(TAU * float(corner) / 28.0)
+			rim.append(middle + way * wide * _rng.randf_range(0.9, 1.06))
+		_litter.draw_colored_polygon(rim, tone if ring > 0 else Color(0.0, 0.0, 0.0, 0.35))
+	for piece: int in place.z * 14:
+		var spot: Vector2 = Vector2.from_angle(_rng.randf() * TAU) * float(place.z)
+		_leaf_at(middle + spot * sqrt(_rng.randf()), _rng.randf_range(0.5, 1.1))
+
+
 ## A random open spot away from the nest and the food, or (-1, -1) after a few tries.
 func _spot(margin: float) -> Vector2:
 	for attempt: int in 12:
@@ -86,7 +104,7 @@ func _spot(margin: float) -> Vector2:
 		if at.distance_to(_center_of(map.nest)) < NEST_CLEARING + margin:
 			continue
 		var free: bool = true
-		for pile: Vector3i in def.food:
+		for pile: Vector3i in def.food + def.poison + def.warm:
 			var gap: float = at.distance_to(_center_of(Vector2i(pile.x, pile.y)))
 			free = free and gap > float(pile.z) + FOOD_CLEARING + margin
 		if free:
@@ -154,9 +172,11 @@ func _creep(start: Vector2, start_angle: float, width: float, steps: int, forks:
 
 func _leaf() -> void:
 	var at: Vector2 = _spot(2.0)
-	if at.x < 0.0:
-		return
-	var length: float = _rng.randf_range(1.5, 3.3)
+	if at.x >= 0.0:
+		_leaf_at(at, _rng.randf_range(1.5, 3.3))
+
+
+func _leaf_at(at: Vector2, length: float) -> void:
 	var wide: float = length * _rng.randf_range(0.26, 0.42)
 	var angle: float = _rng.randf() * TAU
 	var tint: Color = biome.leaves[_rng.randi() % biome.leaves.size()]
