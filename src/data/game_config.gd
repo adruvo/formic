@@ -35,6 +35,12 @@ const STEAM_TEST_APP_ID: int = 480
 const SUPPORTED_LOCALES: PackedStringArray = ["en", "sk"]
 
 
+## True once the full game has its own app id: only then is there a store page to open.
+## On the test app the page would be Spacewar's.
+static func has_store_page(app_id: int = STEAM_APP_ID) -> bool:
+	return app_id > 0 and app_id != STEAM_TEST_APP_ID
+
+
 ## False while the game still runs on Valve's test app id through real Steam: stats,
 ## achievements and scores must not be written to an app that is not ours.
 static func may_write_platform(backend_name: String) -> bool:

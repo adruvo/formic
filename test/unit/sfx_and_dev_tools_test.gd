@@ -41,6 +41,12 @@ func test_presets_exist() -> void:
 ## Every sound is loud enough to hear and no sample touches the limit.
 func test_no_sound_clips_and_loops_are_seamless() -> void:
 	var sounds: Dictionary[String, AudioStreamWAV] = {
+		"page": SfxSynth.page(),
+		"dig": SfxSynth.dig(),
+		"splash": SfxSynth.splash(),
+		"bite": SfxSynth.bite(),
+		"frost": SfxSynth.frost(),
+		"leaf": SfxSynth.leaf(),
 		"hover": SfxSynth.hover(),
 		"click": SfxSynth.click(),
 		"confirm": SfxSynth.confirm(),

@@ -8,6 +8,7 @@ const MAIN_MENU: String = "res://src/ui/main_menu/main_menu.tscn"
 const GAME: String = "res://src/game/game.tscn"
 const SCENARIOS: String = "res://src/ui/scenario_select/scenario_select.tscn"
 const DEMO_END: String = "res://src/ui/demo_end/demo_end.tscn"
+const ENDING: String = "res://src/ui/ending/ending.tscn"
 const FADE_SECONDS: float = 0.22
 const OVERLAY_LAYER: int = 100
 
@@ -49,6 +50,10 @@ func go_to_scenarios() -> void:
 
 func go_to_demo_end() -> void:
 	go_to(DEMO_END)
+
+
+func go_to_ending() -> void:
+	go_to(ENDING)
 
 
 ## Fades out, swaps the scene, fades in. Calls made during a transition are ignored.

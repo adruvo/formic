@@ -12,3 +12,6 @@ signal input_device_changed(device: int)
 signal pause_changed(paused: bool)
 ## Ownership changed (purchase, DLC, restore).
 signal entitlements_changed
+## The window or the notch changed, after the containers know the new size.
+@warning_ignore("unused_signal")
+signal safe_area_changed

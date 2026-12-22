@@ -146,6 +146,64 @@ static func thunder() -> AudioStreamWAV:
 	return tone(90.0, 40.0, 1.1, 0.5, 0.75, 13)
 
 
+## A leaf of the colony map turned over.
+static func page() -> AudioStreamWAV:
+	var mix: PackedFloat32Array = _buffer(0.2, MIX_RATE)
+	_add_noise(mix, 0.0, 0.17, 0.7, 0.2, 41, MIX_RATE)
+	_add_noise(mix, 0.05, 0.14, 0.5, 0.5, 42, MIX_RATE)
+	return _stream(mix, 0.18, MIX_RATE)
+
+
+## Jaws that break a crumb of clay loose.
+static func dig() -> AudioStreamWAV:
+	var mix: PackedFloat32Array = _buffer(0.16, MIX_RATE)
+	for grain: int in 5:
+		var start: float = 0.012 * float(grain) + 0.004 * float(grain % 2)
+		_add_noise(mix, start, 0.05, 0.9 - 0.13 * float(grain), 0.3, 50 + grain, MIX_RATE)
+	_add_tone(mix, 0.0, 0.06, Vector2(210.0, 120.0), 0.35, MIX_RATE)
+	return _stream(mix, 0.2, MIX_RATE)
+
+
+## An ant that lies down in the stream.
+static func splash() -> AudioStreamWAV:
+	var mix: PackedFloat32Array = _buffer(0.24, MIX_RATE)
+	_add_noise(mix, 0.0, 0.12, 0.5, 0.25, 61, MIX_RATE)
+	_add_tone(mix, 0.02, 0.09, Vector2(380.0, 940.0), 0.6, MIX_RATE)
+	_add_tone(mix, 0.09, 0.1, Vector2(520.0, 1250.0), 0.35, MIX_RATE)
+	return _stream(mix, 0.2, MIX_RATE)
+
+
+## A small dry snap: somebody was lost.
+static func bite() -> AudioStreamWAV:
+	var mix: PackedFloat32Array = _buffer(0.1, MIX_RATE)
+	_add_noise(mix, 0.0, 0.014, 1.0, 0.8, 71, MIX_RATE)
+	_add_noise(mix, 0.024, 0.05, 0.6, 0.35, 72, MIX_RATE)
+	_add_tone(mix, 0.0, 0.07, Vector2(300.0, 110.0), 0.5, MIX_RATE)
+	return _stream(mix, 0.2, MIX_RATE)
+
+
+## Frost that creeps over the ground: thin glass, high and falling.
+static func frost() -> AudioStreamWAV:
+	var mix: PackedFloat32Array = _buffer(1.5, LOOP_RATE)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 81
+	for crystal: int in 16:
+		var start: float = rng.randf_range(0.0, 0.9)
+		var pitch: float = rng.randf_range(1900.0, 4300.0)
+		_add_tone(mix, start, 0.4, Vector2(pitch, pitch * 0.97), 0.5, LOOP_RATE)
+	_add_noise(mix, 0.0, 1.4, 0.3, 0.6, 82, LOOP_RATE)
+	return _stream(mix, 0.24, LOOP_RATE)
+
+
+## The leaf: two warm notes and a rustle.
+static func leaf() -> AudioStreamWAV:
+	var mix: PackedFloat32Array = _buffer(0.7, LOOP_RATE)
+	_add_tone(mix, 0.0, 0.5, Vector2(659.3, 659.3), 0.8, LOOP_RATE)
+	_add_tone(mix, 0.09, 0.6, Vector2(987.8, 987.8), 0.8, LOOP_RATE)
+	_add_noise(mix, 0.0, 0.25, 0.25, 0.4, 91, LOOP_RATE)
+	return _stream(mix, 0.32, LOOP_RATE)
+
+
 ## Loop: the breath of the soil and crickets far away.
 static func soil_bed() -> AudioStreamWAV:
 	var seconds: float = 8.0

@@ -64,6 +64,12 @@ func _ready() -> void:
 	register(&"alarm", SfxSynth.alarm())
 	register(&"crunch", SfxSynth.crunch())
 	register(&"thunder", SfxSynth.thunder())
+	register(&"page", SfxSynth.page())
+	register(&"dig", SfxSynth.dig())
+	register(&"splash", SfxSynth.splash())
+	register(&"bite", SfxSynth.bite())
+	register(&"frost", SfxSynth.frost())
+	register(&"leaf", SfxSynth.leaf())
 	for loop: StringName in LOOPS:
 		_loop_players[loop] = _make_player(LOOPS[loop])
 		_loop_players[loop].volume_linear = 0.0
@@ -142,10 +148,10 @@ func play_sfx(sound: StringName, pitch_variation: float = 0.0, pitch: float = 1.
 		music.duck(DUCKS[sound].x, DUCKS[sound].y)
 
 
-func play_ui(sound: StringName) -> void:
+func play_ui(sound: StringName, pitch_variation: float = 0.0) -> void:
 	if Time.get_ticks_msec() < _ui_quiet_until_msec:
 		return
-	_next_ui = _play(_ui_players, _next_ui, sound, 0.0, 1.0)
+	_next_ui = _play(_ui_players, _next_ui, sound, pitch_variation, 1.0)
 
 
 ## Silences UI sounds briefly, used when a screen moves focus by itself.
@@ -191,6 +197,9 @@ func _ensure_bus(bus: StringName) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton:
 		var button: BaseButton = node
+		# A button that moves to another parent is added a second time.
+		if button.pressed.is_connected(play_ui.bind(&"ui_click")):
+			return
 		button.focus_entered.connect(play_ui.bind(&"ui_hover"))
 		button.mouse_entered.connect(play_ui.bind(&"ui_hover"))
 		button.pressed.connect(play_ui.bind(&"ui_click"))

@@ -45,6 +45,8 @@ func test_round_trip_of_every_value() -> void:
 	data.reduced_motion = true
 	data.screen_shake = 0.25
 	data.color_safe_palette = true
+	data.simple_effects = true
+	data.haptics = false
 	assert_int(data.save_to(_path)).is_equal(OK)
 	var loaded: SettingsData = SettingsData.new()
 	assert_int(loaded.load_from(_path)).is_equal(OK)
@@ -58,6 +60,8 @@ func test_round_trip_of_every_value() -> void:
 	assert_bool(loaded.reduced_motion).is_true()
 	assert_float(loaded.screen_shake).is_equal_approx(0.25, 0.0001)
 	assert_bool(loaded.color_safe_palette).is_true()
+	assert_bool(loaded.simple_effects).is_true()
+	assert_bool(loaded.haptics).is_false()
 
 
 func test_input_bindings_are_saved_as_events() -> void:
@@ -117,10 +121,12 @@ func test_reset_restores_defaults() -> void:
 	var data: SettingsData = SettingsData.new()
 	data.master_volume = 0.2
 	data.language = "sk"
+	data.simple_effects = true
 	data.set_binding("pause", [_key(KEY_P)])
 	data.reset()
 	assert_float(data.master_volume).is_equal(1.0)
 	assert_str(data.language).is_equal("")
+	assert_bool(data.simple_effects).is_false()
 	assert_dict(data.input_bindings).is_empty()
 
 
