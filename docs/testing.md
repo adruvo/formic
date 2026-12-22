@@ -132,12 +132,19 @@ guess, the loss, the fix, two more scenarios, the sandbox with 2000 ants. It dra
 and prints the time until the first one lies on the board. 21 screenshots in `out\newcomer`.
 Both walks share `tools/playtest.gd`.
 
+`tools\autoplay.cmd WxH campaign` starts from an empty profile, lays the known program of every
+scenario on its board card by card, plays all 28 at 16x to a win and ends in the ending.
+
+`tools\look.cmd [WxH] [name]` steps colonies to fixed ticks and photographs them, so two versions
+can be compared at the same moment; `motion` saves frame sequences, `bench` measures 2000 ants
+without vsync (mean and p95).
+
 To cover a new screen add steps to `_smoke()` or a new scenario function.
 
 ## Balance and performance
 
-`test/unit/balance_test.gd` is the headless balance check: a bot plays all thirteen scenarios
-on three fixed seeds, once with the starting board (must lose) and once with the reference
+`balance_test.gd` (chapters 1 to 3) and `balance_late_test.gd` (4 to 7) are the headless balance
+check: a bot plays all 28 scenarios on three fixed seeds (`ColonyBatch`, one colony per thread), once with the starting board (must lose) and once with the reference
 solution (must win inside the time limit, on average inside 1.5 par times). The lean programs
 that the result screen promises are played too.
 

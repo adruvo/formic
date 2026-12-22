@@ -5,7 +5,9 @@ extends "res://tools/playtest.gd"
 ## time measurement) and the demo end. Saves a PNG after each step to out/autoplay/.
 ## Needs a real window (not --headless), screenshots come from the rendered viewport.
 ##
-## --autoplay=smoke plays everything, --autoplay=perf only measures the sandbox.
+## --autoplay=smoke plays the tour, --autoplay=perf only measures the sandbox and
+## --autoplay=campaign puts the known program of every scenario on its board card by card and
+## plays all of them to the result screen at 16x (about eight minutes).
 ##
 ## Run: tools\autoplay.cmd            (or: godot --path . -- --autoplay=smoke)
 ## Exit code 0 means every step saw the screen it expected.
@@ -17,6 +19,8 @@ func _ready() -> void:
 		await _wait(1.0)
 		await _sandbox()
 		SceneRouter.quit_game()
+	elif argument == "campaign":
+		await _campaign()
 	else:
 		await _smoke()
 	if _failed:
@@ -130,6 +134,79 @@ func _smoke() -> void:
 		return
 	print("AUTOPLAY OK: %d screenshots in %s" % [_shot_index, _out_dir])
 	SceneRouter.quit_game()
+
+
+## The whole game from an empty profile: every card goes from the shelf to its slot like a
+## player would click it, then the colony has to win.
+func _campaign() -> void:
+	await _wait(1.0)
+	var colony_seconds: int = 0
+	for def: ScenarioDef in Scenarios.all():
+		if not ColonyProgress.is_open(Save.data, def.index, Scenarios.ids()):
+			_fail("%s is still locked" % def.id)
+			return
+		get_tree().paused = false
+		GameSession.select(def.id)
+		SceneRouter.go_to_game()
+		await _wait(1.4)
+		_expect_scene("Game")
+		await _key(KEY_SPACE)
+		await _lay_out(def.solved_rules())
+		await _key(KEY_SPACE)
+		await _key(KEY_E)
+		await _key(KEY_E)
+		await _wait(maxf(float(def.par_time) / 40.0, 1.0))
+		await _shot("campaign_%02d_%s" % [def.index + 1, def.id])
+		await _until_result(90.0)
+		var result: ResultOverlay = get_tree().current_scene.call("result")
+		if result == null or not result.won:
+			_fail("%s was not won" % def.id)
+			return
+		colony_seconds += result.seconds
+		print(
+			(
+				"CAMPAIGN %s: %d stars, %d s, %d lost"
+				% [def.id, result.stars, result.seconds, result.losses]
+			)
+		)
+	await _wait(1.5)
+	await _shot("campaign_last_result")
+	await _key(KEY_ENTER)
+	await _wait(3.0)
+	_expect_scene("Ending")
+	await _wait(14.0)
+	await _shot("campaign_ending")
+	if _failed:
+		return
+	print(
+		"CAMPAIGN OK: %d scenarios, %d s of colony time" % [Scenarios.all().size(), colony_seconds]
+	)
+	SceneRouter.quit_game()
+
+
+## Clicks the cards of a program onto the board.
+func _lay_out(wanted: RuleSet) -> void:
+	var game: Node = get_tree().current_scene
+	var panel: RulesPanel = game.call("panel")
+	var ladder: HintLadder = game.call("hint_ladder")
+	while ladder.kind == HintLadder.Kind.MOVE_UP and ladder.level != HintLadder.Level.NONE:
+		panel.move_rule_up(ladder.rule)
+		await _wait(0.1)
+	for caste: int in RuleSet.CASTES:
+		for rule: int in RuleSet.MAX_RULES:
+			for slot: int in RuleSet.STRIDE:
+				var card: int = wanted.card_at(caste, rule, slot)
+				if card == Cards.NONE or panel.rules.card_at(caste, rule, slot) == card:
+					continue
+				if panel.caste_shown != caste:
+					panel.show_caste(caste)
+				var from: CardTile = panel.tray_tile(card)
+				from.activated.emit(from)
+				var to: CardTile = panel.slot_tile(rule, slot)
+				to.activated.emit(to)
+				await _wait(0.03)
+	if not panel.rules.equals(wanted):
+		_fail("the board could not be laid out")
 
 
 ## Opens a scenario with its reference solution on the board and lets it run.

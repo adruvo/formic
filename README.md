@@ -7,24 +7,24 @@ hundred ants turn those cards into highways, patrols and storm drills.
 Godot 4.7.2 (standard build), GDScript only, statically typed. Built from the shared
 Godot game template; all art, sound and animation are made in code.
 
-## The first playable
+## What is in it
 
-- **13 scenarios** as a tutorial arc: the first is solved with one card, the last starts with
-  an empty board. Every scenario teaches one idea and has three stars: goal, time, few cards.
-- **24 rule cards**: 12 conditions, 9 actions, 3 trail markers. Two castes: workers and
+- **28 scenarios in seven chapters**, from one missing card to boards that start empty, with a
+  final challenge and an ending. Three stars each (goal, time, few cards) and a leaf for a win
+  that costs next to no ants.
+- **30 rule cards**: 16 conditions, 11 actions, 3 trail markers. Two castes: workers and
   soldiers, each with six rules.
-- **Programming by touch**: drag a card into a slot, or click and click, or use keyboard or
-  gamepad. The rule a selected ant is running lights up live, and every rule has an
-  activity meter.
-- **Simulation**: 96 x 60 grid, three pheromone channels that evaporate and spread, food,
-  rocks, beetles, raiders, hunger and floods. Deterministic from a seed, 60 ticks a second,
-  pause / 1x / 4x / 16x.
-- **Hints that climb** from a nudge to the card itself, and one concrete line that says why a
-  colony failed.
+- **Cards as objects**: drag a card from the shelf into a slot or a whole rule by its number,
+  click and click, or use keyboard, gamepad or touch. The rule an ant is running lights up on
+  the board and stands in a bubble above the ant.
+- **Simulation**: 96 x 60 grid, three pheromone channels that evaporate and spread, food, rocks,
+  clay to dig, streams to bridge, hunger, floods, frost and six kinds of rivals.
+  Deterministic from a seed, 60 ticks a second, pause / 1x / 4x / 16x.
+- **Hints when asked**, and one concrete line that says why a colony failed.
 - **Colony codes**: copy a program as a short text, paste one from a friend.
-- **Sandbox** with up to 2000 ants, bought in the hatchery with stars. Ant colors too.
-- **Demo build** (feature tag `demo`): the same thirteen scenarios, ends with a wishlist screen.
-- English and Slovak.
+- **Sandbox** with up to 2000 ants, bought in the hatchery with royal jelly. Ant colors too.
+- **Demo build** (feature tag `demo`): the first two chapters.
+- English and Slovak, desktop and phone layout.
 
 ## Layout
 
@@ -33,8 +33,8 @@ Godot game template; all art, sound and animation are made in code.
 - `src/data/`: `Cards`, `ScenarioDef`, `Scenarios`, `ColonyProgress` (save), `GameSession`.
 - `src/game/`: the game screen. `WorldView` (MultiMesh and shaders), `RulesPanel`,
   `CardTile`, `HintHand`, `ResultOverlay`.
-- `src/ui/`: menu, colony map with the hatchery, demo end, settings, pause.
-- `assets/shaders/`: ground, pheromone trails, ants (leg animation in the shader), food.
+- `src/ui/`: menu, colony map with the hatchery, ending, demo end, settings, credits, pause.
+- `assets/shaders/`: ground, pheromone trails, ants (leg animation in the shader), rivals, nest, air, food.
 
 ## Requirements
 

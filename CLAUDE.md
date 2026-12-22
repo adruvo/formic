@@ -37,6 +37,8 @@ tools\run_tests.cmd --headless res://test/unit/save_store_test.gd
 tools\coverage_report.cmd            every non-view class must be named in a test
 tools\autoplay.cmd [WxH]             scripted playtest, screenshots in out\autoplay
 tools\screenshots.cmd                the same at 1920x1080, 1280x800 and 2560x1080
+tools\autoplay.cmd WxH campaign      plays all 28 scenarios to the ending (8 minutes)
+tools\look.cmd [WxH] [name]          fixed moments, frame sequences (motion), frame bench
 tools\newcomer.cmd [WxH] [en|sk|en-touch|sk-touch]   first minutes with a pointer or finger
 tools\sim_probe.cmd [id|bench|search]   bot plays the scenarios, times 2000 ants, tries every
                                      single change of a board
@@ -112,10 +114,12 @@ tools\steam_check.cmd                check the Steam adapter against the running
 - Card ids are literals in `AntLoop.run` for speed. A new card needs: the const
   in `Cards`, the branch in the loop, art in `CardArt`, `CARD_X` and `CARD_X_TIP` in the CSV,
   and the id check in `test/unit/cards_rule_set_test.gd`.
-- A new scenario needs a reference `solution`. `test/unit/balance_test.gd` demands that the
-  starting board loses and the solution wins on three seeds (`spare` too). Tune with `tools\sim_probe.cmd`.
+- A new scenario needs a reference `solution`, `par_losses`, a picture
+  (`tools\map_pictures.cmd`) and a line in `balance_test.gd` or `balance_late_test.gd`.
+  They demand that the starting board loses and the solution wins on three seeds (`spare` too).
+  Tune with `tools\sim_probe.cmd`.
 - The sim hot loop must stay free of allocations and method calls per ant. Measure with
-  `tools\sim_probe.cmd bench` before and after touching it (about 0.8 ms per tick for 2000
+  `tools\sim_probe.cmd bench` before and after touching it (about 1.1 ms per tick for 2000
   ants on the development machine).
 - The sim may run on a worker thread (`SimRunner`). Call `_runner.finish()` before any new
   code in `game.gd` reads or changes the sim, its rules or its map.

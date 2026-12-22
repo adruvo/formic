@@ -82,6 +82,10 @@ Steamworks for lobbies. Usage and the local two window stand-in: `docs/steam-int
 
 ### Store page and rich presence
 
+- The last screen of the demo shows a wishlist button only once `GameConfig.STEAM_APP_ID` is the
+  game's own app id (`GameConfig.has_store_page`). Nothing else is needed to switch it on.
+- The demo holds the first two chapters (`Scenarios.in_demo`). The other levels are in the package
+  as numbers only; they cannot be opened.
 - `Platform.backend.open_store_page()` opens the game's store page in the overlay, or in
   the browser when there is no overlay. Use it for the demo's "get the full game" button
   with the full game's app id.

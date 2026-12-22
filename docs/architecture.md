@@ -50,6 +50,7 @@ Order in `project.godot` matters (later ones use earlier ones).
 | `Save` | `src/autoload/save.gd` | Holds the loaded save dictionary; files are handled by `SaveStore`. |
 | `Audio` | `src/autoload/audio.gd` | Pooled SFX and UI players, `music` (a `MusicPlayer`), ducking, automatic button sounds. |
 | `InputHints` | `src/autoload/input_hints.gd` | Tracks the last used device for glyph hints. |
+| `Mobile` | `src/autoload/mobile.gd` | Phone or not, Android back button, safe area, pause in the background. |
 | `SceneRouter` | `src/autoload/scene_router.gd` | Scene changes with a fade, global toast, dev tools hook. |
 
 None of them contain game rules. Each keeps its logic in a plain class that is unit tested
@@ -145,13 +146,18 @@ are stored as `InputEvent` objects in the config file, only for actions the play
 - `ui_accept` and `ui_cancel` are overridden in `project.godot` to add gamepad A and B.
   Godot's defaults have no gamepad button for them.
 - Texts are translation keys from `locale/strings.csv` (en, sk). No literal UI text in code.
+- Phones (`Mobile.is_phone()`, `--phone` on a desktop): `PhonePage` draws a page up to 1.4 times
+  larger, buttons grow to a finger's size, card tiles are wider, key hints disappear and
+  settings that a phone does not have are left out. `SafeArea.keep` stays clear of notches.
+- The colony map has one `ChapterPage` for each chapter and one for the sandbox.
 - Motion goes through `Juice` presets and respects the reduced motion setting.
 
 ## Dev tools
 
 `DevTools` reads arguments after `--` and attaches a tool node from `tools/`:
-`--autoplay=smoke` (scripted playtest with screenshots), `--autoplay=perf` (only the sandbox
-with 2000 ants: frame time and the speed that is really reached) and `--bench=N` (performance bench).
+`--autoplay=smoke` (scripted playtest with screenshots), `--autoplay=campaign` (all scenarios to
+the ending), `--autoplay=perf` (only the sandbox with 2000 ants), `--look=name` (fixed moments to
+compare two versions, and an uncapped frame bench) and `--bench=N` (performance bench).
 The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from exports.
 
 ## The colony simulation
@@ -176,7 +182,13 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
 - `WorldMap` precomputes the way home as a flow field (distance and angle per cell), once
   for dry ground and once for the flood, so `Go home` costs one array read. The angles point
   at the farthest corner in sight, so ways are straight instead of eight-directional.
-- `EnemySwarm` owns beetles and raiders and a coarse grid that ants use to see enemies.
+- `WorldMap` also knows clay and streams, which ants change: `dig` opens a clay cell after some
+  strokes, `build_bridge` lets a bridge grow straight across from the shore. Both repair the way
+  home and the "work near here" index around the cell instead of computing the map again.
+- Weather is a flood or a frost with a warning phase (`ColonySim.storm`, then `map.flooded` or
+  `freezing`). Losses are deaths plus the ants that lie in a bridge (`losses()`).
+- `EnemySwarm` owns six kinds (beetle, stag beetle, raider, spider, antlion, rival hill) and a
+  coarse grid that ants use to see them. A hill sends raiders until it is destroyed.
 - `ScenarioDef` is plain data: map shapes, goals, par values, the cards offered, the locked
   preset and a reference solution (used by the balance test, the hints and the autoplay).
   `RuleLists` builds its rules.
@@ -188,17 +200,34 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
 
 ## The game screen
 
-`game.gd` connects the parts: `GameHud` (numbers, map, text line, speed buttons) on the left,
-`RulesPanel` on the right, overlays on top. `HintGuide` puts the help of `HintLadder` on the
-screen, `ColonyFeedback` turns the events of the sim into sounds, shakes and music levels.
+`game.gd` connects the parts. Left: `GameHud` (numbers, map) with the `CardShelf` below the map.
+Right: the goal note, the `RulesPanel` board and the speed buttons. Overlays on top. All of it
+stands in a `FitBox`, which draws the screen smaller when a big interface size or a long language
+would not fit. `HintGuide` puts the help of `HintLadder` on the screen, `ColonyFeedback` turns the
+events of the sim into sounds, shakes, vibration and music levels.
 
+- `CardPainter` draws a card or an empty recess, `CardTile` is one of them with input, and
+  `CardFlight` is a card in the air: it hangs and swings under the pointer (`hang`) or flies
+  from the shelf to its slot (`fly`). With reduced motion cards are simply there.
+- Cards at rest and empty slots come out of `FaceAtlas`: each is painted once at the exact pixel
+  size and then costs one textured rectangle. Drawing them as polygons in every frame cost more
+  than 2000 ants.
 - `RulesPanel` owns one `RuleRow` per rule (tiles, meter, "never", arrow) and a
   `RuleSpotlight`, which decides whose ants the map points out and for how long. `AntBuffer`
   writes the rule of every ant into its instance flags and the ant shader compares it with
-  one uniform, so lighting the ants of a rule costs nothing per ant on the CPU.
+  one uniform, so lighting the ants of a rule costs nothing per ant on the CPU. The panel makes
+  the shelf and fills it, the game puts it under the map. A rule can be dragged by its number.
+- A shelf with more cards than two rows hold has two pages and opens the one that fits the
+  focused slot.
+- `ThoughtBubble` shows the number and the action of the rule the picked ant follows.
+- `HintLadder.quiet`: on a board that starts empty nothing is explained before the player asks.
 
-- `WorldView` only reads the sim: ants, enemies and food are three `MultiMesh` batches, the
-  ground and the trails are two shader quads. Ant motion between two thinks is interpolated
+- `WorldView` only reads the sim. Ants, bridges, food and rivals are `SwarmMesh` batches
+  (`FoeLayer` for the rivals), ground, trails and air (`AmbienceLayer`) are shader quads,
+  `NestView` is the nest that grows with the colony. The ant shader gets `far`: from far away
+  it draws a bigger, brighter body with a dark rim, near by legs, antennae and segments.
+- "Simple effects" (`Juice.simple_effects`) leaves out the air layer and the moving drops of
+  the trails. Ant motion between two thinks is interpolated
   in the vertex shader, so `AntBuffer` writes an ant's instance data only when it thought.
   The batches have a fixed `custom_aabb`; without it Godot culls them by the bounds of the
   first frame.
@@ -215,7 +244,7 @@ screen, `ColonyFeedback` turns the events of the sim into sounds, shakes and mus
   dropping frames, and the real speed is shown next to the speed buttons.
 
 The pictures on the colony map are made from the real renderer by `tools\map_pictures.cmd` and
-committed (`assets/maps`). Run it again after changing a map or the ground.
+committed (`assets/maps`, one for each scenario). Run it again after changing a map or the ground.
 
 Sounds: `SfxSynth` renders everything in code. Short sounds are made at boot, long ones and
 the ambience loops on a worker thread. `Audio.set_ambience` fades the loops; `ColonyFeedback` derives
@@ -223,7 +252,7 @@ the levels from the number of ants and the share that follows a trail. The same 
 layers of the music through `ColonyMood`.
 
 Progress (`ColonyProgress`) is the `colony` section of the save: stars, best card counts,
-the player's program per scenario, hatchery purchases. Royal jelly is earned stars minus
-spending. Platform writes (stats, achievement, the fewest cards leaderboard) go through
+fewest losses, leaves, the player's program per scenario, hatchery purchases, whether the ending
+was shown. Royal jelly is earned stars and leaves minus spending. Platform writes (stats, achievement, the fewest cards leaderboard) go through
 `Platform.backend` and are skipped while the build uses Valve's shared test app id
 (`GameConfig.may_write_platform`).

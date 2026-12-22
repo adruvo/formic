@@ -32,62 +32,91 @@ photographed as a newcomer with pointer and finger, in both languages and sizes;
   comes a little earlier. Restless Meadow asks for 380 instead of 390. Beetle Road no longer
   offers the card that only the next scenario explains.
 
-## Scenario check (0.2.1, seeds 5, 9, 23)
+0.5.0, depth and look:
 
-Solved time against par, and how many of all single card changes win from the start board.
+- 28 scenarios in seven chapters instead of 13. From Empty Board on every board starts empty.
+  New cards: Far out, Scout, Hurt, Barrier, Dig, Bridge. New on the map: clay, streams, living
+  bridges, frost, stag beetles, spiders, antlions and rival nests. An ending.
+- Goals to come back for: a leaf for careful wins, own bests on the result, a known lean program.
+- Ants with contrast, shadow, cargo, legs and antennae at every zoom; six drawn rivals; a nest
+  that grows; air and small life per biome; trails without the neon wash.
+- Cards as objects, a shelf under the map, rules that can be dragged by their number, a bubble
+  that says which rule an ant follows, help on empty boards only when asked for.
+- Colony map in pages, menu, results, settings, credits, ending; phone layout; simple effects.
 
-| Scenario | Solved | Par | Single changes that win | Fewest known cards / par |
-|----------|--------|-----|-------------------------|--------------------------|
-| First Crumbs | 29 to 34 s | 60 s | 3 of 6 | 9 / 9 |
-| Homeward | 63 to 76 s | 80 s | 0 of 10 | 9 / 9 |
-| The Highway | 144 to 169 s | 160 s | 1 of 7 | 12 / 12 |
-| Follow Your Nose | 134 to 161 s | 160 s | 1 of 11 | 11 / 12 |
-| Order Matters | 115 to 123 s | 150 s | 0 of 33 | 10 / 12 |
-| Two Ifs | 78 to 82 s | 110 s | 1 of 31 | 11 / 12 |
-| Your Own Road | 113 to 138 s | 170 s | 0 of 18 | 10 / 12 |
-| Beetle Road | 131 to 164 s | 170 s | 1 of 174 | 13 / 17 |
-| Restless Meadow | 216 to 224 s | 225 s | 0 of 34 | 14 / 14 |
-| Alarm! | 96 to 112 s | 170 s | 1 of 251 | 13 / 21 |
-| The Long Haul | 157 to 166 s | 210 s | 0 of 121 | 11 / 14 |
-| Storm Season | 182 to 194 s | 240 s | 0 of 251 | 13 / 19 |
-| From Scratch | 101 to 107 s | 150 s | 0 of 36 | 9 / 12 |
+Old saves load: stars, programs and purchases stay, scenarios won before stay open.
+
+## Scenario check (0.5.0, seeds 5, 9, 23)
+
+Known program: time, cards and lost ants (with ants in bridges). Lean: the smallest known program.
+Plain: how often the forager and guards of the first hour win. All starting boards lose.
+
+| Scenario | Known program | Par | Cards | Lean | Lost | Plain wins |
+|----------|---------------|-----|-------|------|------|------------|
+| First Crumbs | 29 to 33 s | 60 s | 9 | - | 0 | 3 of 3 |
+| Homeward | 62 to 76 s | 80 s | 9 | - | 0 | 3 of 3 |
+| The Highway | 127 to 190 s | 170 s | 12 | - | 0 | 3 of 3 |
+| Follow Your Nose | 134 to 175 s | 160 s | 12 | 11 | 0 | 3 of 3 |
+| Order Matters | 116 to 133 s | 135 s | 12 | 11 | 0 | 3 of 3 |
+| Two Ifs | 79 to 84 s | 90 s | 12 | 11 | 0 | 3 of 3 |
+| Your Own Road | 123 to 142 s | 140 s | 12 | 11 | 0 | 3 of 3 |
+| Empty Board | 103 to 105 s | 115 s | 12 | 10 | 0 | 3 of 3 |
+| Eight Cards | 194 to 225 s | 225 s | 8 | 7 | 0 | 0 of 3 |
+| Breadcrumbs | 206 to 233 s | 225 s | 13 | 11 | 0 | 0 of 3 |
+| Beetle Road | 134 to 163 s | 160 s | 17 | 13 | 5 to 12 | 3 of 3 |
+| Alarm! | 131 to 158 s | 155 s | 20 | 13 | 4 to 9 | 2 of 3 |
+| Stag Party | 155 to 161 s | 165 s | 20 | 17 | 7 to 10 | 1 of 3 |
+| The Web | 189 to 246 s | 195 s | 17 | - | 5 to 9 | 0 of 3 |
+| The Long Haul | 160 to 170 s | 170 s | 14 | 13 | 0 | 0 of 3 |
+| Sand Traps | 217 to 308 s | 240 s | 14 | 12 | 0 | 0 of 3 |
+| Short Leash | 85 to 88 s | 90 s | 14 | 10 | 0 | 0 of 3 |
+| A Few Brave Ants | 167 to 183 s | 185 s | 13 | - | 7 to 11 | 1 of 3 |
+| Behind the Wall | 125 to 143 s | 135 s | 14 | 12 | 0 | 0 of 3 |
+| Living Bridge | 186 to 210 s | 200 s | 15 | 12 | 10 to 11 | 0 of 3 |
+| Storm Season | 182 to 194 s | 205 s | 16 | 14 | 0 to 1 | 0 of 3 |
+| Water and Clay | 192 to 204 s | 215 s | 15 | 13 | 9 to 22 | 0 of 3 |
+| First Frost | 154 to 163 s | 165 s | 14 | 12 | 0 to 1 | 0 of 3 |
+| Winter Larder | 159 to 194 s | 185 s | 14 | 13 | 0 | 0 of 3 |
+| The Red Nest | 106 to 123 s | 115 s | 20 | 12 | 3 to 4 | 1 of 3 |
+| Siege | 126 to 182 s | 180 s | 19 | 13 | 6 to 9 | 0 of 3 |
+| The Long Night | 135 to 139 s | 140 s | 21 | 15 | 6 to 12 | 0 of 3 |
+| The Red Queen | 275 to 383 s | 315 s | 20 | 13 | 47 to 68 | 0 of 3 |
+
+One won run of every scenario takes 73 minutes of colony time at 1x. With reading, building and
+two or three failed boards for each scenario (a guess, no new player was measured) the campaign
+is about four to six hours; the stars, leaves and lean boards come on top.
 
 ## Measured (development machine: desktop, RTX 3070 Ti, 16 CPU threads, Windows 11)
 
-| What | 0.1.0 | 0.2.0 |
-|------|-------|-------|
-| Simulation tick, 2000 ants, headless | 1.12 ms | 0.80 ms |
-| Sandbox, 2000 ants, 16x, editor build | near 7x | 13.4x to 15.0x |
-| Sandbox, 2000 ants, 16x, release build | not measured | 15.4x |
-| Frame at 1x, 2000 ants, 1920x1080, release build | not measured | 8.1 ms average, 14.2 ms worst (vsync on) |
-| Frame at 16x, 2000 ants, 1920x1080, release build | not measured | 11.5 ms average, 19.3 ms worst |
-| Solved campaign, all scenarios, colony time at 1x | not measured | about 27 minutes |
+2000 ants in the sandbox, 1920x1080, editor build, vsync off, other work running on the machine
+(`tools\look.cmd 1920x1080 bench`). Both versions were measured one after the other.
 
-0.2.1 in the editor build, machine under load: 4.9 ms average and 9.6 ms worst at 1x, 14.9x
-real speed at 16x with 12 to 16 ms average and 23 ms worst; 1.0 ms per tick headless. No frame
-over 50 ms.
+| What | 0.2.1 mean / p95 | 0.5.0 mean / p95 |
+|------|------------------|------------------|
+| Whole map, 1x | 3.7 / 5.8 ms | 2.5 / 3.8 ms |
+| Zoomed in, 1x | 3.9 / 9.6 ms | 3.2 / 6.0 ms |
+| Whole map, 4x | 8.3 / 11.6 ms | 6.9 / 8.6 ms |
+| Simulation tick, headless | 1.0 ms | 1.1 ms |
 
-The machine was shared with other work while measuring, so the numbers are rather high.
-The campaign scenarios (up to 140 ants) hold 16x.
+The numbers move by a third with the load of the machine. At 16x the sandbox really runs at 15.2x
+to 15.5x. "Simple effects" makes no difference that can be measured here, where the processor is the
+limit; it is meant for weak graphics chips and was not measured on one.
 
 ## Known weak spots
 
-1. A full sandbox reaches about 15x instead of 16x in a release build. A weaker CPU will show
-   a lower real speed. The next step would be splitting the ant loop into two passes (think in
-   parallel, act in order).
-2. Dragging cards is tested with synthetic touch events, never on a touch screen; pinch and
-   two finger pan are covered by code paths only. The card tiles are 92 px, small for phones.
-3. Two Ifs is won by one of its two cards (slower), and Restless Meadow stays the tightest:
-   its start board gets within 2 percent of the goal on one of three seeds. The learning arc was checked by a bot and by following the hints, not by new players. The
-   30 minutes are an estimate.
-4. The sounds were checked for level and clipping, and never in a mix by a trained ear. The
-   same is true for the music: measured, never listened to.
-5. Beetles and raiders have one look each and simple behavior.
+1. Nobody who does not know the game has played the new chapters. The length and the difficulty
+   curve are judged by bots and by the author.
+2. Never run on a phone: layout, touch and vibration were checked in a phone sized window. There
+   is no Android or iOS export preset yet.
+3. The later chapters share one skeleton: most known programs are the forager with one or two
+   rules on top. More rules per ant or a memory card would open the end game further.
+4. Sounds and music were checked for level and clipping, never in a mix by a trained ear.
+5. A full sandbox reaches about 15x instead of 16x.
 
 ## Next
 
 1. Playtest with people who have not seen it: where do they ask for hints, where do they stop?
-2. Chapter 2: rival ant colony, digging caste, two food kinds.
+2. Android and iOS export as in the template, then a run on real phones.
 3. Friends' card counts on the result screen, a shared code for the daily colony.
 4. Steam page, own app id, then stats and achievements can be switched on
    (`GameConfig.STEAM_APP_ID`).
