@@ -8,9 +8,15 @@ const SAVE_PATH: String = "user://autoplay_save.json"
 ## Value of the command line flag that started the tool.
 var argument: String = ""
 
-var _out_dir: String = "res://out/autoplay"
+var _out_dir: String = out_root() + "/autoplay"
 var _shot_index: int = 0
 var _failed: bool = false
+
+
+## Where pictures go: the folder in FORMIC_OUT (another drive, for example) or out/.
+static func out_root() -> String:
+	var chosen: String = OS.get_environment("FORMIC_OUT").replace("\\", "/")
+	return chosen if not chosen.is_empty() else "res://out"
 
 
 ## Starts with empty settings and an empty save, never with the developer's own ones.
@@ -18,7 +24,8 @@ func _fresh_profile(language: String) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	# Keeps Godot from importing the screenshots as project assets.
-	FileAccess.open("res://out/.gdignore", FileAccess.WRITE).close()
+	if out_root() == "res://out":
+		FileAccess.open("res://out/.gdignore", FileAccess.WRITE).close()
 	for path: String in [SETTINGS_PATH, SAVE_PATH, SAVE_PATH + ".bak"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)

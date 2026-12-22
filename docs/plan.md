@@ -44,80 +44,102 @@ photographed as a newcomer with pointer and finger, in both languages and sizes;
   that says which rule an ant follows, help on empty boards only when asked for.
 - Colony map in pages, menu, results, settings, credits, ending; phone layout; simple effects.
 
+0.6.0, ideas and a warmer world:
+
+- Every scenario from the second chapter on needs its own idea. New rules of the land:
+  toadstools, smells that never fade, warm compost, a winter without end, prey, spiders that
+  mend, a goal of holding out. Tests carry the first program and every earlier solution to every
+  later scenario and play a second idea where there is one.
+- Ants whose body carries the shape from afar; raiders black with embers; own icon and first
+  screen, the engine's logo is nowhere.
+- Two thirds of the width for the map, the interface in wood, leaf, soil and wax, the colony map
+  as a cut through the growing nest on one screen, a phone layout with a card drawer.
+- Moments: first food, first road, a grown colony, a slain rival, a falling nest, the win.
+- 2000 ants at 4x in less than half of the time; simple effects that count.
+- An Android debug build here and in CI (`docs/mobile.md`).
+
 Old saves load: stars, programs and purchases stay, scenarios won before stay open.
 
-## Scenario check (0.5.0, seeds 5, 9, 23)
+## Scenario check (0.6.0, 12 seeds)
 
-Known program: time, cards and lost ants (with ants in bridges). Lean: the smallest known program.
-Plain: how often the forager and guards of the first hour win. All starting boards lose.
+Known program: time, cards, lost ants (with ants in bridges) and wins out of 12, once from the
+start and once laid seven seconds late. Lean: the smallest known program. Second idea: wins of
+the differently built program, laid late. Plain: wins of the program of the first hour. All
+starting boards lose.
 
-| Scenario | Known program | Par | Cards | Lean | Lost | Plain wins |
-|----------|---------------|-----|-------|------|------|------------|
-| First Crumbs | 29 to 33 s | 60 s | 9 | - | 0 | 3 of 3 |
-| Homeward | 62 to 76 s | 80 s | 9 | - | 0 | 3 of 3 |
-| The Highway | 127 to 190 s | 170 s | 12 | - | 0 | 3 of 3 |
-| Follow Your Nose | 134 to 175 s | 160 s | 12 | 11 | 0 | 3 of 3 |
-| Order Matters | 116 to 133 s | 135 s | 12 | 11 | 0 | 3 of 3 |
-| Two Ifs | 79 to 84 s | 90 s | 12 | 11 | 0 | 3 of 3 |
-| Your Own Road | 123 to 142 s | 140 s | 12 | 11 | 0 | 3 of 3 |
-| Empty Board | 103 to 105 s | 115 s | 12 | 10 | 0 | 3 of 3 |
-| Eight Cards | 194 to 225 s | 225 s | 8 | 7 | 0 | 0 of 3 |
-| Breadcrumbs | 206 to 233 s | 225 s | 13 | 11 | 0 | 0 of 3 |
-| Beetle Road | 134 to 163 s | 160 s | 17 | 13 | 5 to 12 | 3 of 3 |
-| Alarm! | 131 to 158 s | 155 s | 20 | 13 | 4 to 9 | 2 of 3 |
-| Stag Party | 155 to 161 s | 165 s | 20 | 17 | 7 to 10 | 1 of 3 |
-| The Web | 189 to 246 s | 195 s | 17 | - | 5 to 9 | 0 of 3 |
-| The Long Haul | 160 to 170 s | 170 s | 14 | 13 | 0 | 0 of 3 |
-| Sand Traps | 217 to 308 s | 240 s | 14 | 12 | 0 | 0 of 3 |
-| Short Leash | 85 to 88 s | 90 s | 14 | 10 | 0 | 0 of 3 |
-| A Few Brave Ants | 167 to 183 s | 185 s | 13 | - | 7 to 11 | 1 of 3 |
-| Behind the Wall | 125 to 143 s | 135 s | 14 | 12 | 0 | 0 of 3 |
-| Living Bridge | 186 to 210 s | 200 s | 15 | 12 | 10 to 11 | 0 of 3 |
-| Storm Season | 182 to 194 s | 205 s | 16 | 14 | 0 to 1 | 0 of 3 |
-| Water and Clay | 192 to 204 s | 215 s | 15 | 13 | 9 to 22 | 0 of 3 |
-| First Frost | 154 to 163 s | 165 s | 14 | 12 | 0 to 1 | 0 of 3 |
-| Winter Larder | 159 to 194 s | 185 s | 14 | 13 | 0 | 0 of 3 |
-| The Red Nest | 106 to 123 s | 115 s | 20 | 12 | 3 to 4 | 1 of 3 |
-| Siege | 126 to 182 s | 180 s | 19 | 13 | 6 to 9 | 0 of 3 |
-| The Long Night | 135 to 139 s | 140 s | 21 | 15 | 6 to 12 | 0 of 3 |
-| The Red Queen | 275 to 383 s | 315 s | 20 | 13 | 47 to 68 | 0 of 3 |
+| Scenario | Known program | Par | Cards | Lean | Lost | Wins of 12 | Second idea | Plain |
+|----------|---------------|-----|-------|------|------|------------|-------------|-------|
+| First Crumbs | 27 to 41 s | 60 s | 9 | - | 0 | 12, late 12 | - | 12 of 12 |
+| Homeward | 63 to 78 s | 80 s | 9 | - | 0 | 12, late 12 | - | 12 of 12 |
+| The Highway | 136 to 181 s | 170 s | 12 | - | 0 | 12, late 12 | - | 12 of 12 |
+| Follow Your Nose | 132 to 161 s | 160 s | 12 | 11 | 0 | 12, late 12 | - | 12 of 12 |
+| Order Matters | 115 to 133 s | 135 s | 12 | 11 | 0 | 12, late 12 | - | 12 of 12 |
+| Toadstools | 66 to 81 s | 80 s | 15 | 14 | 0 | 12, late 12 | - | 0 of 12 |
+| Two Trails | 101 to 126 s | 105 s | 12 | - | 0 | 12, late 12 | - | 0 of 12 |
+| Empty Board | 100 to 114 s | 110 s | 10 | - | 0 | 12, late 12 | - | 0 of 12 |
+| Eight Cards | 182 to 233 s | 215 s | 8 | 6 | 0 | 12, late 12 | - | 0 of 12 |
+| Breadcrumbs | 117 to 187 s | 130 s | 10 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Beetle Road | 139 to 209 s | 215 s | 25 | 14 | 3 to 6 | 12, late 12 | 11 of 12 | 2 of 12 |
+| Alarm! | 115 to 180 s | 130 s | 22 | - | 4 to 10 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Stag Party | 137 to 139 s | 140 s | 17 | - | 0 to 3 | 10, late 10 | 10 of 12 | 0 of 12 |
+| The Web | 146 to 201 s | 170 s | 17 | - | 9 to 15 | 10, late 12 | 11 of 12 | 1 of 12 |
+| The Long Haul | 146 to 197 s | 160 s | 14 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Sand Traps | 142 to 207 s | 170 s | 14 | - | 0 to 8 | 12, late 12 | - | 0 of 12 |
+| Short Leash | 146 to 160 s | 150 s | 11 | - | 0 to 1 | 11, late 12 | 12 of 12 | 3 of 12 |
+| A Few Brave Ants | 122 to 224 s | 160 s | 13 | - | 4 to 12 | 12, late 12 | 12 of 12 | 2 of 12 |
+| Behind the Wall | 117 to 139 s | 135 s | 14 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Living Bridge | 152 to 265 s | 205 s | 15 | - | 10 to 14 | 11, late 12 | 12 of 12 | 0 of 12 |
+| Storm Season | 167 to 194 s | 205 s | 14 | - | 0 | 12, late 12 | - | 0 of 12 |
+| Water and Clay | 152 to 263 s | 220 s | 15 | - | 5 to 23 | 12, late 12 | 12 of 12 | 0 of 12 |
+| First Frost | 200 to 315 s | 260 s | 15 | - | 0 to 1 | 12, late 12 | 11 of 12 | 0 of 12 |
+| Winter Larder | 240 s | 240 s | 12 | - | 1 to 7 | 12, late 12 | 12 of 12 | 0 of 12 |
+| The Red Nest | 130 to 214 s | 195 s | 20 | - | 7 to 18 | 11, late 12 | 11 of 12 | 0 of 12 |
+| Siege | 168 to 265 s | 180 s | 17 | - | 6 to 19 | 12, late 12 | 12 of 12 | 0 of 12 |
+| The Long Night | 151 to 206 s | 170 s | 21 | 17 | 3 to 9 | 12, late 12 | 12 of 12 | 0 of 12 |
+| The Red Queen | 275 to 458 s | 360 s | 20 | - | 43 to 70 | 12, late 12 | 12 of 12 | 0 of 12 |
 
-One won run of every scenario takes 73 minutes of colony time at 1x. With reading, building and
-two or three failed boards for each scenario (a guess, no new player was measured) the campaign
-is about four to six hours; the stars, leaves and lean boards come on top.
+`test/unit/balance_cross_test.gd` holds these lines: the plain program wins at most 3 of 12
+seeds, and no known program of an earlier scenario wins two of three seeds anywhere later. One
+won run of every scenario takes about 77 minutes of colony time at 1x.
 
 ## Measured (development machine: desktop, RTX 3070 Ti, 16 CPU threads, Windows 11)
 
-2000 ants in the sandbox, 1920x1080, editor build, vsync off, other work running on the machine
-(`tools\look.cmd 1920x1080 bench`). Three runs of each version in turns.
+2000 ants in the sandbox, 1920x1080, editor build, vsync off (`tools\look.cmd 1920x1080 bench`).
+Two runs of each version in turns on a quiet machine.
 
-| What | 0.2.1 mean / p95 | 0.5.0 mean / p95 |
+| What | 0.5.0 mean / p95 | 0.6.0 mean / p95 |
 |------|------------------|------------------|
-| Whole map, 1x | 3.6 to 4.4 / 5.3 to 6.3 ms | 2.5 to 5.7 / 3.8 to 11.4 ms |
-| Zoomed in, 1x | 3.9 to 4.4 / 6.4 to 9.6 ms | 2.3 to 3.6 / 3.6 to 6.8 ms |
-| Whole map, 4x | 7.5 to 8.3 / 10.0 to 11.6 ms | 6.0 to 6.9 / 7.1 to 9.3 ms |
-| Simulation tick, headless | 1.0 ms | 1.1 ms |
+| Whole map, 1x | 2.6 to 3.1 / 3.8 to 4.5 ms | 1.3 / 1.7 to 1.8 ms |
+| Zoomed in, 1x | 2.8 to 3.3 / 4.3 to 5.2 ms | 1.4 to 2.1 / 2.0 to 2.9 ms |
+| Whole map, 1x, simple effects | 3.3 to 3.4 / 4.7 ms | 1.2 to 1.3 / 1.6 to 1.8 ms |
+| Zoomed in, 1x, simple effects | 3.0 to 3.7 / 4.4 to 5.1 ms | 1.3 / 1.8 ms |
+| Whole map, 4x | 6.0 to 6.7 / 7.5 to 8.4 ms | 1.4 / 1.9 to 2.0 ms |
+| Simulation tick, headless | 1.2 ms | 1.2 ms |
 
-The spread comes from the load of the machine: on the whole map both versions are about equal
-(mean of the three runs 3.9 and 3.8 ms), zoomed in and at 4x the new one is faster. At 16x the sandbox really runs at 15.2x
-to 15.5x. "Simple effects" makes no difference that can be measured here, where the processor is the
-limit; it is meant for weak graphics chips and was not measured on one.
+With other programs running the same bench gave 3.7 ms at 4x (0.5.0: 9.4 ms). The gain comes from
+the frame no longer waiting for the simulation: it always runs on a worker thread, ants are sent
+to the graphics card once per tick, scents every second tick, and small marks are one draw call.
+"Simple effects" saves up to 40 percent zoomed in, where the graphics card has work, and nothing
+that can be told from noise on the whole map. It was not measured on a weak graphics chip.
 
 ## Known weak spots
 
-1. Nobody who does not know the game has played the new chapters. The length and the difficulty
-   curve are judged by bots and by the author.
-2. Never run on a phone: layout, touch and vibration were checked in a phone sized window. There
-   is no Android or iOS export preset yet.
-3. The later chapters share one skeleton: most known programs are the forager with one or two
-   rules on top. More rules per ant or a memory card would open the end game further.
-4. Sounds and music were checked for level and clipping, never in a mix by a trained ear.
-5. A full sandbox reaches about 15x instead of 16x.
+1. Nobody who does not know the game has played it. That a scenario needs its own idea is proved
+   against known programs only; people will find programs that no test knows.
+2. Never run on a phone. The Android build is made in CI; touch, vibration, speed and heat on a
+   real device are unknown.
+3. The time star of Winter Larder comes with every win, because the goal is to hold out.
+4. The known programs of Stag Party, The Web and Short Leash lose on one or two seeds of twelve:
+   luck still has a say where rivals are strong. The first-hour program still wins Short Leash
+   on three seeds of twelve.
+5. With all cards on the shelf (sandbox, The Red Queen) the map is not wider than in 0.5.0.
+6. Sounds and music were checked for level and clipping, never in a mix by a trained ear.
+7. A full sandbox reaches about 15x instead of 16x.
 
 ## Next
 
 1. Playtest with people who have not seen it: where do they ask for hints, where do they stop?
-2. Android and iOS export as in the template, then a run on real phones.
+2. A run of the Android debug build on real phones, then iOS as in the template.
 3. Friends' card counts on the result screen, a shared code for the daily colony.
 4. Steam page, own app id, then stats and achievements can be switched on
    (`GameConfig.STEAM_APP_ID`).

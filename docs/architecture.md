@@ -149,7 +149,10 @@ are stored as `InputEvent` objects in the config file, only for actions the play
 - Phones (`Mobile.is_phone()`, `--phone` on a desktop): `PhonePage` draws a page up to 1.4 times
   larger, buttons grow to a finger's size, card tiles are wider, key hints disappear and
   settings that a phone does not have are left out. `SafeArea.keep` stays clear of notches.
-- The colony map has one `ChapterPage` for each chapter and one for the sandbox.
+- The colony map (`ScenarioSelect`) is one screen: `NestMap` cuts the chambers and shafts out of
+  the soil (`nest_section.gdshader`), a `ScenarioTile` is a round picture in a chamber, and
+  `ScenarioPlate` tells about the chosen one. On touch the first tap chooses, the second plays.
+- `Materials.dress` gives a panel wood, leaf, soil or wax (`material.gdshader`).
 - Motion goes through `Juice` presets and respects the reduced motion setting.
 
 ## Dev tools
@@ -190,8 +193,14 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
 - `EnemySwarm` owns six kinds (beetle, stag beetle, raider, spider, antlion, rival hill) and a
   coarse grid that ants use to see them. A hill sends raiders until it is destroyed.
 - `ScenarioDef` is plain data: map shapes, goals, par values, the cards offered, the locked
-  preset and a reference solution (used by the balance test, the hints and the autoplay).
-  `RuleLists` builds its rules.
+  preset and a reference solution (used by the balance test, the hints and the autoplay), the
+  leanest known program (`lean`) and one with a second idea (`other`). `RuleLists` builds its
+  rules, `RuleLists.program` from words. The chapters live in `CampaignEarly`, `CampaignWood`,
+  `CampaignMiddle` and `CampaignLate`.
+- The land can carry toadstools (`poison`: endless, spoil stored food), smells that never fade
+  (`scents`, written into the field every six ticks), warm ground (`warm`), a winter without a
+  break (`chill`), prey (`prey`), spiders that mend (`spiders_heal`) and a goal of holding out
+  (`goal_hold`). All of them are 0 or empty unless a scenario asks for them.
 - `ColonyDiagnosis` explains a lost run in one translated line. `HintLadder` finds the next
   open step towards the reference solution. Both are plain classes with tests.
 - `ColonyCode` packs a program into base 32 with a checksum and treats every text it reads
@@ -225,9 +234,20 @@ events of the sim into sounds, shakes, vibration and music levels.
 - `WorldView` only reads the sim. Ants, bridges, food and rivals are `SwarmMesh` batches
   (`FoeLayer` for the rivals), ground, trails and air (`AmbienceLayer`) are shader quads,
   `NestView` is the nest that grows with the colony. The ant shader gets `far`: from far away
-  it draws a bigger, brighter body with a dark rim, near by legs, antennae and segments.
-- "Simple effects" (`Juice.simple_effects`) leaves out the air layer and the moving drops of
-  the trails. Ant motion between two thinks is interpolated
+  it draws a few bold shapes, near by legs, antennae and segments. These are two shaders made of
+  one file (`ant.gdshaderinc`), because a branch in one shader still costs its whole length on
+  many graphics chips; `WorldView` switches the material.
+- Instance colors and custom data are half floats in the Compatibility renderer. A tick number is
+  exact only up to 2048, so the clock of the glide wraps at `AntBuffer.CLOCK` and the one of
+  `MarkSwarm` after 30 seconds.
+- `MarkSwarm` draws the small marks (crumb home, crumb picked up, an ant that hatched or died)
+  as one batch that is sent when a mark is born and never again. Drawn one by one in script they
+  cost 3 of 5 ms at 4x. `WorldEffects` keeps the rare big ones.
+- `ColonyMoments` notices what is worth a celebration, `MomentRibbon` says it.
+- "Simple effects" (`Juice.simple_effects`) leaves out the air layer, the moving drops of the
+  trails, the light in the canopy, snow flakes, two of three layers of nest pellets and the
+  rings of picked up crumbs, uploads the scents four times less often and draws the bold ants
+  at every zoom. Ant motion between two thinks is interpolated
   in the vertex shader, so `AntBuffer` writes an ant's instance data only when it thought.
   The batches have a fixed `custom_aabb`; without it Godot culls them by the bounds of the
   first frame.
@@ -235,7 +255,7 @@ events of the sim into sounds, shakes, vibration and music levels.
   roots, leaves, stones and grass. The runtime ground shader only adds light, rain and water.
 - `MapCamera` is pure math for zoom and pan, `WorldControls` feeds it with mouse, touch, keys
   and gamepad and reports which ant was picked.
-- `SimRunner` steps the sim. From three steps per frame on it uses one task of the
+- `SimRunner` steps the sim. It uses one task of the
   `WorkerThreadPool`, so drawing and simulating overlap. There is never more than one batch
   and the sim itself stays single threaded, so a run does not depend on the speed or on the
   thread (tested). `game.gd` calls `finish()` before it reads or changes anything: first in

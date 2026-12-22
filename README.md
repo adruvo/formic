@@ -20,11 +20,14 @@ Godot game template; all art, sound and animation are made in code.
 - **Simulation**: 96 x 60 grid, three pheromone channels that evaporate and spread, food, rocks,
   clay to dig, streams to bridge, hunger, floods, frost and six kinds of rivals.
   Deterministic from a seed, 60 ticks a second, pause / 1x / 4x / 16x.
+- **A land with rules of its own**: toadstools that spoil the larder, trails of strangers, warm
+  compost in the frost, spiders that mend. From the second chapter on no earlier
+  solution is good enough: tests carry each of them to every later scenario.
 - **Hints when asked**, and one concrete line that says why a colony failed.
 - **Colony codes**: copy a program as a short text, paste one from a friend.
 - **Sandbox** with up to 2000 ants, bought in the hatchery with royal jelly. Ant colors too.
 - **Demo build** (feature tag `demo`): the first two chapters.
-- English and Slovak, desktop and phone layout.
+- English and Slovak, desktop and phone layout, an Android debug build (`docs/mobile.md`).
 
 ## Layout
 
@@ -55,6 +58,7 @@ tools\autoplay.cmd 1280x800       the same at Steam Deck size
 tools\sim_probe.cmd               bot plays every scenario, then times 2000 ants
 tools\export.cmd                  Windows + Linux builds in build\
 tools\export.cmd demo             demo builds (feature tag "demo")
+tools\android.cmd debug           debug APK for phones
 ```
 
 Run the game: open the project in Godot and press F5, or

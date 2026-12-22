@@ -12,7 +12,7 @@ var _at: Vector2 = Vector2.ZERO
 func _ready() -> void:
 	_touch = argument.ends_with("touch")
 	var language: String = "sk" if argument.begins_with("sk") else "en"
-	_out_dir = "res://out/newcomer"
+	_out_dir = out_root() + "/newcomer"
 	_fresh_profile(language)
 	await _play()
 	if _failed:
@@ -89,7 +89,7 @@ func _sandbox() -> void:
 	SceneRouter.go_to_game()
 	await _wait(2.0)
 	await _shot("sandbox_start")
-	var sim: ColonySim = get_tree().current_scene.get("sim")
+	var sim: ColonySim = get_tree().current_scene.call("resting_sim")
 	sim.spawn_per_tick = 20
 	sim.queue_ants(RuleSet.WORKER, 2000 - sim.colony_size())
 	await _tap(_find("Speed4"))

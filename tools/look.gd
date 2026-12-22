@@ -5,6 +5,7 @@ extends "res://tools/playtest.gd"
 ##
 ## --look=all      every moment, saved to out/look/<width>x<height>/
 ## --look=motion   short frame sequences, for judging movement
+## --look=moments  frame sequences of the big moments, from just before to just after
 ## --look=bench    frame times of the sandbox with 2000 ants, vsync off, mean and p95
 ## --look=<name>   only the moments whose name starts with that
 ##
@@ -18,7 +19,7 @@ const BENCH_SECONDS: float = 8.0
 
 func _ready() -> void:
 	var window: Vector2i = get_window().size
-	_out_dir = "res://out/look/%dx%d" % [window.x, window.y]
+	_out_dir = out_root() + "/look/%dx%d" % [window.x, window.y]
 	_fresh_profile("en")
 	await _wait(2.0)
 	match argument:
@@ -26,6 +27,8 @@ func _ready() -> void:
 			await _bench()
 		"motion":
 			await _motion()
+		"moments":
+			await _big_moments()
 		_:
 			await _moments()
 	SceneRouter.quit_game()
@@ -58,6 +61,9 @@ func _moments() -> void:
 	await _scene("clay", "clay", 3600)
 	await _scene("bridge", "bridge", 6000)
 	await _scene("frost", "frost", 3420)
+	await _scene("compost_near", "frost", 3420, Vector2(62.0, 30.0), 2.4)
+	await _scene("larder", "larder", 3000)
+	await _scene("toadstool_near", "twoifs", 3000, Vector2(48.0, 27.0), 3.0)
 	await _scene("rivals", "rivals", 3600)
 	await _scene("queen", "queen", 9000)
 	if _wants("sandbox"):
@@ -85,13 +91,18 @@ func _moments() -> void:
 		SceneRouter.go_to_scenarios()
 		await _wait(2.4)
 		await _picture("map")
-		for page: int in [0, 2, 4, 6, 7]:
+		for page: int in [0, 2, 4, 6]:
 			get_tree().current_scene.call("show_page", page)
 			await _wait(0.8)
 			await _picture("map_page%d" % (page + 1))
 		get_tree().current_scene.call("open_hatchery")
 		await _wait(0.8)
 		await _picture("map_hatchery")
+		for id: String in Scenarios.ids():
+			ColonyProgress.record_win(Save.data, id, 3, 12, 100)
+		SceneRouter.go_to_scenarios()
+		await _wait(3.4)
+		await _picture("map_full")
 	if _wants("settings"):
 		get_tree().paused = false
 		SceneRouter.go_to_menu()
@@ -144,7 +155,7 @@ func _scene(
 
 ## Where the first living rival is now.
 func _foe() -> Vector2:
-	var sim: ColonySim = get_tree().current_scene.get("sim")
+	var sim: ColonySim = get_tree().current_scene.call("resting_sim")
 	for index: int in sim.enemies.count:
 		if sim.enemies.alive[index] == 1:
 			return Vector2(sim.enemies.x[index], sim.enemies.y[index])
@@ -172,12 +183,14 @@ func _step(ticks: int) -> void:
 	var game: Node = get_tree().current_scene
 	var runner: SimRunner = game.get("_runner")
 	runner.finish()
-	var sim: ColonySim = game.get("sim")
+	var sim: ColonySim = game.call("resting_sim")
 	for step: int in ticks:
 		if sim.outcome != ColonySim.Outcome.RUNNING:
 			return
 		sim.step()
-	sim.take_events()
+	# What happened on the way was celebrated then, not now.
+	var feedback: ColonyFeedback = game.get("_feedback")
+	feedback.moments.look(sim, sim.take_events())
 	_world().write_ants()
 
 
@@ -192,7 +205,7 @@ func _world() -> WorldView:
 
 func _crowd() -> void:
 	await _open(Scenarios.SANDBOX_ID, true, 0)
-	var sim: ColonySim = get_tree().current_scene.get("sim")
+	var sim: ColonySim = get_tree().current_scene.call("resting_sim")
 	sim.spawn_per_tick = 20
 	sim.queue_ants(RuleSet.WORKER, BENCH_ANTS - sim.colony_size())
 	_step(4800)
@@ -208,6 +221,32 @@ func _motion() -> void:
 	_world().camera.look_at(Vector2(76.0, 44.0), 4.2)
 	await _wait(0.9)
 	await _frames("walk", 8, 0.05)
+
+
+func _big_moments() -> void:
+	await _moment("food", "crumbs", func(sim: ColonySim) -> bool: return sim.delivered > 0)
+	await _moment("grown", "order", func(sim: ColonySim) -> bool: return sim.hatched >= 15)
+	await _moment("rival", "beetles", func(sim: ColonySim) -> bool: return sim.kills > 0)
+	var falls: Callable = func(sim: ColonySim) -> bool: return sim.enemies.hills_left() < 2
+	await _moment("queen", "queen", falls)
+	var won: Callable = func(sim: ColonySim) -> bool: return sim.outcome != 0
+	await _moment("victory", "crumbs", won, 26)
+	await _moment("end", "queen", won, 26)
+
+
+## Finds the tick at which something happens, then watches the game from just before it.
+func _moment(label: String, id: String, happened: Callable, count: int = 12) -> void:
+	var def: ScenarioDef = Scenarios.by_id(id)
+	var probe: ColonySim = ColonySim.new(def, def.solved_rules())
+	while probe.outcome == ColonySim.Outcome.RUNNING and not happened.call(probe):
+		probe.step()
+	await _open(id, true, maxi(probe.tick - 100, 0))
+	var game: Node = get_tree().current_scene
+	var waited: float = 0.0
+	while not happened.call(game.call("resting_sim")) and waited < 8.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	await _frames(label, count, 0.12)
 
 
 func _frames(label: String, count: int, gap: float) -> void:
@@ -234,6 +273,9 @@ func _bench() -> void:
 	if settings.has_method("set_simple_effects"):
 		settings.call("set_simple_effects", true)
 		await _measure("far 1x simple effects")
+		_world().camera.look_at(Vector2(48.0, 30.0), 3.0)
+		await _measure("near 1x simple effects")
+		_world().camera.reset()
 		settings.call("set_simple_effects", false)
 	await _key(KEY_E)
 	await _measure("far 4x")
@@ -242,18 +284,29 @@ func _bench() -> void:
 func _measure(label: String) -> void:
 	await _wait(1.5)
 	var times: PackedFloat32Array = PackedFloat32Array()
+	var root: RID = get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(root, true)
+	var parts: Vector3 = Vector3.ZERO
+	var runner: SimRunner = get_tree().current_scene.get("_runner")
 	var started: int = Time.get_ticks_usec()
 	var last: int = started
 	while last - started < int(BENCH_SECONDS * 1000000.0):
 		await get_tree().process_frame
 		var now: int = Time.get_ticks_usec()
 		times.append(float(now - last) / 1000.0)
+		parts.x += runner.batch_ms()
+		parts.y += RenderingServer.viewport_get_measured_render_time_cpu(root)
+		parts.z += RenderingServer.viewport_get_measured_render_time_gpu(root)
 		last = now
 	var total: float = 0.0
 	for value: float in times:
 		total += value
 	times.sort()
-	var sim: ColonySim = get_tree().current_scene.get("sim")
+	parts /= float(times.size())
+	print(
+		"BENCH %s parts: sim %.2f ms, draw cpu %.2f, gpu %.2f" % [label, parts.x, parts.y, parts.z]
+	)
+	var sim: ColonySim = get_tree().current_scene.call("resting_sim")
 	print(
 		(
 			"BENCH %s: ants=%d mean %.2f ms, p50 %.2f, p95 %.2f, p99 %.2f, worst %.2f"

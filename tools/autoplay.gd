@@ -274,7 +274,7 @@ func _sandbox() -> void:
 	SceneRouter.go_to_game()
 	await _wait(1.6)
 	var game: Node = get_tree().current_scene
-	var sim: ColonySim = game.get("sim")
+	var sim: ColonySim = game.call("resting_sim")
 	sim.spawn_per_tick = 20
 	sim.queue_ants(RuleSet.WORKER, 2000 - sim.colony_size())
 	await _key(KEY_E)
@@ -298,7 +298,7 @@ func _sandbox() -> void:
 
 func _measure(chosen: int) -> void:
 	await _wait(1.0)
-	var sim: ColonySim = get_tree().current_scene.get("sim")
+	var sim: ColonySim = get_tree().current_scene.call("resting_sim")
 	var frames: int = 0
 	var worst: int = 0
 	var first_tick: int = sim.tick

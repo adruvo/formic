@@ -58,10 +58,10 @@ jobs:
       - name: Type check (compile every script, unsafe code is an error)
         run: godot --headless --path . -s res://tools/check_scripts.gd
 
-      - name: Tests
+      - name: Tests (all but the cross play, which has its own job)
         run: >
           godot --headless --path . -s -d --remote-debug tcp://127.0.0.1:0
-          $GDUNIT -a res://test -c --ignoreHeadlessMode
+          $GDUNIT -a res://test -i res://test/unit/balance_cross_test.gd -c --ignoreHeadlessMode
 
       - name: Coverage report (every non-view class has a test)
         run: godot --headless --path . -s res://tools/coverage_report.gd
@@ -111,6 +111,41 @@ jobs:
           name: builds
           path: build/
           retention-days: 14
+
+  ideas:
+    name: Cross play (every scenario needs its own idea)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: false
+
+      - name: Fetch GodotSteam binaries (not in git, see docs/steam-integration.md)
+        run: sh tools/fetch_godotsteam.sh
+
+      - name: Import project
+        run: |
+          godot --headless --path . --import || true
+          godot --headless --path . --import
+
+      - name: Tests
+        run: >
+          godot --headless --path . -s -d --remote-debug tcp://127.0.0.1:0
+          $GDUNIT -a res://test/unit/balance_cross_test.gd -c --ignoreHeadlessMode
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-play-reports
+          path: reports/
+          if-no-files-found: ignore
 
   visual:
     name: Visual smoke playtest (screenshots)

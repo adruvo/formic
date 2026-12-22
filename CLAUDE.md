@@ -46,6 +46,8 @@ tools\map_pictures.cmd               pictures of the colony map, after a map cha
 tools\music_export.cmd [theme]       WAV files, spectrograms and numbers in out\music
 tools\build_theme.cmd                regenerate src\ui\theme\main_theme.tres
 tools\export.cmd [demo]              release builds in build\
+tools\android.cmd debug|run|log      debug APK, see docs\mobile.md
+tools\build_icon.cmd                 redraw assets\icon (never show the engine's logo)
 tools\fetch_godotsteam.cmd           download the GodotSteam binaries (once per clone)
 tools\steam_check.cmd                check the Steam adapter against the running Steam client
 ```
@@ -114,13 +116,17 @@ tools\steam_check.cmd                check the Steam adapter against the running
 - Card ids are literals in `AntLoop.run` for speed. A new card needs: the const
   in `Cards`, the branch in the loop, art in `CardArt`, `CARD_X` and `CARD_X_TIP` in the CSV,
   and the id check in `test/unit/cards_rule_set_test.gd`.
-- A new scenario needs a reference `solution`, `par_losses`, a picture
+- A new scenario needs an idea of its own: no program that won an earlier one may win it
+  (`balance_cross_test.gd`), and on an open board better a second idea in `other`.
+- It also needs a reference `solution`, `par_losses`, a picture
   (`tools\map_pictures.cmd`) and a line in `balance_test.gd` or `balance_late_test.gd`.
-  They demand that the starting board loses and the solution wins on three seeds (`spare` too).
+  They demand that the starting board loses and the solution wins on three seeds (`lean` too).
   Tune with `tools\sim_probe.cmd`.
 - The sim hot loop must stay free of allocations and method calls per ant. Measure with
   `tools\sim_probe.cmd bench` before and after touching it (about 1.1 ms per tick for 2000
   ants on the development machine).
+- Never draw what comes by the dozen with `draw_*` calls in script, use a batch (`MarkSwarm`).
+  Half floats: see `AntBuffer.CLOCK` before putting a growing number into custom data.
 - The sim may run on a worker thread (`SimRunner`). Call `_runner.finish()` before any new
   code in `game.gd` reads or changes the sim, its rules or its map.
 - A new reason to lose needs a line in `ColonyDiagnosis` (`DIAG_*` keys) and a test.

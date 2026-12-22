@@ -137,7 +137,9 @@ scenario on its board card by card, plays all 28 at 16x to a win and ends in the
 
 `tools\look.cmd [WxH] [name]` steps colonies to fixed ticks and photographs them, so two versions
 can be compared at the same moment; `motion` saves frame sequences, `bench` measures 2000 ants
-without vsync (mean and p95).
+without vsync (mean and p95, and sim, draw and graphics card separately), `moments` saves frame
+sequences of the first food, a grown colony, a slain rival, a red nest that falls, a win and the
+last win. Set `FORMIC_OUT` to a folder to keep the pictures of all walks somewhere else than `out`.
 
 To cover a new screen add steps to `_smoke()` or a new scenario function.
 
@@ -147,6 +149,12 @@ To cover a new screen add steps to `_smoke()` or a new scenario function.
 check: a bot plays all 28 scenarios on three fixed seeds (`ColonyBatch`, one colony per thread), once with the starting board (must lose) and once with the reference
 solution (must win inside the time limit, on average inside 1.5 par times). The lean programs
 that the result screen promises are played too.
+
+`balance_cross_test.gd` guards the ideas: it carries the program of the first hour and the known
+solution of every earlier scenario to every later one, on three seeds, and fails when one of them
+wins two. The program of the first hour also has to lose nine of twelve seeds everywhere. It also plays the second program (`ScenarioDef.other`) of every scenario that has one
+and asks for two thirds of the open boards. It is the slowest suite, several minutes; while tuning run only
+`tools\sim_probe.cmd <id>` and this suite at the end.
 
 The search answers two questions for each scenario: does one lucky card win it, and is the
 reference solution the only program that works.
@@ -174,9 +182,14 @@ average and worst frame time at 1x. Numbers measured on the development machine 
 `chickensoft-games/setup-godot@v2`, Godot 4.7.2 without .NET, export templates included):
 
 1. `gdformat --check`, `gdlint`
-2. import, type check, all tests headless, coverage report
+2. import, type check, all tests but the cross play headless, coverage report
 3. export Windows and Linux (full and demo), start the Linux build headless for 120 frames
 4. upload test reports and builds as artifacts
 
-A second job runs the autoplay smoke under `xvfb` at 1280x800 and uploads the screenshots.
+The cross play (`balance_cross_test.gd`) has its own job beside it: it plays thousands of colonies
+and takes most of the time on the four cores of a runner. A failure there blocks like any other.
+
+`.github/workflows/mobile.yml` builds the Android debug APK, see `docs/mobile.md`.
+
+A third job runs the autoplay smoke under `xvfb` at 1280x800 and uploads the screenshots.
 It uses software rendering and is marked `continue-on-error`: it informs, it does not block.
