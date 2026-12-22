@@ -12,6 +12,7 @@ release build, no signing key and no store page, and no real phone was used so f
 | Back acts as Escape: close, cancel, pause | `src/autoload/mobile.gd` |
 | Controls stay clear of notches, backgrounds fill the screen | `src/core/safe_area.gd` |
 | On the colony map the first tap shows a scenario, the second one plays it | `scenario_select.gd` |
+| At 4x a slow phone puts more ticks into each picture instead of losing speed | `sim_runner.gd` |
 | No keyboard hints, larger text and buttons | `phone_page.gd`, `input_glyphs.gd` |
 
 To look at it on a desktop: `tools\look.cmd 1600x720 all --phone`. `--safe-area=0,90,0,40`

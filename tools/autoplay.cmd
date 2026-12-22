@@ -10,5 +10,5 @@ set "SIZE=%~1"
 if "%SIZE%"=="" set "SIZE=1920x1080"
 set "WALK=%~2"
 if "%WALK%"=="" set "WALK=smoke"
-"%GODOT_BIN%" --path . --resolution %SIZE% -- --autoplay=%WALK%
+"%GODOT_BIN%" --path . --resolution %SIZE% -- --size=%SIZE% --autoplay=%WALK%
 exit /b %ERRORLEVEL%

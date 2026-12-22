@@ -135,9 +135,13 @@ Both walks share `tools/playtest.gd`.
 `tools\autoplay.cmd WxH campaign` starts from an empty profile, lays the known program of every
 scenario on its board card by card, plays all 28 at 16x to a win and ends in the ending.
 
+The walks open a window of exactly the asked size (`--size=WxH`), also where the desktop bar
+would leave less room.
+
 `tools\look.cmd [WxH] [name]` steps colonies to fixed ticks and photographs them, so two versions
 can be compared at the same moment; `motion` saves frame sequences, `bench` measures 2000 ants
-without vsync (mean and p95, and sim, draw and graphics card separately), `moments` saves frame
+without vsync (mean and p95, and sim, draw and graphics card separately), `weak` draws only 25
+and then 12 pictures a second and prints how much of 4x is left, `moments` saves frame
 sequences of the first food, a grown colony, a slain rival, a red nest that falls, a win and the
 last win. Set `FORMIC_OUT` to a folder to keep the pictures of all walks somewhere else than `out`.
 
@@ -152,8 +156,10 @@ that the result screen promises are played too.
 
 `balance_cross_test.gd` guards the ideas: it carries the program of the first hour and the known
 solution of every earlier scenario to every later one, on three seeds, and fails when one of them
-wins two. The program of the first hour also has to lose nine of twelve seeds everywhere. It also plays the second program (`ScenarioDef.other`) of every scenario that has one
-and asks for two thirds of the open boards. It is the slowest suite, several minutes; while tuning run only
+wins two. From Toadstools on the program of the first hour has to lose all of twelve seeds. The
+known program has to win every seed, and so has the second program (`ScenarioDef.other`), which
+every open board needs: twelve seeds where ants can die, three where nothing can go wrong. The
+star of Winter Larder must miss the known program and reward the second one. It is the slowest suite, several minutes; while tuning run only
 `tools\sim_probe.cmd <id>` and this suite at the end.
 
 The search answers two questions for each scenario: does one lucky card win it, and is the

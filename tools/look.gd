@@ -18,13 +18,18 @@ const BENCH_SECONDS: float = 8.0
 
 
 func _ready() -> void:
+	_exact_window()
+	await _wait(0.3)
 	var window: Vector2i = get_window().size
 	_out_dir = out_root() + "/look/%dx%d" % [window.x, window.y]
 	_fresh_profile("en")
+	InputHints.set(&"pointing", true)
 	await _wait(2.0)
 	match argument:
 		"bench":
 			await _bench()
+		"weak":
+			await _weak()
 		"motion":
 			await _motion()
 		"moments":
@@ -47,6 +52,8 @@ func _moments() -> void:
 		await _picture("board_first")
 		await _open("beetles", false, 200)
 		await _picture("board_full")
+	if _wants("idle"):
+		await _idle_ants()
 	await _scene("trail", "scent", 5400)
 	await _scene("twoifs", "twoifs", 3600)
 	await _scene("beetle", "beetles", 1500)
@@ -151,6 +158,33 @@ func _scene(
 		_world().camera.look_at(at, zoom)
 		await _wait(0.9)
 	await _picture(label)
+
+
+## Ants that stand still because no rule fits them: a board with a gap, one that has soldiers
+## without a single card, and one where standing still is the plan.
+func _idle_ants() -> void:
+	await _open("haul", true, 0)
+	await _idle_board(
+		"sees_food not_carrying grab / carrying at_nest drop / not_carrying wander", 3000
+	)
+	await _picture("idle_carrying")
+	await _open("beetles", true, 0)
+	await _idle_board("sees_food not_carrying grab")
+	await _picture("idle_empty_board")
+	await _open("scouts", true, 2400)
+	await _wait(1.6)
+	await _picture("idle_on_purpose")
+
+
+func _idle_board(program: String, ticks: int = 900) -> void:
+	var game: Node = get_tree().current_scene
+	var rules: RuleSet = game.get("rules")
+	rules.clear_unlocked()
+	rules.apply_list(RuleLists.program(RuleSet.WORKER, program), false)
+	var board: RulesPanel = game.call("panel")
+	board.refresh()
+	_step(ticks)
+	await _wait(2.4)
 
 
 ## Where the first living rival is now.
@@ -281,12 +315,26 @@ func _bench() -> void:
 	await _measure("far 4x")
 
 
+## The real speed on a machine that draws slowly: how much of 4x is left at 25 and at 12
+## pictures a second.
+func _weak() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	await _crowd()
+	await _key(KEY_E)
+	for pictures: int in [25, 12]:
+		Engine.max_fps = pictures
+		await _measure("4x at %d fps" % pictures)
+	Engine.max_fps = 0
+
+
 func _measure(label: String) -> void:
 	await _wait(1.5)
 	var times: PackedFloat32Array = PackedFloat32Array()
 	var root: RID = get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(root, true)
 	var parts: Vector3 = Vector3.ZERO
+	var resting: ColonySim = get_tree().current_scene.call("resting_sim")
+	var first_tick: int = resting.tick
 	var runner: SimRunner = get_tree().current_scene.get("_runner")
 	var started: int = Time.get_ticks_usec()
 	var last: int = started
@@ -301,12 +349,16 @@ func _measure(label: String) -> void:
 	var total: float = 0.0
 	for value: float in times:
 		total += value
+	var sim: ColonySim = get_tree().current_scene.call("resting_sim")
+	var speed: float = float(sim.tick - first_tick) / 60.0 / (total / 1000.0)
 	times.sort()
 	parts /= float(times.size())
 	print(
-		"BENCH %s parts: sim %.2f ms, draw cpu %.2f, gpu %.2f" % [label, parts.x, parts.y, parts.z]
+		(
+			"BENCH %s parts: sim %.2f ms, draw cpu %.2f, gpu %.2f, speed %.2fx"
+			% [label, parts.x, parts.y, parts.z, speed]
+		)
 	)
-	var sim: ColonySim = get_tree().current_scene.call("resting_sim")
 	print(
 		(
 			"BENCH %s: ants=%d mean %.2f ms, p50 %.2f, p95 %.2f, p99 %.2f, worst %.2f"

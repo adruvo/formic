@@ -142,7 +142,8 @@ are stored as `InputEvent` objects in the config file, only for actions the play
   to `src/ui/theme/main_theme.tres`, the project default theme. Font: Outfit (OFL).
 - Every screen works with keyboard, gamepad, mouse and touch: a first focus is set on
   open, focus states are visible, `UiOverlay` locks the screen below a modal and gives the
-  focus back on close.
+  focus back on close. While the player points (`InputHints.pointing`) a focus set by code is
+  silent: no ring and no unasked explanation. Any key or pad button brings the ring back.
 - `ui_accept` and `ui_cancel` are overridden in `project.godot` to add gamepad A and B.
   Godot's defaults have no gamepad button for them.
 - Texts are translation keys from `locale/strings.csv` (en, sk). No literal UI text in code.
@@ -201,6 +202,9 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
   (`scents`, written into the field every six ticks), warm ground (`warm`), a winter without a
   break (`chill`), prey (`prey`), spiders that mend (`spiders_heal`) and a goal of holding out
   (`goal_hold`). All of them are 0 or empty unless a scenario asks for them.
+- `IdleReason.find` explains ants that stand still while the colony runs: which caste, how many,
+  what they sense (`AntSenses`, the readable twin of the bit mask in `AntLoop`) and which rule to
+  change: turn it on, swap a condition, or fill a free one. It only reads the sim.
 - `ColonyDiagnosis` explains a lost run in one translated line. `HintLadder` finds the next
   open step towards the reference solution. Both are plain classes with tests.
 - `ColonyCode` packs a program into base 32 with a checksum and treats every text it reads
@@ -212,8 +216,13 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
 `game.gd` connects the parts. Left: `GameHud` (numbers, map) with the `CardShelf` below the map.
 Right: the goal note, the `RulesPanel` board and the speed buttons. Overlays on top. All of it
 stands in a `FitBox`, which draws the screen smaller when a big interface size or a long language
-would not fit. `HintGuide` puts the help of `HintLadder` on the screen, `ColonyFeedback` turns the
-events of the sim into sounds, shakes, vibration and music levels.
+would not fit. When the shelf would need more than two rows under the map, `_arrange` lays it
+under the whole screen instead, so the map keeps two thirds of the width; `RulesPanel.set_low`
+then packs the board and `BoardFoot` hangs over the map as a sign that fades. Until the first
+rule can run the clock stands still (`waits_for_rules`): reading costs no time. `HintGuide` puts the help of `HintLadder` on the screen, `ColonyFeedback` turns the
+events of the sim into sounds, vibration and music levels. The map stands still while the player
+looks at it: only a red nest that falls moves it, one soft swing of at most 5 px in half a second
+(`ScreenShake`), with 20 seconds of rest. No event that repeats may use it, or `HitStop`.
 
 - `CardPainter` draws a card or an empty recess, `CardTile` is one of them with input, and
   `CardFlight` is a card in the air: it hangs and swings under the pointer (`hang`) or flies
@@ -228,6 +237,14 @@ events of the sim into sounds, shakes, vibration and music levels.
   the shelf and fills it, the game puts it under the map. A rule can be dragged by its number.
 - A shelf with more cards than two rows hold has two pages and opens the one that fits the
   focused slot.
+- `IdleWatch` decides when the player hears about standing ants, `IdleNote` is the note over them
+  on the map: how many, what they sense with a tick or a cross on each condition, and the rule to
+  change. The same rule glows on the board with the unmet cards crossed out. Most of a colony
+  standing without food coming in keeps the note open; a smaller group is told once per board,
+  because waiting can be the plan.
+- `BoardHeader` is the head of the board: castes, card count against par, star, share.
+- Texts over the map stand on dark signs (`Materials.make_sign`) with outlined letters and drawn
+  icons (`HudIcon`), so snow and sand cannot swallow them.
 - `ThoughtBubble` shows the number and the action of the rule the picked ant follows.
 - `HintLadder.quiet`: on a board that starts empty nothing is explained before the player asks.
 
@@ -260,8 +277,11 @@ events of the sim into sounds, shakes, vibration and music levels.
   and the sim itself stays single threaded, so a run does not depend on the speed or on the
   thread (tested). `game.gd` calls `finish()` before it reads or changes anything: first in
   `_process`, first in `_input`, and before every overlay.
-- A batch stops after 16 ms. If the computer cannot keep up, the game runs slower instead of
-  dropping frames, and the real speed is shown next to the speed buttons.
+- A batch may hold as many ticks and as much time as the last frames took (`most_ticks`,
+  `budget_for`, at most 60 ms). A fixed cap of two frames and 16 ms held a machine that draws 25
+  pictures a second at 1.6x although its processor had room. If the computer still cannot keep
+  up, the game runs slower instead of dropping frames, and the real speed is shown next to the
+  speed buttons. Only the size of a batch follows the machine, never a rule.
 
 The pictures on the colony map are made from the real renderer by `tools\map_pictures.cmd` and
 committed (`assets/maps`, one for each scenario). Run it again after changing a map or the ground.

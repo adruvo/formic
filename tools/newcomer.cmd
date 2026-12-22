@@ -10,5 +10,5 @@ set "SIZE=%~1"
 if "%SIZE%"=="" set "SIZE=1920x1080"
 set "MODE=%~2"
 if "%MODE%"=="" set "MODE=en"
-"%GODOT_BIN%" --path . --resolution %SIZE% -- --newcomer=%MODE%
+"%GODOT_BIN%" --path . --resolution %SIZE% -- --size=%SIZE% --newcomer=%MODE%
 exit /b %ERRORLEVEL%

@@ -10,5 +10,5 @@ set "SIZE=%~1"
 if "%SIZE%"=="" set "SIZE=1920x1080"
 set "WHAT=%~2"
 if "%WHAT%"=="" set "WHAT=all"
-"%GODOT_BIN%" --path . --resolution %SIZE% -- --look=%WHAT% %3 %4
+"%GODOT_BIN%" --path . --resolution %SIZE% -- --size=%SIZE% --look=%WHAT% %3 %4
 exit /b %ERRORLEVEL%

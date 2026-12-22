@@ -22,6 +22,7 @@ static func out_root() -> String:
 ## Starts with empty settings and an empty save, never with the developer's own ones.
 func _fresh_profile(language: String) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_exact_window()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	# Keeps Godot from importing the screenshots as project assets.
 	if out_root() == "res://out":
@@ -32,6 +33,23 @@ func _fresh_profile(language: String) -> void:
 	Settings.use_path(SETTINGS_PATH)
 	Settings.set_language(language)
 	Save.use_path(SAVE_PATH)
+
+
+## A window as large as the screen loses the height of its title bar. With --size=WxH pictures
+## are taken at exactly that size, so such a window goes without its frame.
+func _exact_window() -> void:
+	var size: String = DevTools.argument(OS.get_cmdline_user_args(), "--size")
+	var sides: PackedStringArray = size.split("x")
+	if sides.size() != 2:
+		return
+	var asked: Vector2i = Vector2i(int(sides[0]), int(sides[1]))
+	var window: Window = get_window()
+	var room: Vector2i = DisplayServer.screen_get_usable_rect().size
+	if (asked.x < room.x and asked.y < room.y) or window.mode != Window.MODE_WINDOWED:
+		return
+	window.borderless = true
+	window.position = DisplayServer.screen_get_position()
+	window.size = asked
 
 
 ## One notch of the mouse wheel at a point given as a fraction of the screen.

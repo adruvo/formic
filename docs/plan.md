@@ -58,84 +58,138 @@ photographed as a newcomer with pointer and finger, in both languages and sizes;
 - 2000 ants at 4x in less than half of the time; simple effects that count.
 - An Android debug build here and in CI (`docs/mobile.md`).
 
+0.7.0, the board explains itself:
+
+- With all cards out the shelf lies under the whole screen, so the map keeps two thirds of the
+  width in the sandbox and The Red Queen, with every card in reach and no second page.
+- Ants without a rule tell why: how many wait, what they sense, which condition fails and which
+  rule to change, on the map and on the board.
+- A right idea wins every one of twelve seeds, the program of the first hour none. Every open
+  board has a proven second idea. Stags and raiders no longer get stuck on a stone, which was the
+  luck of Stag Party. Numbers and maps of eleven scenarios were tuned.
+- Winter Larder's second star asks for food left at the end.
+- The clock waits for the first rule. The colony map says what the stars ask for.
+- Names, food, time and ants on dark signs with drawn icons, readable on snow and sand.
+- A machine that draws slowly keeps the speed the player chose: 4x stays 4x at 12 pictures a
+  second, where it was 1.6x.
+- The map stands still. Shaking is gone; only a red nest that falls moves the picture, once, softly
+  and by at most 5 px. The food number and the signs do not twitch any more.
+
 Old saves load: stars, programs and purchases stay, scenarios won before stay open.
 
-## Scenario check (0.6.0, 12 seeds)
+## The buyer's list (0.7.0)
+
+How it was made: the scripted newcomer (pointer only, one wrong guess, one loss) and the scripted
+campaign (all 28 scenarios to the ending, known programs at 16x) ran at 1920x1080, and their
+pictures were judged from the view of a buyer who has never programmed. No person played it by
+hand and nobody listened to it. The other games were compared from knowledge, not side by side.
+
+| # | What hurts | State |
+|---|------------|-------|
+| 1 | Ants stand still under a question mark and nobody says why | fixed: note on the map, rule and cards marked on the board |
+| 2 | The clock runs while a new shelf of cards is still being read | fixed: the clock waits for the first rule |
+| 3 | The colony map says "12 cards 1:40" and not what that means | fixed: "For the stars: up to 12 cards, within 1:45." |
+| 4 | A right program sometimes loses, so a beginner throws the right idea away | fixed: twelve of twelve seeds |
+| 5 | An empty board wears a gold star, a dead Hint button, a white ring and a tip nobody asked for | fixed |
+| 6 | No picture of how others solved it, only one par number | open |
+| 7 | No way to go one step back or to run the colony step by step | open |
+| 8 | A rule that runs but does nothing useful is not explained: in Homeward all ants "go home" inside the nest and the map looks dead until the time is up | open |
+| 9 | A won run takes 2 to 3 minutes at 1x, most of it watching | open, 4x and 16x help |
+| 10 | Closed chapters on the colony map are nearly black and look alike | open |
+
+- Opus Magnum makes every solution a machine worth looking at and shows where it stands among all
+  others. Formic's ants are as good to watch, but it has nothing like the histograms.
+- Human Resource Machine lets a beginner step through a program and see the line that is wrong.
+  The note does this for ants without a rule, not for ants with a wrong one (8).
+- Empires of the Undergrowth has a narrator and a close camera that make single ants matter.
+  Formic zooms in, but has no voice and fewer characters.
+
+## Scenario check (0.7.0, 12 seeds)
 
 Known program: time, cards, lost ants (with ants in bridges) and wins out of 12, once from the
-start and once laid seven seconds late. Lean: the smallest known program. Second idea: wins of
-the differently built program, laid late. Plain: wins of the program of the first hour. All
-starting boards lose.
+start and once laid seconds late. Lean: the smallest known program. Second idea: wins of the
+differently built program. Plain: wins of the program of the first hour. All starting boards lose.
 
 | Scenario | Known program | Par | Cards | Lean | Lost | Wins of 12 | Second idea | Plain |
 |----------|---------------|-----|-------|------|------|------------|-------------|-------|
 | First Crumbs | 27 to 41 s | 60 s | 9 | - | 0 | 12, late 12 | - | 12 of 12 |
 | Homeward | 63 to 78 s | 80 s | 9 | - | 0 | 12, late 12 | - | 12 of 12 |
 | The Highway | 136 to 181 s | 170 s | 12 | - | 0 | 12, late 12 | - | 12 of 12 |
-| Follow Your Nose | 132 to 161 s | 160 s | 12 | 11 | 0 | 12, late 12 | - | 12 of 12 |
-| Order Matters | 115 to 133 s | 135 s | 12 | 11 | 0 | 12, late 12 | - | 12 of 12 |
-| Toadstools | 66 to 81 s | 80 s | 15 | 14 | 0 | 12, late 12 | - | 0 of 12 |
-| Two Trails | 101 to 126 s | 105 s | 12 | - | 0 | 12, late 12 | - | 0 of 12 |
-| Empty Board | 100 to 114 s | 110 s | 10 | - | 0 | 12, late 12 | - | 0 of 12 |
-| Eight Cards | 182 to 233 s | 215 s | 8 | 6 | 0 | 12, late 12 | - | 0 of 12 |
-| Breadcrumbs | 117 to 187 s | 130 s | 10 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
-| Beetle Road | 139 to 209 s | 215 s | 25 | 14 | 3 to 6 | 12, late 12 | 11 of 12 | 2 of 12 |
-| Alarm! | 115 to 180 s | 130 s | 22 | - | 4 to 10 | 12, late 12 | 12 of 12 | 0 of 12 |
-| Stag Party | 137 to 139 s | 140 s | 17 | - | 0 to 3 | 10, late 10 | 10 of 12 | 0 of 12 |
-| The Web | 146 to 201 s | 170 s | 17 | - | 9 to 15 | 10, late 12 | 11 of 12 | 1 of 12 |
+| Follow Your Nose | 132 to 160 s | 160 s | 12 | 11 | 0 | 12, late 12 | - | 12 of 12 |
+| Order Matters | 115 to 134 s | 135 s | 12 | 11 | 0 | 12, late 12 | - | 12 of 12 |
+| Toadstools | 66 to 80 s | 80 s | 15 | 14 | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Two Trails | 101 to 126 s | 105 s | 12 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Empty Board | 99 to 114 s | 110 s | 10 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Eight Cards | 182 to 234 s | 215 s | 8 | 6 | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Breadcrumbs | 116 to 186 s | 130 s | 10 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Beetle Road | 151 to 307 s | 215 s | 25 | 14 | 4 to 6 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Alarm! | 124 to 214 s | 140 s | 22 | - | 4 to 13 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Stag Party | 137 to 139 s | 140 s | 17 | - | 0 to 3 | 12, late 12 | 12 of 12 | 0 of 12 |
+| The Web | 141 to 190 s | 170 s | 17 | - | 9 to 18 | 12, late 12 | 12 of 12 | 0 of 12 |
 | The Long Haul | 146 to 197 s | 160 s | 14 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
-| Sand Traps | 142 to 207 s | 170 s | 14 | - | 0 to 8 | 12, late 12 | - | 0 of 12 |
-| Short Leash | 146 to 160 s | 150 s | 11 | - | 0 to 1 | 11, late 12 | 12 of 12 | 3 of 12 |
-| A Few Brave Ants | 122 to 224 s | 160 s | 13 | - | 4 to 12 | 12, late 12 | 12 of 12 | 2 of 12 |
-| Behind the Wall | 117 to 139 s | 135 s | 14 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
-| Living Bridge | 152 to 265 s | 205 s | 15 | - | 10 to 14 | 11, late 12 | 12 of 12 | 0 of 12 |
-| Storm Season | 167 to 194 s | 205 s | 14 | - | 0 | 12, late 12 | - | 0 of 12 |
-| Water and Clay | 152 to 263 s | 220 s | 15 | - | 5 to 23 | 12, late 12 | 12 of 12 | 0 of 12 |
-| First Frost | 200 to 315 s | 260 s | 15 | - | 0 to 1 | 12, late 12 | 11 of 12 | 0 of 12 |
-| Winter Larder | 240 s | 240 s | 12 | - | 1 to 7 | 12, late 12 | 12 of 12 | 0 of 12 |
-| The Red Nest | 130 to 214 s | 195 s | 20 | - | 7 to 18 | 11, late 12 | 11 of 12 | 0 of 12 |
-| Siege | 168 to 265 s | 180 s | 17 | - | 6 to 19 | 12, late 12 | 12 of 12 | 0 of 12 |
-| The Long Night | 151 to 206 s | 170 s | 21 | 17 | 3 to 9 | 12, late 12 | 12 of 12 | 0 of 12 |
-| The Red Queen | 275 to 458 s | 360 s | 20 | - | 43 to 70 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Sand Traps | 133 to 176 s | 170 s | 14 | - | 0 to 4 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Short Leash | 179 to 222 s | 195 s | 11 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| A Few Brave Ants | 136 to 169 s | 160 s | 13 | - | 7 to 15 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Behind the Wall | 116 to 138 s | 135 s | 14 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Living Bridge | 141 to 185 s | 180 s | 15 | - | 8 to 10 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Storm Season | 167 to 217 s | 205 s | 14 | - | 0 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Water and Clay | 150 to 263 s | 220 s | 15 | - | 5 to 23 | 12, late 12 | 12 of 12 | 0 of 12 |
+| First Frost | 191 to 281 s | 260 s | 15 | - | 0 to 1 | 12, late 12 | 12 of 12 | 0 of 12 |
+| Winter Larder | 240 s | 240 s | 12 | - | 1 to 8 | 12, late 12 | 12 of 12 | 0 of 12 |
+| The Red Nest | 134 to 228 s | 195 s | 20 | - | 10 to 16 | 12, late 11 | 12 of 12 | 0 of 12 |
+| Siege | 123 to 187 s | 180 s | 17 | - | 4 to 19 | 12, late 12 | 12 of 12 | 0 of 12 |
+| The Long Night | 150 to 205 s | 170 s | 21 | 17 | 3 to 9 | 12, late 12 | 12 of 12 | 0 of 12 |
+| The Red Queen | 263 to 449 s | 360 s | 20 | - | 42 to 76 | 12, late 12 | 12 of 12 | 0 of 12 |
 
-`test/unit/balance_cross_test.gd` holds these lines: the plain program wins at most 3 of 12
-seeds, and no known program of an earlier scenario wins two of three seeds anywhere later. One
-won run of every scenario takes about 77 minutes of colony time at 1x.
+`test/unit/balance_cross_test.gd` holds these lines: the known program and the second idea win
+every seed, the plain program none, and no known program of an earlier scenario wins two of three
+seeds anywhere later. One won run of every scenario takes about 76 minutes of colony time at 1x.
+
+Where luck is left: laid late, while the ants already stand around, the known program of The Red
+Nest lost 1 of 12, the second idea of Sand Traps 1 of 12, and the plain program won Two Trails 3,
+The Web 2, Beetle Road 1 and A Few Brave Ants 1 of 12. Every earlier
+program, second ideas included, was carried to every later scenario on 4 seeds; what won there was
+tuned and played again on 24. Three still win now and then: the program of Alarm! in Stag Party (1
+of 24), its second idea in The Red Nest (3) and that of Living Bridge in Water and Clay (2). The
+second idea of Eight Cards is its lean program: searching with Grab instead of wandering.
 
 ## Measured (development machine: desktop, RTX 3070 Ti, 16 CPU threads, Windows 11)
 
 2000 ants in the sandbox, 1920x1080, editor build, vsync off (`tools\look.cmd 1920x1080 bench`).
-Two runs of each version in turns on a quiet machine.
+Three runs of each version in turns. The PC was busy: 54 to 100 percent load, 8 to 14 Godot
+processes of other work beside it, so single worst frames say more about the PC than the game.
 
-| What | 0.5.0 mean / p95 | 0.6.0 mean / p95 |
-|------|------------------|------------------|
-| Whole map, 1x | 2.6 to 3.1 / 3.8 to 4.5 ms | 1.3 / 1.7 to 1.8 ms |
-| Zoomed in, 1x | 2.8 to 3.3 / 4.3 to 5.2 ms | 1.4 to 2.1 / 2.0 to 2.9 ms |
-| Whole map, 1x, simple effects | 3.3 to 3.4 / 4.7 ms | 1.2 to 1.3 / 1.6 to 1.8 ms |
-| Zoomed in, 1x, simple effects | 3.0 to 3.7 / 4.4 to 5.1 ms | 1.3 / 1.8 ms |
-| Whole map, 4x | 6.0 to 6.7 / 7.5 to 8.4 ms | 1.4 / 1.9 to 2.0 ms |
-| Simulation tick, headless | 1.2 ms | 1.2 ms |
+| What | 0.6.0 mean / p95 / worst | 0.7.0 mean / p95 / worst |
+|------|--------------------------|--------------------------|
+| Whole map, 1x | 2.6 to 3.1 / 3.8 to 5.4 / 11 to 65 ms | 2.8 to 3.8 / 4.0 to 6.1 / 13 to 69 ms |
+| Zoomed in, 1x | 2.3 to 3.5 / 3.4 to 5.5 / 9 to 80 ms | 3.3 to 4.8 / 5.0 to 9.4 / 50 to 70 ms |
+| Whole map, 4x | 2.2 to 4.8 / 3.0 to 9.5 / 7 to 25 ms | 2.3 to 5.6 / 3.2 to 12.8 / 8 to 56 ms |
 
-With other programs running the same bench gave 3.7 ms at 4x (0.5.0: 9.4 ms). The gain comes from
-the frame no longer waiting for the simulation: it always runs on a worker thread, ants are sent
-to the graphics card once per tick, scents every second tick, and small marks are one draw call.
-"Simple effects" saves up to 40 percent zoomed in, where the graphics card has work, and nothing
-that can be told from noise on the whole map. It was not measured on a weak graphics chip.
+0.7.0 draws a larger sandbox map and costs a little more for it: the median frame at 1x went from
+2.4 to 2.5 ms to 2.7 to 3.2 ms. The speed work changed no rule: 267 runs over all scenarios and
+boards had the same hashes before and after it. Rivals that walk round stones came later and do
+change runs in which a stone is in their way.
+
+A slow machine, made by drawing only so many pictures a second (`tools\look.cmd 1920x1080 weak`,
+two runs each): what is left of 4x.
+
+| Pictures a second | 0.6.0 | 0.7.0 |
+|-------------------|-------|-------|
+| 25 | 3.2 to 3.3x | 3.98 to 3.99x |
+| 12 | 1.56 to 1.59x | 3.97x |
+
+That is the 1.6x the Android emulator showed: a batch was capped at two frames of ticks. A slow
+processor was not imitated, and 0.7.0 was not run in the emulator or on a phone.
 
 ## Known weak spots
 
 1. Nobody who does not know the game has played it. That a scenario needs its own idea is proved
    against known programs only; people will find programs that no test knows.
-2. Never run on a real phone. The debug APK starts in an Android 16 emulator and First Crumbs was
-   won there by touch, but it was slow: 4x reached 1.6x and the first load took over 15 seconds.
-   Speed, heat and vibration on a device are unknown.
-3. The time star of Winter Larder comes with every win, because the goal is to hold out.
-4. The known programs of Stag Party, The Web and Short Leash lose on one or two seeds of twelve:
-   luck still has a say where rivals are strong. The first-hour program still wins Short Leash
-   on three seeds of twelve.
-5. With all cards on the shelf (sandbox, The Red Queen) the map is not wider than in 0.5.0.
-6. Sounds and music were checked for level and clipping, never in a mix by a trained ear.
-7. A full sandbox reaches about 15x instead of 16x.
+2. Never run on a real phone. Speed, heat and vibration on a device are unknown.
+3. A wrong rule that runs is only explained after the loss (see the buyer's list, 8).
+4. Where rivals are strong a few wrong or late programs still win or lose by luck, see above.
+5. Sounds and music were checked for level and clipping, never in a mix by a trained ear.
+6. A full sandbox at 16x reaches 11 to 14x on a busy PC, in 0.6.0 as in 0.7.0.
 
 ## Next
 
