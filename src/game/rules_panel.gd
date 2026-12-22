@@ -45,8 +45,7 @@ var _count_label: Label
 var _star: StarRow
 var _share: Button
 var _title: Label
-var _tip: Label
-var _last_board: Button
+var _foot: BoardFoot
 var _shown_rows: int = RuleSet.MAX_RULES
 var _drag_origin: CardTile
 ## Slot a held card was lifted from with a click, null when it comes from the tray.
@@ -55,12 +54,9 @@ var _lifted: CardTile
 
 func _ready() -> void:
 	name = "RulesPanel"
-	var style: StyleBoxFlat = get_theme_stylebox(&"panel").duplicate()
-	style.set_content_margin_all(12.0)
-	style.bg_color = Color("22160e")
-	style.set_corner_radius_all(20)
-	style.shadow_size = 14
+	var style: StyleBoxFlat = Materials.box(Materials.WOOD, Materials.WOOD.darkened(0.35), 20, 10.0)
 	add_theme_stylebox_override(&"panel", style)
+	Materials.dress(self, Materials.Kind.WOOD)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)
 	add_child(column)
@@ -74,25 +70,14 @@ func _ready() -> void:
 		column.add_child(row)
 		_rows.append(row)
 		_slots.append_array(row.tiles)
-	var foot: Control = Control.new()
-	foot.custom_minimum_size = Vector2(0.0, 68.0)
-	column.add_child(foot)
-	_tip = Label.new()
-	_tip.theme_type_variation = &"DimLabel"
-	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tip.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_tip.add_theme_constant_override(&"line_spacing", -2)
-	_tip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_tip.offset_left = 8.0
-	foot.add_child(_tip)
-	_last_board = Button.new()
-	_last_board.name = "LastBoard"
-	_last_board.text = "RULES_LAST"
-	_last_board.theme_type_variation = &"SmallButton"
-	_last_board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_last_board.pressed.connect(last_board_pressed.emit)
-	foot.add_child(_last_board)
+	# A phone keeps its height for the rules: the line of help lies in the drawer.
+	_foot = BoardFoot.new(52.0 if PhonePage.active() else 64.0)
+	if PhonePage.active():
+		shelf.top.add_child(_foot)
+		shelf.top.move_child(_foot, 0)
+	else:
+		column.add_child(_foot)
+	_foot.last_board.pressed.connect(last_board_pressed.emit)
 	if rules != null and def != null:
 		setup(rules, def)
 
@@ -143,8 +128,10 @@ func refresh() -> void:
 	for tile: CardTile in shelf.tiles.values():
 		tile.lifted = tile.card == held_card and _lifted == null and _drag_origin == null
 		tile.queue_redraw()
-	_last_board.visible = has_last_board and rules.card_count() == 0 and held_card == Cards.NONE
-	_tip.visible = not _last_board.visible
+	_foot.last_board.visible = (
+		has_last_board and rules.card_count() == 0 and held_card == Cards.NONE
+	)
+	_foot.tip.visible = not _foot.last_board.visible
 	var always: int = rules.first_always(caste_shown)
 	for row: RuleRow in _rows:
 		row.visible = row.rule < _shown_rows
@@ -402,6 +389,8 @@ func _on_tile_activated(tile: CardTile) -> void:
 	elif tile.card != Cards.NONE:
 		Audio.play_ui(&"ui_error")
 		tile.wobble()
+	else:
+		shelf.set_open(true)
 
 
 ## A full board still lets a card replace another one.
@@ -449,16 +438,11 @@ func _on_row_pointed(rule: int) -> void:
 func _on_tile_hovered(tile: CardTile) -> void:
 	_show_tip(tile.card)
 	if tile.has_focus() and not tile.in_tray:
-		shelf.show_kind(RuleSet.slot_kind(tile.slot))
-	if tile.has_focus() and not tile.in_tray:
 		_on_row_pointed(tile.rule)
 
 
 func _show_tip(card: int) -> void:
-	if card == Cards.NONE:
-		_tip.text = tr("RULES_HELP")
-	else:
-		_tip.text = "%s: %s" % [tr(Cards.name_key(card)), tr(Cards.tip_key(card))]
+	_foot.show_card(card, def)
 
 
 func _notification(what: int) -> void:

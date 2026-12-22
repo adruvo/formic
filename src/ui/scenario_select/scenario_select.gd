@@ -1,56 +1,47 @@
 extends Control
-## The colony map: one page for each chapter with its scenarios along a trail, one for the
-## sandbox, and the hatchery. Shoulder buttons, page keys, a swipe or the row of chapters at
-## the bottom turn the pages.
+## The colony map: the nest cut open, a chamber for each chapter and one for the sandbox, all
+## of it on one screen. A plate tells about the scenario in focus. Shoulder buttons and page
+## keys jump from chamber to chamber.
 
-const SLIDE_SECONDS: float = 0.34
-const SWIPE: float = 130.0
+const MARGIN: float = 30.0
 
-var _content: MarginContainer
-var _stage: Control
+var _content: Control
+var _nest: NestMap
+var _plate: ScenarioPlate
+var _header: Control
 var _jelly: Label
-var _number: Label
-var _title: Label
-var _pages: Array[ChapterPage] = []
-var _tabs: Array[Button] = []
+var _stars: Label
 var _tiles: Array[ScenarioTile] = []
 var _sandbox: ScenarioTile
-var _page: int = 0
-var _sliding: Tween
-var _back_picture: TextureRect
-var _old_picture: TextureRect
-var _swiped: float = 0.0
-var _swipe_done: bool = false
+## The tile a finger has chosen: the first tap shows it, the second one starts it.
+var _chosen: ScenarioTile
 
 
 func _ready() -> void:
-	_old_picture = _picture()
-	_back_picture = _picture()
-	Parts.dim(self, 0.58).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var safe: Control = Control.new()
-	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(safe)
-	SafeArea.keep(safe)
-	var fit: FitBox = FitBox.new()
-	safe.add_child(fit)
-	_content = MarginContainer.new()
+	_content = Control.new()
 	_content.name = "Content"
-	for side: String in ["left", "right"]:
-		_content.add_theme_constant_override("margin_" + side, 44)
-	_content.add_theme_constant_override(&"margin_top", 24)
-	_content.add_theme_constant_override(&"margin_bottom", 20)
-	fit.add_child(_content)
-	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	_content.add_child(column)
-	column.add_child(_build_header())
-	_stage = Control.new()
-	_stage.name = "Stage"
-	_stage.custom_minimum_size = Vector2(1500.0, 720.0)
-	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(_stage)
-	column.add_child(_build_footer())
+	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_content)
+	_nest = NestMap.new()
+	_content.add_child(_nest)
+	var safe: Control = Control.new()
+	safe.name = "Safe"
+	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.add_child(safe)
+	SafeArea.keep(safe)
+	_header = _build_header()
+	safe.add_child(_header)
+	_header.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_header.offset_left = MARGIN
+	_header.offset_right = -MARGIN
+	_header.offset_top = 14.0
+	_plate = ScenarioPlate.new()
+	_plate.play_pressed.connect(func() -> void: _start(_plate.shown))
+	_content.add_child(_plate)
+	resized.connect(_place_plate)
 	_fill()
+	_place_plate()
 	Audio.set_ambience(0.7, 0.1, 0.0)
 	Audio.music.play(MusicBook.MENU)
 	Juice.fade_in(_content, 0.25)
@@ -78,19 +69,9 @@ func _input(event: InputEvent) -> void:
 		turn = 1
 	elif event.is_action_pressed(&"ui_page_up"):
 		turn = -1
-	elif event is InputEventScreenTouch:
-		_swiped = 0.0
-		if event.is_pressed():
-			_swipe_done = false
-	elif event is InputEventScreenDrag:
-		var drag: InputEventScreenDrag = event
-		_swiped += drag.relative.x
-		if absf(_swiped) > SWIPE and not _swipe_done:
-			_swipe_done = true
-			turn = -1 if _swiped > 0.0 else 1
 	if turn != 0:
 		get_viewport().set_input_as_handled()
-		show_page(_page + turn, true)
+		show_page(page() + turn)
 
 
 func tile(index: int) -> ScenarioTile:
@@ -101,8 +82,12 @@ func sandbox_tile() -> ScenarioTile:
 	return _sandbox
 
 
+## The chamber of the scenario on the plate.
 func page() -> int:
-	return _page
+	var shown: ScenarioTile = _plate.shown
+	if shown == null or shown.def.is_sandbox:
+		return Scenarios.CHAPTERS
+	return shown.def.chapter
 
 
 func open_hatchery() -> void:
@@ -111,163 +96,100 @@ func open_hatchery() -> void:
 	UiOverlay.open(_content, hatchery, self)
 
 
-## Turns to a page: chapters first, the sandbox last.
-func show_page(index: int, take_focus: bool = false) -> void:
-	var next: int = clampi(index, 0, _pages.size() - 1)
-	if next == _page and _pages[next].visible:
-		_mark_tabs()
-		return
-	var forward: float = 1.0 if next > _page else -1.0
-	var old: ChapterPage = _pages[_page]
-	var fresh: ChapterPage = _pages[next]
-	_page = next
-	_mark_tabs()
-	_show_title()
-	_show_picture()
-	if _sliding != null:
-		_sliding.kill()
-	for other: ChapterPage in _pages:
-		other.visible = other == fresh or other == old
-		other.position.x = 0.0
-		other.modulate.a = 1.0
-	fresh.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
-	old.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
-	Audio.play_ui(&"page", 0.06)
-	if Juice.reduced_motion:
-		old.visible = false
-	else:
-		var width: float = _stage.size.x + 120.0
-		fresh.position.x = width * forward
-		_sliding = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC)
-		_sliding.set_ease(Tween.EASE_OUT)
-		_sliding.tween_property(fresh, "position:x", 0.0, SLIDE_SECONDS)
-		_sliding.tween_property(old, "position:x", -width * forward, SLIDE_SECONDS)
-		_sliding.tween_property(old, "modulate:a", 0.0, SLIDE_SECONDS)
-		_sliding.chain().tween_callback(old.hide)
-	if take_focus:
-		_focus_page(forward < 0.0)
+## Looks at a chamber: chapters first, the sandbox last. The focus goes to its first open
+## scenario; a chamber that is not dug yet is only shown on the plate.
+func show_page(index: int) -> void:
+	var next: int = clampi(index, 0, Scenarios.CHAPTERS)
+	var group: Array = _nest.groups[next]
+	for one: ScenarioTile in group:
+		if not one.disabled:
+			Audio.play_ui(&"page", 0.06)
+			UiOverlay.focus(one)
+			_plate.show_tile(one)
+			return
+	var first: ScenarioTile = group[0]
+	_plate.show_tile(first)
 
 
 func _is_blocked() -> bool:
 	return _content.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED
 
 
-func _picture() -> TextureRect:
-	var made: TextureRect = TextureRect.new()
-	made.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	made.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	made.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(made)
-	return made
-
-
 func _build_header() -> Control:
 	var header: HBoxContainer = HBoxContainer.new()
-	var words: VBoxContainer = VBoxContainer.new()
-	words.add_theme_constant_override(&"separation", 0)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(words)
-	_number = Parts.label(words, &"SectionLabel", "")
-	_number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_title = Parts.label(words, &"HeaderLabel", "")
-	_title.clip_text = true
-	_jelly = Parts.label(header, &"AccentLabel", "")
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_constant_override(&"separation", 14)
+	var back: Button = Parts.button(header, "COMMON_BACK", false)
+	back.name = "Back"
+	back.pressed.connect(_on_back)
+	var star_sign: PanelContainer = Materials.make_sign("StarSign")
+	star_sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(star_sign)
+	_stars = Parts.label(star_sign, &"HudLabel", "")
+	_stars.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var space: Control = Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(space)
+	var jelly_sign: PanelContainer = Materials.make_sign("JellySign")
+	jelly_sign.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(jelly_sign)
+	_jelly = Parts.label(jelly_sign, &"HudLabel", "")
 	_jelly.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	var hatchery: Button = Parts.button(header, "MAP_HATCHERY", false)
 	hatchery.name = "HatcheryButton"
 	hatchery.pressed.connect(open_hatchery)
-	var back: Button = Parts.button(header, "COMMON_BACK", false)
-	back.name = "Back"
-	back.pressed.connect(_on_back)
 	return header
 
 
-func _build_footer() -> Control:
-	var footer: HBoxContainer = HBoxContainer.new()
-	footer.add_theme_constant_override(&"separation", 10)
-	var hints: HintBar = HintBar.new()
-	hints.set_hints([&"ui_accept", &"ui_cancel"], ["HINT_SELECT", "HINT_BACK"])
-	var left: Control = Control.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.clip_contents = true
-	left.add_child(hints)
-	hints.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	footer.add_child(left)
-	var group: ButtonGroup = ButtonGroup.new()
-	for index: int in Scenarios.CHAPTERS + 1:
-		var tab: Button = Button.new()
-		tab.name = "Chapter%d" % index
-		tab.toggle_mode = true
-		tab.button_group = group
-		tab.theme_type_variation = &"SmallButton"
-		tab.custom_minimum_size = Vector2(92.0, 68.0)
-		tab.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		tab.text = str(index + 1) if index < Scenarios.CHAPTERS else ""
-		tab.pressed.connect(show_page.bind(index))
-		footer.add_child(tab)
-		_tabs.append(tab)
-	_tabs[-1].draw.connect(_draw_sandbox_tab)
-	_tabs[-1].tooltip_text = "MAP_SANDBOX"
-	var right: Control = Control.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(right)
-	return footer
+## The plate lies between the sandbox and the last chapter.
+func _place_plate() -> void:
+	var height: float = 176.0
+	_plate.size = Vector2(size.x * 0.45, height)
+	_plate.position = Vector2(size.x * 0.195, size.y - height - 20.0)
 
 
-## The sandbox has a sign instead of a number: an ant.
-func _draw_sandbox_tab() -> void:
-	var tab: Button = _tabs[-1]
-	var ink: Color = Palette.ACCENT_TEXT if tab.button_pressed else Palette.TEXT
-	CardArt.ant(tab, tab.size * 0.5, 22.0, ink)
+func _show_numbers() -> void:
+	var data: Dictionary = Save.data
+	var ids: PackedStringArray = Scenarios.ids()
+	_jelly.text = tr("HATCHERY_JELLY").format({"amount": ColonyProgress.jelly(data)})
+	var values: Dictionary = {
+		"stars": ColonyProgress.total_stars(data), "max": ids.size() * ScenarioScore.MAX_STARS
+	}
+	_stars.text = tr("MENU_STARS").format(values)
 
 
 func _fill() -> void:
-	for old: ChapterPage in _pages:
-		old.queue_free()
-	_pages.clear()
 	_tiles.clear()
+	_show_numbers()
 	var data: Dictionary = Save.data
 	var ids: PackedStringArray = Scenarios.ids()
-	_jelly.text = tr("HATCHERY_JELLY").format({"amount": ColonyProgress.jelly(data)}) + "   "
+	var groups: Array = []
+	var open: int = 0
 	for chapter: int in Scenarios.CHAPTERS:
-		var made: ChapterPage = ChapterPage.new()
-		_stage.add_child(made)
-		_pages.append(made)
+		var group: Array[ScenarioTile] = []
 		for def: ScenarioDef in Scenarios.of_chapter(chapter):
 			var one: ScenarioTile = _make_tile(def, ids)
-			made.add_tile(one)
-			made.open_tiles += int(not one.locked)
+			group.append(one)
 			_tiles.append(one)
-	var last: ChapterPage = ChapterPage.new()
-	_stage.add_child(last)
-	_pages.append(last)
+			if not one.locked:
+				open = chapter + 1
+		groups.append(group)
 	_sandbox = _make_sandbox()
-	last.add_tile(_sandbox)
-	for index: int in _pages.size():
-		_pages[index].visible = false
-		_pages[index].focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
-		_link_edges(_pages[index])
+	groups.append([_sandbox])
+	_nest.open_chapters = open
+	_nest.fill(groups, not _sandbox.locked)
 	var newest: int = mini(ColonyProgress.next_index(data, ids), ids.size() - 1)
 	if Platform.entitlements.is_demo():
 		newest = mini(newest, _last_demo_index())
 	var played: ScenarioDef = Scenarios.by_id(GameSession.scenario_id)
-	_page = _tiles[newest].def.chapter
-	# Coming back from a scenario that was already won shows its own chapter.
+	# Coming back from a scenario that was already won shows that scenario again.
 	var target: ScenarioTile = _tiles[newest]
 	if played != null and not played.is_sandbox and played.index < newest - 1:
 		if played.id == ColonyProgress.last_played(data):
-			_page = played.chapter
 			target = _tiles[played.index]
-	_pages[_page].visible = true
-	_pages[_page].focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
-	_mark_tabs()
-	_show_title()
-	_show_picture()
+	_plate.show_tile(target)
 	UiOverlay.focus(target)
-	var shown: Array[Control] = []
-	shown.assign(_pages[_page].tiles)
-	Parts.cascade(shown, 0.06)
 
 
 func _make_tile(def: ScenarioDef, ids: PackedStringArray) -> ScenarioTile:
@@ -283,7 +205,9 @@ func _make_tile(def: ScenarioDef, ids: PackedStringArray) -> ScenarioTile:
 		made.locked = false
 		made.pressed.connect(SceneRouter.go_to_demo_end)
 	else:
-		made.pressed.connect(_play.bind(def.id))
+		made.pressed.connect(_on_tile.bind(made))
+	for looked: Signal in [made.focus_entered, made.mouse_entered]:
+		looked.connect(_plate.show_tile.bind(made))
 	return made
 
 
@@ -299,7 +223,9 @@ func _make_sandbox() -> ScenarioTile:
 		made.caption = "MAP_SANDBOX_FULL"
 		made.pressed.connect(SceneRouter.go_to_demo_end)
 	else:
-		made.pressed.connect(_play.bind(Scenarios.SANDBOX_ID))
+		made.pressed.connect(_on_tile.bind(made))
+	for looked: Signal in [made.focus_entered, made.mouse_entered]:
+		looked.connect(_plate.show_tile.bind(made))
 	return made
 
 
@@ -311,84 +237,24 @@ func _last_demo_index() -> int:
 	return last
 
 
-## Left of the first and right of the last tile lies the next page.
-func _link_edges(made: ChapterPage) -> void:
-	if made.tiles.size() == 1:
-		made.tiles[0].gui_input.connect(_on_edge.bind(&"ui_left", -1, made.tiles[0]))
+## A mouse or a key starts the scenario at once, a finger looks at it first.
+func _on_tile(tile_pressed: ScenarioTile) -> void:
+	if InputHints.device == InputGlyphs.Device.TOUCH and _chosen != tile_pressed:
+		_chosen = tile_pressed
+		_plate.show_tile(tile_pressed)
+		Audio.play_ui(&"ui_hover")
 		return
-	made.tiles[0].gui_input.connect(_on_edge.bind(&"ui_left", -1, made.tiles[0]))
-	made.tiles[-1].gui_input.connect(_on_edge.bind(&"ui_right", 1, made.tiles[-1]))
+	_start(tile_pressed)
 
 
-func _on_edge(event: InputEvent, action: StringName, turn: int, from: ScenarioTile) -> void:
-	if event.is_action_pressed(action):
-		from.accept_event()
-		show_page(_page + turn, true)
-
-
-## Focus goes to the near side of the page: the first tile, or the last one coming back.
-func _focus_page(from_right: bool) -> void:
-	var list: Array[ScenarioTile] = _pages[_page].tiles.duplicate()
-	if from_right:
-		list.reverse()
-	for one: ScenarioTile in list:
-		if not one.disabled:
-			UiOverlay.focus(one)
-			return
-	UiOverlay.focus(_tabs[_page])
-
-
-func _mark_tabs() -> void:
-	for index: int in _tabs.size():
-		_tabs[index].set_pressed_no_signal(index == _page)
-		var open: bool = index >= _pages.size() or index == Scenarios.CHAPTERS
-		if not open:
-			open = _pages[index].open_tiles > 0
-		_tabs[index].modulate.a = 1.0 if open else 0.55
-
-
-func _show_title() -> void:
-	if _page == Scenarios.CHAPTERS:
-		_number.text = ""
-		_title.text = "MAP_SANDBOX"
-		return
-	_title.text = Scenarios.chapter_key(_page)
-	var earned: int = 0
-	for one: ScenarioTile in _pages[_page].tiles:
-		earned += one.stars
-	var most: int = _pages[_page].tiles.size() * ScenarioScore.MAX_STARS
-	var values: Dictionary = {"stars": earned, "max": most}
-	_number.text = (
-		"%s     %s"
-		% [tr("CHAPTER_NUMBER").format({"number": _page + 1}), tr("MENU_STARS").format(values)]
-	)
-
-
-## The ground of the chapter lies behind its page.
-func _show_picture() -> void:
-	_old_picture.texture = _back_picture.texture
-	_back_picture.texture = _soft(ScenarioTile.picture_of(_pages[_page].tiles[0].def))
-	if _old_picture.texture == null or Juice.reduced_motion:
-		return
-	_back_picture.modulate.a = 0.0
-	create_tween().tween_property(_back_picture, "modulate:a", 1.0, SLIDE_SECONDS)
-
-
-## Only the colors of a picture: nothing on it competes with the tiles.
-static func _soft(picture: Texture2D) -> Texture2D:
-	var image: Image = picture.get_image()
-	if image.is_compressed():
-		image.decompress()
-	image.resize(16, 10, Image.INTERPOLATE_TRILINEAR)
-	image.resize(256, 160, Image.INTERPOLATE_CUBIC)
-	return ImageTexture.create_from_image(image)
-
-
-func _play(id: String) -> void:
-	if _swipe_done:
+func _start(tile_pressed: ScenarioTile) -> void:
+	if tile_pressed == null or tile_pressed.locked:
 		return
 	Audio.play_ui(&"ui_confirm")
-	GameSession.select(id)
+	if Platform.entitlements.is_demo() and not Scenarios.in_demo(tile_pressed.def):
+		SceneRouter.go_to_demo_end()
+		return
+	GameSession.select(tile_pressed.def.id)
 	SceneRouter.go_to_game()
 
 
@@ -399,4 +265,5 @@ func _on_back() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
-		_show_title()
+		_show_numbers()
+		_plate.show_tile(_plate.shown)

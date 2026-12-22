@@ -142,6 +142,7 @@ func _section(title: String) -> void:
 
 func _row(title: String, control: Control) -> void:
 	var panel: PanelContainer = PanelContainer.new()
+	Materials.dress(panel, Materials.Kind.WOOD)
 	panel.theme_type_variation = &"RowPanel"
 	var box: HBoxContainer = HBoxContainer.new()
 	# A finger needs about 9 mm: on phones the rows are taller and the controls fill them.

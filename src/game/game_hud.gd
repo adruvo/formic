@@ -1,8 +1,8 @@
 class_name GameHud
 extends VBoxContainer
-## The left side of the game screen: numbers on top and the map. Also makes the note with the
-## goal and the speed buttons, which the game puts beside the board. Shows state, decides
-## nothing.
+## The left side of the game screen: the map, as large as it can be, with the numbers on small
+## wooden signs over its rim. Also makes the leaf with the goal and the speed buttons, which
+## the game puts beside the board, or over the map on a phone. Shows state, decides nothing.
 
 signal speed_chosen(index: int)
 signal restart_pressed
@@ -10,9 +10,13 @@ signal pause_pressed
 signal hint_pressed
 
 const SPEED_LABELS: PackedStringArray = ["II", "1x", "4x", "16x"]
+## Room between the signs and the edge of the map.
+const SIGN_GAP: float = 12.0
 ## Below this share of the chosen speed the real speed is shown.
 const SLOW_BELOW: float = 0.9
 
+## Holds the map and everything that hangs over it.
+var stage: Control
 var world: WorldView
 var controls: WorldControls
 ## What the scenario asks for, with the hint button.
@@ -20,6 +24,8 @@ var goal: Control
 var speed_bar: Control
 
 var _title: Label
+var _bar: HBoxContainer
+var _drawer_button: Button
 var _food_label: Label
 var _food_bar: ProgressBar
 var _time_label: Label
@@ -38,49 +44,57 @@ func _init() -> void:
 
 
 func build(def: ScenarioDef, speeds: PackedInt32Array) -> void:
-	add_child(_build_top_bar())
+	stage = Control.new()
+	stage.name = "Stage"
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage.custom_minimum_size = Vector2(900.0, 480.0)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stage)
 	world = WorldView.new()
 	world.name = "World"
 	world.auto_refresh = false
-	world.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(world)
+	world.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage.add_child(world)
 	controls = WorldControls.new()
 	controls.view = world
 	world.add_child(controls)
-	_status_chip = PanelContainer.new()
-	_status_chip.name = "Status"
-	_status_chip.theme_type_variation = &"RowPanel"
-	var back: StyleBoxFlat = StyleBoxFlat.new()
-	back.bg_color = Color(Palette.BACKGROUND_DEEP, 0.72)
-	back.set_corner_radius_all(14)
-	back.set_content_margin_all(8.0)
-	back.content_margin_left = 20.0
-	back.content_margin_right = 20.0
-	_status_chip.add_theme_stylebox_override(&"panel", back)
-	_status_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	world.add_child(_status_chip)
-	world.resized.connect(_place_status)
+	_bar = _build_top_bar()
+	stage.add_child(_bar)
+	_status_chip = Materials.make_sign("Status")
+	stage.add_child(_status_chip)
+	world.resized.connect(_place_signs)
 	_status = _value_label(_status_chip)
 	goal = _build_strip()
 	speed_bar = _build_bottom_bar(def, speeds)
 	_title.text = def.title_key
-	_fit_title()
 
 
-## A long title beside the numbers gets smaller letters instead of losing its end.
-func _fit_title() -> void:
-	var font: Font = _title.get_theme_font(&"font")
-	var font_size: int = get_theme_font_size(&"font_size", &"SubHeaderLabel")
-	while font_size > 24:
-		var width: float = (
-			font.get_string_size(tr(_title.text), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		)
-		if width <= _title.size.x:
-			break
-		font_size -= 1
-	# Changing the size lays the label out again and comes back here.
-	if font_size != _title.get_theme_font_size(&"font_size"):
-		_title.add_theme_font_size_override(&"font_size", font_size)
+## On a phone the leaf with the goal lies over the map and the shelf is a drawer over its
+## lower edge, so the board has the whole height and big rows.
+func build_phone(shelf: CardShelf) -> void:
+	stage.add_child(goal)
+	stage.add_child(shelf)
+	shelf.is_drawer = true
+	_drawer_button = _small_button(stage, "Drawer", "GAME_CARDS")
+	_drawer_button.custom_minimum_size = Vector2(190.0, 84.0)
+	_drawer_button.pressed.connect(shelf.set_open.bind(true))
+	_drawer_button.visible = false
+	shelf.opened_changed.connect(func(open: bool) -> void: _drawer_button.visible = not open)
+	stage.resized.connect(_place_phone.bind(shelf))
+	# The leaf is as tall as its words, which are known only after the text was laid out.
+	goal.minimum_size_changed.connect(_fit_goal, CONNECT_DEFERRED)
+
+
+func _fit_goal() -> void:
+	goal.size = Vector2(minf(stage.size.x * 0.62, 900.0), 0.0)
+	_status_chip.position = goal.position + Vector2(goal.size.x + 10.0, 0.0)
+
+
+func _place_phone(shelf: CardShelf) -> void:
+	_fit_goal.call_deferred()
+	goal.position = Vector2(SIGN_GAP + 6.0, _bar.position.y + _bar.size.y + 8.0)
+	_drawer_button.position = Vector2(18.0, stage.size.y - _drawer_button.size.y - 18.0)
+	shelf.place()
 
 
 func food_label() -> Label:
@@ -128,12 +142,16 @@ func update_numbers(sim: ColonySim) -> void:
 		_time_label.text = clock(now)
 	_ants_label.text = str(sim.colony_size())
 	var parts: PackedStringArray = PackedStringArray()
+	if def.goal_hold:
+		parts.append(tr("HUD_HOLD"))
 	if def.max_deaths > 0:
 		parts.append(tr("HUD_LOSSES").format({"count": sim.deaths, "limit": def.max_deaths}))
 	if def.goal_kills > 0:
 		parts.append(tr("HUD_KILLS").format({"count": sim.kills, "goal": def.goal_kills}))
 	if def.goal_hill:
 		parts.append(tr("HUD_HILLS").format({"count": sim.enemies.hills_left()}))
+	if sim.spoiled > 0:
+		parts.append(tr("HUD_SPOILED").format({"count": sim.spoiled}))
 	if sim.bridged > 0:
 		parts.append(tr("HUD_BRIDGED").format({"count": sim.bridged}))
 	var frosty: bool = def.frost_period > 0
@@ -150,8 +168,12 @@ func update_numbers(sim: ColonySim) -> void:
 	_status_chip.reset_size()
 
 
-func _place_status() -> void:
-	_status_chip.position = world.window_rect().position + Vector2(16.0, 14.0)
+## The signs hang over the rim of the map, which can be smaller than the stage.
+func _place_signs() -> void:
+	var area: Rect2 = world.window_rect()
+	_bar.position = area.position + Vector2(SIGN_GAP, SIGN_GAP)
+	_bar.size = Vector2(area.size.x - SIGN_GAP * 2.0, _bar.get_combined_minimum_size().y)
+	_status_chip.position = _bar.position + Vector2(0.0, _bar.size.y + 8.0)
 
 
 ## Seconds as minutes and seconds.
@@ -160,23 +182,28 @@ static func clock(total: int) -> String:
 	return "%d:%02d" % [total / 60, total % 60]
 
 
-func _build_top_bar() -> Control:
+func _build_top_bar() -> HBoxContainer:
 	var bar: HBoxContainer = HBoxContainer.new()
-	bar.add_theme_constant_override(&"separation", 12)
+	bar.name = "Signs"
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_constant_override(&"separation", 8)
+	var name_sign: PanelContainer = Materials.make_sign("TitleSign")
+	bar.add_child(name_sign)
 	_title = Label.new()
-	_title.theme_type_variation = &"SubHeaderLabel"
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.clip_text = true
-	_title.resized.connect(_fit_title)
-	bar.add_child(_title)
+	_title.theme_type_variation = &"HudLabel"
+	name_sign.add_child(_title)
+	var space: Control = Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(space)
 	var food_chip: HBoxContainer = _chip(bar, "HUD_FOOD")
 	_food_label = _value_label(food_chip)
 	_food_bar = ProgressBar.new()
-	_food_bar.custom_minimum_size = Vector2(100.0, 18.0)
+	_food_bar.custom_minimum_size = Vector2(90.0, 18.0)
 	_food_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_food_bar.show_percentage = false
 	var back: StyleBoxFlat = StyleBoxFlat.new()
-	back.bg_color = Palette.BACKGROUND_DEEP
+	back.bg_color = Color(0.0, 0.0, 0.0, 0.5)
 	back.set_corner_radius_all(9)
 	var fill: StyleBoxFlat = StyleBoxFlat.new()
 	fill.bg_color = Palette.ACCENT
@@ -191,8 +218,7 @@ func _build_top_bar() -> Control:
 
 
 func _chip(bar: Control, caption_key: String) -> HBoxContainer:
-	var chip: PanelContainer = PanelContainer.new()
-	chip.theme_type_variation = &"RowPanel"
+	var chip: PanelContainer = Materials.make_sign(caption_key)
 	var box: HBoxContainer = HBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 10)
 	chip.add_child(box)
@@ -225,14 +251,14 @@ func _small_button(parent: Control, node_name: String, text: String) -> Button:
 func _build_strip() -> Control:
 	var note: PanelContainer = PanelContainer.new()
 	note.name = "Goal"
-	var paper: StyleBoxFlat = StyleBoxFlat.new()
-	paper.bg_color = Color("2f2415")
-	paper.border_color = Palette.ACCENT
-	paper.border_width_left = 7
-	paper.set_corner_radius_all(14)
-	paper.set_content_margin_all(12.0)
-	paper.content_margin_left = 20.0
-	note.add_theme_stylebox_override(&"panel", paper)
+	var leaf: StyleBoxFlat = Materials.box(Materials.LEAF, Materials.LEAF_EDGE, 14, 10.0)
+	# The shape of a leaf: two round corners and two pointed ones.
+	leaf.corner_radius_top_right = 46
+	leaf.corner_radius_bottom_left = 46
+	leaf.content_margin_left = 26.0
+	leaf.content_margin_right = 26.0
+	note.add_theme_stylebox_override(&"panel", leaf)
+	Materials.dress(note, Materials.Kind.LEAF)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 14)
 	note.add_child(row)
@@ -242,7 +268,7 @@ func _build_strip() -> Control:
 	_strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_strip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_strip.custom_minimum_size = Vector2(0.0, 108.0)
+	_strip.custom_minimum_size = Vector2(0.0, 76.0 if PhonePage.active() else 104.0)
 	_strip.add_theme_constant_override(&"line_spacing", -1)
 	row.add_child(_strip)
 	_hint_button = _small_button(row, "HintButton", "GAME_HINT")

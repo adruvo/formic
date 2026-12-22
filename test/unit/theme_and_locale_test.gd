@@ -171,3 +171,13 @@ func test_translations_are_loaded_for_both_languages() -> void:
 	TranslationServer.set_locale("sk")
 	assert_str(tr("MENU_PLAY")).is_equal("Hrať")
 	TranslationServer.set_locale(before)
+
+
+func test_every_material_can_dress_a_panel() -> void:
+	for kind: int in Materials.Kind.values():
+		var panel: Panel = auto_free(Panel.new())
+		Materials.dress(panel, kind)
+		assert_object(panel.get_theme_stylebox(&"panel")).is_not_null()
+	var box: StyleBoxFlat = Materials.box(Color.RED, Color.BLUE, 7, 3.0)
+	assert_int(box.corner_radius_top_left).is_equal(7)
+	assert_float(box.content_margin_left).is_equal(3.0)

@@ -1,74 +1,74 @@
 class_name CardShelf
 extends PanelContainer
-## The shelf under the map with one card of every kind the scenario offers. When they do not
-## fit on two rows it has two pages, WHEN and DO, and opens the one that fits the slot the
-## player looks at.
+## The shelf under the map with one card of every kind the scenario offers, always in the same
+## two groups: WHEN above, DO and TRAIL below. All of them are in sight; when there are many
+## the cards get smaller. On a phone the shelf is a drawer over the lower edge of the map: it
+## opens when a card is needed and goes away when the map is touched.
 
-const ROWS: int = 2
-const GAP: int = 8
-const PAD: float = 14.0
-const PAGE_WIDTH: float = 124.0
-const PAGE_KEYS: PackedStringArray = ["RULES_WHEN", "RULES_DO"]
+signal opened_changed(open: bool)
+
+const GAP: int = 6
+const PAD: float = 10.0
+const LABEL_WIDTH: float = 74.0
+## Sizes the cards may have, the biggest that needs the fewest rows wins.
+const ZOOMS: PackedFloat32Array = [1.0, 0.92, 0.84, 0.78]
+const GROUP_KEYS: PackedStringArray = ["RULES_WHEN", "RULES_DO"]
+const SLIDE_SECONDS: float = 0.2
 
 var tiles: Dictionary[int, CardTile] = {}
-var page: int = 0
+## On a phone the board puts its line of help here.
+var top: VBoxContainer
+var is_drawer: bool = false
+var is_open: bool = true
 
-var _flow: HFlowContainer
-var _tabs: VBoxContainer
-var _tab_buttons: Array[Button] = []
-var _paged: bool = false
+var _groups: Array[HFlowContainer] = []
+var _signs: Array[Label] = []
+var _most: float = 1.0
+var _fitted_for: float = 0.0
+var _slide: Tween
 
 
 func _init() -> void:
 	name = "Shelf"
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 14)
-	add_child(row)
-	_tabs = VBoxContainer.new()
-	_tabs.add_theme_constant_override(&"separation", GAP)
-	_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(_tabs)
-	var group: ButtonGroup = ButtonGroup.new()
-	for index: int in PAGE_KEYS.size():
-		var tab: Button = Button.new()
-		tab.name = "Page%d" % index
-		tab.theme_type_variation = &"SmallButton"
-		tab.toggle_mode = true
-		tab.button_group = group
-		tab.text = PAGE_KEYS[index]
-		tab.custom_minimum_size = Vector2(PAGE_WIDTH, 0.0)
-		tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tab.pressed.connect(show_page.bind(index))
-		_tabs.add_child(tab)
-		_tab_buttons.append(tab)
-	_flow = HFlowContainer.new()
-	_flow.alignment = FlowContainer.ALIGNMENT_CENTER
-	_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_flow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_flow.add_theme_constant_override(&"h_separation", GAP)
-	_flow.add_theme_constant_override(&"v_separation", GAP)
-	row.add_child(_flow)
+	top = VBoxContainer.new()
+	top.add_theme_constant_override(&"separation", GAP)
+	add_child(top)
+	for index: int in GROUP_KEYS.size():
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 10)
+		top.add_child(row)
+		var label: Label = Label.new()
+		label.theme_type_variation = &"SectionLabel"
+		label.text = GROUP_KEYS[index]
+		label.custom_minimum_size = Vector2(LABEL_WIDTH, 0.0)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var tint: Color = Palette.card_condition() if index == 0 else Palette.card_action()
+		label.add_theme_color_override(&"font_color", tint)
+		row.add_child(label)
+		_signs.append(label)
+		var flow: HFlowContainer = HFlowContainer.new()
+		flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		flow.add_theme_constant_override(&"h_separation", GAP)
+		flow.add_theme_constant_override(&"v_separation", GAP)
+		row.add_child(flow)
+		_groups.append(flow)
 	resized.connect(_fit)
 
 
 func _ready() -> void:
-	var board: StyleBoxFlat = StyleBoxFlat.new()
-	board.bg_color = Color("2c1c12")
-	board.border_color = Color("4d3524")
-	board.border_width_top = 5
-	board.set_corner_radius_all(18)
-	board.set_content_margin_all(PAD)
-	board.content_margin_top = PAD + 2.0
-	board.shadow_color = Color(0.0, 0.0, 0.0, 0.4)
-	board.shadow_size = 10
+	var board: StyleBoxFlat = Materials.box(Materials.SOIL, Materials.SOIL.darkened(0.4), 16, PAD)
+	board.content_margin_top = PAD + 8.0
 	add_theme_stylebox_override(&"panel", board)
+	Materials.dress(self, Materials.Kind.SOIL)
 
 
 ## One tile for each card, in the order WHEN, DO, TRAIL.
 func fill(cards: Array[int], make_tile: Callable, fresh: Array[int]) -> void:
-	for child: Node in _flow.get_children():
-		_flow.remove_child(child)
-		child.queue_free()
+	for flow: HFlowContainer in _groups:
+		for child: Node in flow.get_children():
+			flow.remove_child(child)
+			child.queue_free()
 	tiles.clear()
 	var sorted: Array[int] = cards.duplicate()
 	sorted.sort()
@@ -78,38 +78,72 @@ func fill(cards: Array[int], make_tile: Callable, fresh: Array[int]) -> void:
 		tile.card = card
 		tile.fresh = fresh.has(card)
 		tile.name = "Tray%d" % card
-		_flow.add_child(tile)
+		_groups[_group_of(card)].add_child(tile)
 		tiles[card] = tile
+	for index: int in _groups.size():
+		(_groups[index].get_parent() as Control).visible = _groups[index].get_child_count() > 0
+	_fitted_for = 0.0
 	_fit()
 
 
-func set_zoom(zoom: float) -> void:
-	for tile: CardTile in tiles.values():
-		tile.set_zoom(zoom)
+## most: the biggest size the cards may have.
+func set_zoom(most: float) -> void:
+	_most = most
+	_fitted_for = 0.0
+	_fit()
 
 
-## Opens the page with cards for a slot of this kind.
-func show_kind(kind: Cards.Kind) -> void:
-	show_page(0 if kind == Cards.Kind.CONDITION else 1)
+func set_open(open: bool) -> void:
+	if not is_drawer or open == is_open:
+		return
+	is_open = open
+	place(true)
+	opened_changed.emit(open)
 
 
-func show_page(index: int) -> void:
-	page = clampi(index, 0, PAGE_KEYS.size() - 1)
-	for at: int in _tab_buttons.size():
-		_tab_buttons[at].set_pressed_no_signal(at == page)
-	for card: int in tiles:
-		tiles[card].visible = not _paged or _page_of(card) == page
+## Puts the drawer at the lower edge of its parent, or just below it when it is closed.
+func place(glide: bool = false) -> void:
+	if not is_drawer or not is_inside_tree():
+		return
+	var room: Vector2 = get_parent_area_size()
+	var width: float = room.x - 24.0
+	size = Vector2(width, get_combined_minimum_size().y)
+	var goal: Vector2 = Vector2(12.0, room.y - (size.y + 8.0 if is_open else -12.0))
+	if _slide != null:
+		_slide.kill()
+	visible = true
+	if not glide or Juice.reduced_motion:
+		position = goal
+		visible = is_open
+		return
+	_slide = create_tween()
+	_slide.tween_property(self, "position", goal, SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC)
+	if not is_open:
+		_slide.tween_callback(hide)
 
 
-static func _page_of(card: int) -> int:
+static func _group_of(card: int) -> int:
 	return 0 if Cards.kind(card) == Cards.Kind.CONDITION else 1
 
 
-## Two pages only when two rows are not enough.
+## The biggest cards for which the groups need the fewest rows.
 func _fit() -> void:
-	var tile: Vector2 = CardPainter.tile_size()
-	var room: float = size.x - PAD * 2.0
-	var in_row: int = maxi(int((room + float(GAP)) / (tile.x + float(GAP))), 1)
-	_paged = tiles.size() > in_row * ROWS and room > 400.0
-	_tabs.visible = _paged
-	show_page(page)
+	if tiles.is_empty() or size.x < 200.0 or absf(size.x - _fitted_for) < 1.0:
+		return
+	_fitted_for = size.x
+	var room: float = size.x - PAD * 2.0 - LABEL_WIDTH - 10.0
+	var best: float = ZOOMS[0]
+	var fewest: int = 99
+	for zoom: float in ZOOMS:
+		var rows: int = 0
+		for flow: HFlowContainer in _groups:
+			var width: float = CardPainter.tile_size().x * zoom * _most + float(GAP)
+			var in_row: int = maxi(floori((room + float(GAP)) / width), 1)
+			rows += ceili(float(flow.get_child_count()) / float(in_row))
+		if rows < fewest:
+			fewest = rows
+			best = zoom
+	for tile: CardTile in tiles.values():
+		tile.set_zoom(best * _most)
+	if is_drawer:
+		place.call_deferred()

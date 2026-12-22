@@ -135,7 +135,7 @@ func test_a_finger_drags_a_card_into_a_rule() -> void:
 
 func test_a_loss_names_the_next_step_beside_the_board() -> void:
 	var runner: GdUnitSceneRunner = await _start("homeward")
-	var sim: ColonySim = runner.scene().get("sim")
+	var sim: ColonySim = runner.scene().call("resting_sim")
 	while sim.outcome == ColonySim.Outcome.RUNNING:
 		sim.step()
 	await runner.simulate_frames(6)
@@ -223,16 +223,31 @@ func test_an_empty_board_offers_the_last_one() -> void:
 	)
 
 
-func test_a_long_shelf_turns_to_the_cards_a_slot_takes() -> void:
+func test_a_long_shelf_shows_every_card_at_once() -> void:
 	var runner: GdUnitSceneRunner = await _start("sandbox")
 	var panel: RulesPanel = _panel(runner)
 	assert_int(panel.shelf.tiles.size()).is_equal(Cards.all_ids().size())
-	assert_int(panel.shelf.page).is_equal(0)
-	assert_bool(panel.tray_tile(Cards.C_CARRYING).is_visible_in_tree()).is_true()
-	assert_bool(panel.tray_tile(Cards.A_DIG).is_visible_in_tree()).is_false()
-	panel.slot_tile(0, ACTION).grab_focus()
-	assert_int(panel.shelf.page).is_equal(1)
-	assert_bool(panel.tray_tile(Cards.A_DIG).is_visible_in_tree()).is_true()
+	await runner.simulate_frames(3)
+	var room: Rect2 = panel.shelf.get_global_rect().grow(1.0)
+	for card: int in Cards.all_ids():
+		assert_bool(panel.tray_tile(card).is_visible_in_tree()).is_true()
+		assert_bool(room.encloses(panel.tray_tile(card).get_global_rect())).is_true()
+	# Conditions stand above what to do.
+	var when: float = panel.tray_tile(Cards.C_CARRYING).global_position.y
+	assert_float(when).is_less(panel.tray_tile(Cards.A_DIG).global_position.y)
+
+
+func test_a_phone_keeps_the_cards_in_a_drawer() -> void:
+	Mobile.pretend_phone(true)
+	var runner: GdUnitSceneRunner = await _start("pits")
+	var panel: RulesPanel = _panel(runner)
+	await runner.simulate_frames(3)
+	panel.shelf.set_open(false)
+	assert_bool(panel.shelf.is_open).is_false()
+	assert_bool((runner.find_child("Drawer") as Button).visible).is_true()
+	panel.slot_tile(5, ACTION).activated.emit(panel.slot_tile(5, ACTION))
+	assert_bool(panel.shelf.is_open).is_true()
+	Mobile.pretend_phone(false)
 
 
 func test_everything_fits_the_screen_at_every_interface_size() -> void:

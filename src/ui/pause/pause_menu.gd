@@ -23,6 +23,7 @@ func _ready() -> void:
 	add_child(dim)
 	_content = PhonePage.frame(self)
 	_panel = PanelContainer.new()
+	Materials.dress(_panel, Materials.Kind.WOOD)
 	_panel.custom_minimum_size = Vector2(620.0, 0.0)
 	_content.add_child(_panel)
 	var column: VBoxContainer = VBoxContainer.new()

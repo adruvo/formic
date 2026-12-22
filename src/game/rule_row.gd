@@ -8,12 +8,12 @@ extends PanelContainer
 signal pointed(rule: int)
 
 const GAP: int = 6
-const NUMBER_WIDTH: float = 46.0
-const ARROW_WIDTH: float = 28.0
-const METER_WIDTH: float = 68.0
+const NUMBER_WIDTH: float = 44.0
+const ARROW_WIDTH: float = 26.0
+const METER_WIDTH: float = 58.0
 const PAD_LEFT: float = 6.0
 const REDRAW_SECONDS: float = 0.033
-const PLANK: Color = Color("3b281b")
+const PLANK: Color = Materials.PLANK
 
 var rule: int = 0
 var panel: RulesPanel
@@ -279,7 +279,7 @@ func _draw_meter() -> void:
 		return
 	if tiles[RuleSet.SLOT_ACTION].card == Cards.NONE:
 		return
-	var ink: Color = Palette.TEXT if _ants > 0 else Color(Palette.TEXT_DIM, 0.6)
+	var ink: Color = Palette.TEXT if _ants > 0 else Color(Palette.TEXT, 0.55)
 	CardArt.ant(_meter, middle + Vector2(1.0, -25.0), 14.0, Color(ink, 0.8))
 	_meter_text(str(_ants), middle.y + 13.0, 28, ink)
 	var area: Rect2 = Rect2(Vector2(6.0, middle.y + 24.0), Vector2(_meter.size.x - 12.0, 8.0))
@@ -290,6 +290,9 @@ func _draw_meter() -> void:
 
 func _meter_text(text: String, baseline: float, font_size: int, color: Color) -> void:
 	var font: Font = get_theme_font(&"font", &"KeycapLabel")
+	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+	# A long word gets smaller instead of losing its last letter.
+	font_size = mini(font_size, floori(float(font_size) * _meter.size.x / maxf(wide, 1.0)))
 	_meter.draw_string(
 		font,
 		Vector2(0.0, baseline),

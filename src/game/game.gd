@@ -6,6 +6,8 @@ const SPEEDS: PackedInt32Array = [0, 1, 4, 16]
 const HUD_EVERY_SECONDS: float = 0.12
 const ACTIVITY_EVERY_SECONDS: float = 0.4
 const PICK_REACH: float = 3.0
+## Real seconds between the win and its board of stars: the colony celebrates first.
+const VICTORY_SECONDS: float = 1.1
 
 var def: ScenarioDef
 var rules: RuleSet
@@ -20,6 +22,9 @@ var _asked_ticks: int = 0
 var _was_running: bool = false
 var _trail_heard: bool = false
 var _finished: bool = false
+var _finale: Tween
+## The board of stars while the colony still celebrates.
+var _waiting: ResultOverlay
 var _leaving: bool = false
 var _pause_menu: PauseMenu
 var _share: ShareDialog
@@ -57,6 +62,8 @@ func _ready() -> void:
 	var first: CardTile = _panel.tray_tile(def.cards[0]) if not def.cards.is_empty() else null
 	if first != null:
 		UiOverlay.focus(first)
+	# On a phone a finished board needs no cards, so the map is free.
+	_panel.shelf.set_open(_guide.has_next_step() or rules.card_count() == 0)
 	Juice.fade_in(_content, 0.3)
 
 
@@ -101,6 +108,7 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	_runner.finish()
+	_drop_finale()
 
 
 ## Game keys are read before the focused control, because Space and Tab would otherwise
@@ -108,7 +116,7 @@ func _exit_tree() -> void:
 func _input(event: InputEvent) -> void:
 	# Anything the player does may read or change the sim and its rules.
 	_runner.finish()
-	if _pause_menu != null or _share != null or _result != null or _leaving:
+	if _is_busy():
 		return
 	var used: bool = true
 	if event.is_action_pressed(&"run_stop"):
@@ -130,7 +138,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _pause_menu != null or _share != null or _result != null:
+	if _is_busy():
 		return
 	if event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
@@ -141,6 +149,18 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		if is_node_ready() and not DevTools.is_automated():
 			open_pause.call_deferred()
+
+
+## A dialog is open, or the scenario has just ended.
+func _is_busy() -> bool:
+	var dialog: bool = _pause_menu != null or _share != null or _result != null
+	return dialog or _leaving or _finished
+
+
+## The colony while no thread works on it, for tests and tools.
+func resting_sim() -> ColonySim:
+	_runner.finish()
+	return sim
 
 
 func panel() -> RulesPanel:
@@ -172,7 +192,9 @@ func restart() -> void:
 	_trail_heard = false
 	sim = ColonySim.new(def, rules)
 	_finished = false
+	_drop_finale()
 	_accumulator = 0.0
+	_feedback.reset(sim)
 	_world.set_sim(sim)
 	_update_hud()
 	Audio.play_ui(&"ui_confirm")
@@ -181,8 +203,7 @@ func restart() -> void:
 
 
 func open_pause() -> void:
-	var busy: bool = _pause_menu != null or _share != null or _result != null or _leaving
-	if busy or SceneRouter.is_transitioning:
+	if _is_busy() or SceneRouter.is_transitioning:
 		return
 	_halt()
 	Events.pause_changed.emit(true)
@@ -194,7 +215,7 @@ func open_pause() -> void:
 
 ## Copy or load a colony code. The board changes only when a valid code is loaded.
 func open_share() -> void:
-	if _pause_menu != null or _share != null or _result != null or _leaving:
+	if _is_busy():
 		return
 	_halt()
 	_share = ShareDialog.new()
@@ -308,6 +329,7 @@ func _on_caste_changed(_caste: int) -> void:
 func _on_ant_picked(at: Vector2) -> void:
 	var found: int = sim.nearest_ant(at.x, at.y, PICK_REACH)
 	_world.selected = found
+	_panel.shelf.set_open(false)
 	if found < 0:
 		return
 	Audio.play_ui(&"ui_hover")
@@ -371,30 +393,50 @@ func _finish() -> void:
 	Save.save_game()
 	Audio.play_sfx(&"hatch" if won else &"lose")
 	_feedback.shake.add_trauma(0.35)
-	_halt()
-	_result = ResultOverlay.new()
-	_result.def = def
-	_result.won = won
-	_result.stars = stars
-	_result.seconds = seconds
-	_result.cards = cards
-	_result.losses = losses
-	_result.leaf = leaf
-	_result.best_before = before
-	_result.jelly_gain = gain
-	_result.lose_reason = sim.lose_reason
+	var made: ResultOverlay = ResultOverlay.new()
+	made.def = def
+	made.won = won
+	made.stars = stars
+	made.seconds = seconds
+	made.cards = cards
+	made.losses = losses
+	made.leaf = leaf
+	made.best_before = before
+	made.jelly_gain = gain
+	made.lose_reason = sim.lose_reason
 	if not won:
-		_result.diagnosis = _diagnosis()
-		_result.next_step = _guide.text() if _guide.has_next_step() else ""
-		_result.beside = _panel
-		_result.above = _panel.shelf
-	_result.has_next = true
-	_result.retry_requested.connect(_on_result_retry)
-	_result.map_requested.connect(_on_result_leave.bind(false))
-	_result.next_requested.connect(_on_result_leave.bind(true))
+		made.diagnosis = _diagnosis()
+		made.next_step = _guide.text() if _guide.has_next_step() else ""
+		made.beside = _panel
+		made.above = _panel.shelf
+	made.has_next = true
+	made.retry_requested.connect(_on_result_retry)
+	made.map_requested.connect(_on_result_leave.bind(false))
+	made.next_requested.connect(_on_result_leave.bind(true))
+	if not won:
+		_open_result(made)
+		return
+	_report_win(cards)
+	_feedback.victory(sim)
+	_waiting = made
+	_finale = create_tween()
+	_finale.tween_interval(VICTORY_SECONDS * (0.4 if Juice.reduced_motion else 1.0))
+	_finale.tween_callback(_open_result.bind(made))
+
+
+func _drop_finale() -> void:
+	if _finale != null:
+		_finale.kill()
+	if _waiting != null:
+		_waiting.free()
+	_waiting = null
+
+
+func _open_result(made: ResultOverlay) -> void:
+	_waiting = null
+	_halt()
+	_result = made
 	UiOverlay.open(_content, _result, self)
-	if won:
-		_report_win(cards)
 
 
 ## Stats and the fewest cards leaderboard. Never written to Valve's shared test app.
@@ -431,10 +473,7 @@ func _on_result_leave(to_next: bool) -> void:
 
 
 func _build() -> void:
-	var background: ColorRect = ColorRect.new()
-	background.color = Palette.BACKGROUND
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var background: SoilBackdrop = SoilBackdrop.new()
 	add_child(background)
 	_content = MarginContainer.new()
 	_content.name = "Content"
@@ -445,10 +484,10 @@ func _build() -> void:
 	var fit: FitBox = FitBox.new()
 	safe.add_child(fit)
 	for side: String in ["left", "top", "right", "bottom"]:
-		_content.add_theme_constant_override("margin_" + side, 14)
+		_content.add_theme_constant_override("margin_" + side, 10)
 	fit.add_child(_content)
 	var split: HBoxContainer = HBoxContainer.new()
-	split.add_theme_constant_override(&"separation", 14)
+	split.add_theme_constant_override(&"separation", 10)
 	_content.add_child(split)
 	_hud = GameHud.new()
 	split.add_child(_hud)
@@ -464,11 +503,14 @@ func _build() -> void:
 	side_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	side_column.add_theme_constant_override(&"separation", 10)
 	split.add_child(side_column)
-	side_column.add_child(_hud.goal)
 	_panel = RulesPanel.new()
+	if PhonePage.active():
+		_hud.build_phone(_panel.shelf)
+	else:
+		side_column.add_child(_hud.goal)
+		_hud.add_child(_panel.shelf)
 	side_column.add_child(_panel)
 	side_column.add_child(_hud.speed_bar)
-	_hud.add_child(_panel.shelf)
 	var hand: HintHand = HintHand.new()
 	hand.name = "HintHand"
 	add_child(hand)
@@ -480,3 +522,4 @@ func _build() -> void:
 	_panel.air = air
 	_guide = HintGuide.new(def, _panel, _hud, hand)
 	_feedback = ColonyFeedback.new(_world, _hud.food_label())
+	_feedback.reset(sim)

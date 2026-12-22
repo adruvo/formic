@@ -86,6 +86,7 @@ func show() -> void:
 	if level == HintLadder.Level.SLOT:
 		_hand.point(target, target, Cards.NONE)
 		return
+	_panel.shelf.set_open(true)
 	_hand.point(_panel.tray_tile(ladder.card), target, ladder.card)
 	_panel.hint_card = ladder.card
 	_panel.hint_slot = Vector2i(ladder.rule, ladder.slot)

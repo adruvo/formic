@@ -3,8 +3,8 @@ extends RefCounted
 ## Draws a card and an empty slot: a thick tile of pale wood with a colored band per kind, a
 ## big picture and its name. Shared by the board, the shelf, flying cards and dialogs.
 
-const TILE: Vector2 = Vector2(122.0, 94.0)
-const PHONE_TILE: Vector2 = Vector2(170.0, 108.0)
+const TILE: Vector2 = Vector2(114.0, 92.0)
+const PHONE_TILE: Vector2 = Vector2(168.0, 122.0)
 ## Width of the trail column: a drop with its letter needs no name.
 const MARKER_SHARE: float = 0.66
 const LABEL_SIZE: float = 26.0

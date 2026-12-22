@@ -54,6 +54,7 @@ func _ready() -> void:
 	resized.connect(_make_room)
 	_make_room()
 	_panel = PanelContainer.new()
+	Materials.dress(_panel, Materials.Kind.WOOD)
 	_panel.custom_minimum_size = Vector2(820.0, 0.0)
 	_center.add_child(_panel)
 	var column: VBoxContainer = VBoxContainer.new()

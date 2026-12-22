@@ -64,10 +64,16 @@ func _start(id: String) -> GdUnitSceneRunner:
 
 
 func _finish(runner: GdUnitSceneRunner) -> ResultOverlay:
-	var sim: ColonySim = runner.scene().get("sim")
+	var sim: ColonySim = runner.scene().call("resting_sim")
 	while sim.outcome == ColonySim.Outcome.RUNNING:
 		sim.step()
 	await runner.simulate_frames(3)
+	# A won colony celebrates for a moment before the stars come.
+	if sim.outcome == ColonySim.Outcome.WON:
+		assert_object(runner.scene().call("result")).is_null()
+		for frame: int in 600:
+			if runner.scene().call("result") == null:
+				await get_tree().process_frame
 	var result: ResultOverlay = runner.scene().call("result")
 	return result
 
@@ -117,7 +123,7 @@ func test_doing_nothing_loses_and_again_restarts() -> void:
 	await runner.simulate_frames(3)
 	assert_object(runner.scene().call("result")).is_null()
 	assert_bool(get_tree().paused).is_false()
-	var sim: ColonySim = runner.scene().get("sim")
+	var sim: ColonySim = runner.scene().call("resting_sim")
 	assert_int(sim.outcome).is_equal(ColonySim.Outcome.RUNNING)
 	assert_float(sim.seconds()).is_less(5.0)
 
@@ -151,7 +157,7 @@ func test_speed_keys_and_restart() -> void:
 	await _key(runner, KEY_E)
 	assert_int(game.call("speed")).is_equal(16)
 	await runner.simulate_frames(20)
-	var sim: ColonySim = game.get("sim")
+	var sim: ColonySim = game.call("resting_sim")
 	assert_int(sim.tick).is_greater(20)
 	await _key(runner, KEY_Q)
 	assert_int(game.call("speed")).is_equal(4)
@@ -163,7 +169,7 @@ func test_speed_keys_and_restart() -> void:
 	await _key(runner, KEY_SPACE)
 	assert_int(game.call("speed")).is_equal(4)
 	await _key(runner, KEY_R)
-	var fresh: ColonySim = game.get("sim")
+	var fresh: ColonySim = game.call("resting_sim")
 	assert_int(fresh.tick).is_less(tick)
 	var speed_button: Button = runner.find_child("Speed16")
 	speed_button.pressed.emit()
@@ -238,7 +244,7 @@ func test_clicking_the_world_selects_an_ant_and_lights_its_rule() -> void:
 	var runner: GdUnitSceneRunner = await _start("highway")
 	await runner.simulate_frames(30)
 	var view: WorldView = runner.scene().call("world")
-	var sim: ColonySim = runner.scene().get("sim")
+	var sim: ColonySim = runner.scene().call("resting_sim")
 	# Nobody is inspected until the player picks an ant.
 	assert_int(view.selected).is_equal(-1)
 	var target: int = sim.count - 1
@@ -352,6 +358,30 @@ func test_colony_map_locks_and_hatchery_sells() -> void:
 	await runner.simulate_frames(3)
 	assert_object(runner.find_child("Hatchery", true, false)).is_null()
 	assert_object(get_viewport().gui_get_focus_owner()).is_not_null()
+
+
+func test_the_plate_of_the_map_describes_the_chosen_chamber() -> void:
+	ColonyProgress.record_win(Save.data, "crumbs", 3, 9, 20)
+	var runner: GdUnitSceneRunner = scene_runner(MAP)
+	await runner.simulate_frames(3)
+	assert_int(runner.scene().find_children("*", "ScenarioPlate", true, false).size()).is_equal(1)
+	var nests: Array[Node] = runner.scene().find_children("*", "NestMap", true, false)
+	assert_int(nests.size()).is_equal(1)
+	var nest: NestMap = nests[0]
+	var area: Rect2 = Rect2(Vector2.ZERO, nest.size)
+	for chamber: int in Scenarios.CHAPTERS:
+		assert_bool(area.has_point(nest.chamber_center(chamber))).is_true()
+	var play: Button = runner.find_child("PlayScenario", true, false)
+	assert_bool(play.is_visible_in_tree()).is_true()
+
+
+func test_a_ribbon_names_a_moment_and_leaves() -> void:
+	var ribbon: MomentRibbon = auto_free(MomentRibbon.new())
+	add_child(ribbon)
+	ribbon.say(ColonyMoments.FIRST_FOOD, Rect2(0.0, 0.0, 900.0, 600.0))
+	assert_bool(ribbon.visible).is_true()
+	ribbon.clear()
+	assert_bool(ribbon.visible).is_false()
 
 
 func test_demo_end_offers_the_store_only_when_there_is_a_page() -> void:
