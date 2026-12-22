@@ -88,6 +88,12 @@ static func facts_of(condition_a: int, condition_b: int) -> int:
 	return facts
 
 
+## Card "1 in 4": every few seconds it is another quarter of the ants. The loop has this line
+## written out.
+static func in_the_mood(index: int, tick: int) -> bool:
+	return ((index * 7919 + ((tick >> 8) + index) * 104729) & 1023) < 256
+
+
 ## Reads the cards when they changed since the last tick.
 func prepare(rules: RuleSet) -> void:
 	if rules.version == _version:
