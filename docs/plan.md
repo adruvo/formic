@@ -89,16 +89,17 @@ is about four to six hours; the stars, leaves and lean boards come on top.
 ## Measured (development machine: desktop, RTX 3070 Ti, 16 CPU threads, Windows 11)
 
 2000 ants in the sandbox, 1920x1080, editor build, vsync off, other work running on the machine
-(`tools\look.cmd 1920x1080 bench`). Both versions were measured one after the other.
+(`tools\look.cmd 1920x1080 bench`). Three runs of each version in turns.
 
 | What | 0.2.1 mean / p95 | 0.5.0 mean / p95 |
 |------|------------------|------------------|
-| Whole map, 1x | 3.7 / 5.8 ms | 2.5 / 3.8 ms |
-| Zoomed in, 1x | 3.9 / 9.6 ms | 3.2 / 6.0 ms |
-| Whole map, 4x | 8.3 / 11.6 ms | 6.9 / 8.6 ms |
+| Whole map, 1x | 3.6 to 4.4 / 5.3 to 6.3 ms | 2.5 to 5.7 / 3.8 to 11.4 ms |
+| Zoomed in, 1x | 3.9 to 4.4 / 6.4 to 9.6 ms | 2.3 to 3.6 / 3.6 to 6.8 ms |
+| Whole map, 4x | 7.5 to 8.3 / 10.0 to 11.6 ms | 6.0 to 6.9 / 7.1 to 9.3 ms |
 | Simulation tick, headless | 1.0 ms | 1.1 ms |
 
-The numbers move by a third with the load of the machine. At 16x the sandbox really runs at 15.2x
+The spread comes from the load of the machine: on the whole map both versions are about equal
+(mean of the three runs 3.9 and 3.8 ms), zoomed in and at 4x the new one is faster. At 16x the sandbox really runs at 15.2x
 to 15.5x. "Simple effects" makes no difference that can be measured here, where the processor is the
 limit; it is meant for weak graphics chips and was not measured on one.
 
