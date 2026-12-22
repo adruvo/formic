@@ -9,6 +9,8 @@ reports/*
 !out/.gdignore
 !build/.gdignore
 !reports/.gdignore
+# The Gradle project Godot generates for Android exports
+/android/
 # OS / editors
 .DS_Store
 Thumbs.db

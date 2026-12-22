@@ -199,7 +199,7 @@ In: `Entitlements.Model.FREE_WITH_UNLOCK` is chosen on mobile (`OS.has_feature("
 `is_full_game()` asks the `IapBackend` for `GameConfig.FULL_UNLOCK_PRODUCT`,
 `purchase_full_game()` starts the purchase, `restore_purchases()` exists in the interface.
 
-Not in: an Android export preset and a Play Billing adapter. To add them:
+An Android debug preset exists (`docs/mobile.md`). Not in: a release preset and a Play Billing adapter. To add them:
 
 1. Install the Android build template and add an Android preset (package name, signing).
 2. Add the official Godot Google Play Billing plugin for Godot 4.
