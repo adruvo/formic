@@ -69,7 +69,7 @@ func test_the_first_boards_show_only_what_they_need() -> void:
 	assert_bool(_row(runner, 3).visible).is_true()
 	assert_bool(_row(runner, 4).visible).is_false()
 	assert_bool(panel.slot_tile(0, RuleSet.SLOT_MARKER).visible).is_false()
-	assert_bool(panel.up_button(1).visible).is_false()
+	assert_bool(panel.up_button(1).disabled).is_true()
 	assert_bool((runner.find_child("Share") as Button).visible).is_false()
 	runner = await _start("alarm")
 	panel = _panel(runner)
@@ -146,6 +146,11 @@ func test_a_loss_names_the_next_step_beside_the_board() -> void:
 	var dialog: Control = result.first_button().get_parent().get_parent()
 	var board: Rect2 = _panel(runner).get_global_rect()
 	assert_bool(dialog.get_global_rect().intersects(board)).is_false()
+	# The shelf stays free as well: the missing card can be dragged over at once.
+	(
+		assert_bool(dialog.get_global_rect().intersects(_panel(runner).shelf.get_global_rect()))
+		. is_false()
+	)
 
 
 func test_a_win_names_the_next_goal() -> void:
@@ -186,3 +191,59 @@ func test_spotlight_waits_for_the_first_ant() -> void:
 	light.hovered(W, -1)
 	light.advance(1.0)
 	assert_int(light.rule).is_equal(-1)
+
+
+func test_a_rule_dragged_by_its_number_changes_the_order() -> void:
+	var runner: GdUnitSceneRunner = await _start("storm")
+	var panel: RulesPanel = _panel(runner)
+	panel.place_card(W, 0, ACTION, Cards.A_WANDER)
+	panel.place_card(W, 1, ACTION, Cards.A_GRAB)
+	panel.place_card(W, 2, ACTION, Cards.A_DROP)
+	var data: Variant = _row(runner, 2).grip(Vector2(10.0, 20.0))
+	assert_bool(_row(runner, 0)._can_drop_data(Vector2.ZERO, data)).is_true()
+	_row(runner, 0)._drop_data(Vector2.ZERO, data)
+	assert_int(panel.rules.card_at(W, 0, ACTION)).is_equal(Cards.A_DROP)
+	assert_int(panel.rules.card_at(W, 1, ACTION)).is_equal(Cards.A_WANDER)
+	assert_int(panel.rules.card_at(W, 2, ACTION)).is_equal(Cards.A_GRAB)
+	assert_bool(panel.can_move_rule(0, 9)).is_false()
+	assert_bool(panel.can_move_rule(1, 1)).is_false()
+
+
+func test_an_empty_board_offers_the_last_one() -> void:
+	ColonyProgress.save_rules(Save.data, "island", Scenarios.by_id("crumbs").solved_rules())
+	ColonyProgress.save_rules(Save.data, "bridge", Scenarios.by_id("road").solved_rules())
+	var runner: GdUnitSceneRunner = await _start("storm")
+	var button: Button = runner.find_child("LastBoard")
+	assert_bool(button.visible).is_true()
+	button.pressed.emit()
+	await runner.simulate_frames(2)
+	assert_bool(button.visible).is_false()
+	assert_int(_panel(runner).rules.card_count()).is_equal(
+		Scenarios.by_id("road").solved_rules().card_count()
+	)
+
+
+func test_a_long_shelf_turns_to_the_cards_a_slot_takes() -> void:
+	var runner: GdUnitSceneRunner = await _start("sandbox")
+	var panel: RulesPanel = _panel(runner)
+	assert_int(panel.shelf.tiles.size()).is_equal(Cards.all_ids().size())
+	assert_int(panel.shelf.page).is_equal(0)
+	assert_bool(panel.tray_tile(Cards.C_CARRYING).is_visible_in_tree()).is_true()
+	assert_bool(panel.tray_tile(Cards.A_DIG).is_visible_in_tree()).is_false()
+	panel.slot_tile(0, ACTION).grab_focus()
+	assert_int(panel.shelf.page).is_equal(1)
+	assert_bool(panel.tray_tile(Cards.A_DIG).is_visible_in_tree()).is_true()
+
+
+func test_everything_fits_the_screen_at_every_interface_size() -> void:
+	for zoom: float in [0.8, 1.0, 1.5]:
+		Settings.set_ui_scale(zoom)
+		var runner: GdUnitSceneRunner = await _start("queen")
+		await runner.simulate_frames(3)
+		var screen: Rect2 = Rect2(
+			Vector2.ZERO, runner.scene().get_viewport().get_visible_rect().size
+		)
+		for name_of: String in ["Restart", "HintButton", "Shelf", "Rule5", "Speed0"]:
+			var control: Control = runner.find_child(name_of)
+			assert_bool(screen.grow(1.0).encloses(control.get_global_rect())).is_true()
+	Settings.set_ui_scale(1.0)

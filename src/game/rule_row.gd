@@ -1,18 +1,22 @@
 class_name RuleRow
 extends PanelContainer
-## One rule of the board: its number, the slots, how many ants follow it right now and the
-## button that moves it up. Shows state, the RulesPanel decides.
+## One rule of the board: a plank with its number and the button that moves it up, the slots,
+## and how many ants follow it right now. The more ants, the brighter its number and the faster
+## the sparks from WHEN to DO. Shows state, the RulesPanel decides.
 
 ## The player clicked or tapped the rule beside its cards.
 signal pointed(rule: int)
 
 const GAP: int = 6
-const NUMBER_WIDTH: float = 22.0
-const ARROW_WIDTH: float = 22.0
-const METER_WIDTH: float = 62.0
-const PAD_LEFT: float = 8.0
+const NUMBER_WIDTH: float = 46.0
+const ARROW_WIDTH: float = 28.0
+const METER_WIDTH: float = 68.0
+const PAD_LEFT: float = 6.0
+const REDRAW_SECONDS: float = 0.033
+const PLANK: Color = Color("3b281b")
 
 var rule: int = 0
+var panel: RulesPanel
 var tiles: Array[CardTile] = []
 var up: Button
 
@@ -22,6 +26,14 @@ var _never: bool = false
 var _lit: bool = false
 var _picked: bool = false
 var _meter: Control
+var _badge: Control
+var _arrow: Control
+## Eased share and the way the sparks have gone.
+var _heat: float = 0.0
+var _travel: float = 0.0
+var _redraw_in: float = 0.0
+var _drawn_heat: float = -1.0
+var _movable: bool = false
 var _style: StyleBoxFlat = StyleBoxFlat.new()
 
 
@@ -37,22 +49,23 @@ func _init(index: int, make_tile: Callable) -> void:
 	var box: HBoxContainer = HBoxContainer.new()
 	box.add_theme_constant_override(&"separation", GAP)
 	add_child(box)
-	var number: Label = Label.new()
-	number.theme_type_variation = &"SectionLabel"
-	number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	number.text = str(rule + 1)
-	number.custom_minimum_size = Vector2(NUMBER_WIDTH, 0.0)
-	box.add_child(number)
+	_badge = Control.new()
+	_badge.name = "Grip%d" % rule
+	_badge.custom_minimum_size = Vector2(NUMBER_WIDTH, 0.0)
+	_badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	_badge.draw.connect(_draw_badge)
+	box.add_child(_badge)
 	for slot: int in RuleSet.STRIDE:
 		if slot == RuleSet.SLOT_ACTION:
-			var arrow: Control = Control.new()
-			arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			arrow.custom_minimum_size = Vector2(ARROW_WIDTH, 0.0)
-			arrow.draw.connect(_draw_arrow.bind(arrow))
-			box.add_child(arrow)
+			_arrow = Control.new()
+			_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_arrow.custom_minimum_size = Vector2(ARROW_WIDTH, 0.0)
+			_arrow.draw.connect(_draw_arrow)
+			box.add_child(_arrow)
 		var tile: CardTile = make_tile.call()
 		tile.rule = rule
 		tile.slot = slot
+		tile.narrow = slot == RuleSet.SLOT_MARKER
 		tile.name = "Slot%d_%d" % [rule, slot]
 		box.add_child(tile)
 		tiles.append(tile)
@@ -63,19 +76,82 @@ func _init(index: int, make_tile: Callable) -> void:
 	box.add_child(_meter)
 	up = Button.new()
 	up.name = "Up%d" % rule
-	up.theme_type_variation = &"SmallButton"
-	up.custom_minimum_size = Vector2(48.0, 60.0)
-	up.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	up.flat = true
 	up.focus_mode = Control.FOCUS_NONE
+	# A press on the number can also become a drag of the whole rule.
+	up.mouse_filter = Control.MOUSE_FILTER_PASS
 	up.tooltip_text = "RULES_MOVE_UP"
+	up.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	up.draw.connect(_draw_up)
-	box.add_child(up)
+	_badge.add_child(up)
 	_restyle()
 
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.is_pressed():
 		pointed.emit(rule)
+
+
+func _process(delta: float) -> void:
+	var target: float = 0.0 if _never else sqrt(_share)
+	_heat = lerpf(_heat, target, 1.0 - exp(-delta * 5.0))
+	if _heat < 0.01:
+		return
+	_travel = fmod(_travel + delta * (0.5 + 1.6 * _heat), 1.0)
+	if Juice.reduced_motion:
+		_travel = 0.5
+	# The sparks are small: thirty pictures a second are enough.
+	_redraw_in -= delta
+	if _redraw_in > 0.0:
+		return
+	_redraw_in = REDRAW_SECONDS
+	_arrow.queue_redraw()
+	if absf(_heat - _drawn_heat) > 0.02:
+		_drawn_heat = _heat
+		_badge.queue_redraw()
+
+
+## The number is a grip: the whole rule can be carried to another place.
+func _get_drag_data(at: Vector2) -> Variant:
+	var data: Variant = grip(at)
+	if data == null:
+		return null
+	var holder: Control = Control.new()
+	for index: int in tiles.size():
+		if tiles[index].card == Cards.NONE:
+			continue
+		var tile: Control = CardFlight.hang(tiles[index].card, tiles[index].size)
+		tile.position = tiles[index].position - Vector2(NUMBER_WIDTH, 0.0) + tiles[index].size * 0.5
+		tile.position.y = 0.0
+		holder.add_child(tile)
+	set_drag_preview(holder)
+	Audio.play_ui(&"card_pick", 0.08)
+	return data
+
+
+## What a drag that starts here carries: the rule, or null.
+func grip(at: Vector2) -> Variant:
+	if at.x > PAD_LEFT + NUMBER_WIDTH or panel == null:
+		return null
+	if panel.rules.rule_is_empty(panel.caste_shown, rule):
+		return null
+	if panel.rules.rule_has_lock(panel.caste_shown, rule):
+		return null
+	return {"moved_rule": rule}
+
+
+func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+	if panel == null or not data is Dictionary:
+		return false
+	var info: Dictionary = data
+	var from: int = info.get("moved_rule", -1)
+	return from >= 0 and panel.can_move_rule(from, rule)
+
+
+func _drop_data(_at: Vector2, data: Variant) -> void:
+	var info: Dictionary = data
+	var from: int = info["moved_rule"]
+	panel.move_rule(from, rule)
 
 
 func ants() -> int:
@@ -97,7 +173,8 @@ func is_never() -> bool:
 ## The button keeps its place when it cannot be used, so the rows line up.
 func set_movable(value: bool) -> void:
 	up.disabled = not value
-	up.modulate.a = 1.0 if value else 0.0
+	_movable = value
+	_badge.queue_redraw()
 
 
 ## Ants that follow the rule and their share of the caste.
@@ -120,32 +197,76 @@ func is_marked() -> bool:
 
 
 func _restyle() -> void:
-	_style.bg_color = (
-		Color(Palette.SPOTLIGHT, 0.2) if is_marked() else Color(Palette.SURFACE_RAISED, 0.6)
-	)
-	_style.border_color = Color(Palette.SPOTLIGHT, 0.85)
+	_style.bg_color = PLANK.lerp(Palette.SPOTLIGHT, 0.22) if is_marked() else PLANK
+	_style.border_color = Color(Palette.SPOTLIGHT, 0.85) if _lit else PLANK.lightened(0.14)
 	_style.set_border_width_all(2 if _lit else 0)
+	_style.border_width_top = 2
+	queue_redraw()
 
 
-func _draw_arrow(arrow: Control) -> void:
-	var middle: Vector2 = arrow.size * 0.5
-	var color: Color = Palette.TEXT_DIM
-	arrow.draw_line(middle - Vector2(9.0, 0.0), middle + Vector2(5.0, 0.0), color, 3.0, true)
-	arrow.draw_colored_polygon(
+## Grain of the plank.
+func _draw() -> void:
+	var dark: Color = Color(0.0, 0.0, 0.0, 0.16)
+	for line: int in 4:
+		var y: float = size.y * (0.16 + 0.23 * float(line)) + float((rule * 7 + line * 5) % 9)
+		var from: Vector2 = Vector2(10.0 + float((rule * 53 + line * 31) % 90), y)
+		var bend: float = float((rule + line) % 3) * 3.0 - 3.0
+		draw_line(from, Vector2(size.x - 12.0, y + bend), dark, 2.0, true)
+
+
+## Sparks run from WHEN to DO while ants follow the rule.
+func _draw_arrow() -> void:
+	var middle: Vector2 = _arrow.size * 0.5
+	var color: Color = Palette.TEXT_DIM.lerp(Palette.SPOTLIGHT, _heat)
+	_arrow.draw_line(middle - Vector2(12.0, 0.0), middle + Vector2(5.0, 0.0), color, 4.0, true)
+	_arrow.draw_colored_polygon(
 		PackedVector2Array(
-			[middle + Vector2(11.0, 0.0), middle + Vector2(2.0, -7.0), middle + Vector2(2.0, 7.0)]
+			[middle + Vector2(13.0, 0.0), middle + Vector2(2.0, -9.0), middle + Vector2(2.0, 9.0)]
 		),
 		color
+	)
+	if _heat < 0.05:
+		return
+	for spark: int in 2:
+		var t: float = fmod(_travel + float(spark) * 0.5, 1.0)
+		var glow: Color = Color(Palette.SPOTLIGHT, sin(t * PI) * (0.4 + 0.6 * _heat))
+		_arrow.draw_circle(
+			middle + Vector2(lerpf(-20.0, 20.0, t), 0.0), 3.0 + 3.0 * _heat, glow, true, -1.0, true
+		)
+
+
+## A round lamp with the number. It is lit while ants follow the rule.
+func _draw_badge() -> void:
+	var center: Vector2 = Vector2(_badge.size.x * 0.5, _badge.size.y * (0.62 if _movable else 0.5))
+	var warm: Color = Color("ffc861")
+	if _heat > 0.02:
+		_badge.draw_circle(center, 25.0, Color(warm, 0.22 * _heat), true, -1.0, true)
+	_badge.draw_circle(
+		center + Vector2(0.0, 2.0), 19.0, Color(0.0, 0.0, 0.0, 0.45), true, -1.0, true
+	)
+	var face: Color = Color("5a3f2a").lerp(warm, _heat)
+	_badge.draw_circle(center, 18.0, face, true, -1.0, true)
+	_badge.draw_arc(center, 17.0, PI * 1.05, PI * 1.9, 14, face.lightened(0.35), 2.0, true)
+	var ink: Color = Palette.CARD_INK if _heat > 0.35 else Palette.TEXT
+	var font: Font = get_theme_font(&"font", &"SectionLabel")
+	_badge.draw_string(
+		font,
+		Vector2(0.0, center.y + 10.0),
+		str(rule + 1),
+		HORIZONTAL_ALIGNMENT_CENTER,
+		_badge.size.x,
+		27,
+		ink
 	)
 
 
 func _draw_up() -> void:
-	var middle: Vector2 = up.size * 0.5
+	if not _movable:
+		return
+	var tip: Vector2 = Vector2(up.size.x * 0.5, up.size.y * 0.06 + 4.0)
+	var color: Color = Palette.ACCENT if up.is_hovered() else Palette.TEXT_DIM
 	up.draw_colored_polygon(
-		PackedVector2Array(
-			[middle + Vector2(0.0, -9.0), middle + Vector2(-10.0, 7.0), middle + Vector2(10.0, 7.0)]
-		),
-		Palette.TEXT
+		PackedVector2Array([tip, tip + Vector2(-13.0, 15.0), tip + Vector2(13.0, 15.0)]), color
 	)
 
 
@@ -154,14 +275,14 @@ func _draw_up() -> void:
 func _draw_meter() -> void:
 	var middle: Vector2 = _meter.size * 0.5
 	if _never:
-		_meter_text(tr("RULES_NEVER"), middle.y + 8.0, 22, Palette.negative())
+		_meter_text(tr("RULES_NEVER"), middle.y + 8.0, 24, Palette.negative())
 		return
 	if tiles[RuleSet.SLOT_ACTION].card == Cards.NONE:
 		return
 	var ink: Color = Palette.TEXT if _ants > 0 else Color(Palette.TEXT_DIM, 0.6)
-	CardArt.ant(_meter, middle + Vector2(1.0, -22.0), 13.0, Color(ink, 0.8))
-	_meter_text(str(_ants), middle.y + 12.0, 25, ink)
-	var area: Rect2 = Rect2(Vector2(8.0, middle.y + 20.0), Vector2(_meter.size.x - 16.0, 7.0))
+	CardArt.ant(_meter, middle + Vector2(1.0, -25.0), 14.0, Color(ink, 0.8))
+	_meter_text(str(_ants), middle.y + 13.0, 28, ink)
+	var area: Rect2 = Rect2(Vector2(6.0, middle.y + 24.0), Vector2(_meter.size.x - 12.0, 8.0))
 	_meter.draw_rect(area, Color(Palette.BACKGROUND_DEEP, 0.8))
 	area.size.x *= clampf(_share, 0.0, 1.0)
 	_meter.draw_rect(area, Palette.SPOTLIGHT)

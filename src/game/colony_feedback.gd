@@ -3,12 +3,14 @@ extends RefCounted
 ## Turns what happens in the simulation into sounds, shakes, ambience and music levels.
 
 const DELIVER_QUIET: float = 0.09
+const SOFT_GAP_MSEC: int = 140
 
 var shake: ScreenShake = ScreenShake.new()
 
 var _world: WorldView
 var _food_label: Label
 var _deliver_quiet: float = 0.0
+var _soft_until: Dictionary[StringName, int] = {}
 
 
 func _init(world: WorldView, food_label: Label) -> void:
@@ -29,12 +31,21 @@ func play_events(sim: ColonySim, delta: float) -> void:
 				_deliver(sim)
 			ColonySim.EVENT_ENEMY_DIED:
 				Audio.play_sfx(&"crunch", 0.1)
+				Haptics.play(Haptics.Kind.MEDIUM)
 				shake.add_trauma(0.5)
 				HitStop.trigger(_world.get_tree(), 0.05)
 			ColonySim.EVENT_HATCH:
 				Audio.play_sfx(&"hatch", 0.1)
 			ColonySim.EVENT_ENEMY_ARRIVED, ColonySim.EVENT_STOLEN:
 				Audio.play_sfx(&"alarm", 0.05)
+			ColonySim.EVENT_DUG:
+				_soft(&"dig", 0.16)
+			ColonySim.EVENT_BRIDGE:
+				_soft(&"splash", 0.12)
+			ColonySim.EVENT_ANT_DIED:
+				_soft(&"bite", 0.2)
+			ColonySim.EVENT_FROST:
+				Audio.play_sfx(&"frost", 0.04)
 			ColonySim.EVENT_FLOOD:
 				Audio.play_sfx(&"thunder")
 				shake.add_trauma(0.7)
@@ -61,6 +72,15 @@ func follow(sim: ColonySim, hits: PackedInt32Array) -> void:
 	Audio.music.set_levels(ColonyMood.levels(sim.alive_count, trail_share, goal, danger))
 
 
+## Sounds of single ants: at most one of each kind in a short while, at 16x too.
+func _soft(sound: StringName, variation: float) -> void:
+	var now: int = Time.get_ticks_msec()
+	if now < _soft_until.get(sound, 0):
+		return
+	_soft_until[sound] = now + SOFT_GAP_MSEC
+	Audio.play_sfx(sound, variation)
+
+
 func _deliver(sim: ColonySim) -> void:
 	if _deliver_quiet > 0.0:
 		return
@@ -69,4 +89,5 @@ func _deliver(sim: ColonySim) -> void:
 	var climb: float = sim.food_goal_progress() * 0.5 if sim.def.goal_food > 0 else 0.0
 	Audio.play_sfx(&"deliver", 0.06, 0.9 + climb)
 	_food_label.pivot_offset = _food_label.size * 0.5
+	_food_label.pivot_offset = Vector2(0.0, _food_label.size.y * 0.5)
 	Juice.punch(_food_label, 0.12, 0.12)

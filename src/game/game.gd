@@ -43,7 +43,9 @@ func _ready() -> void:
 	_world.worker_color = Palette.skin(skin)
 	_world.soldier_color = Palette.soldier(skin)
 	_world.set_sim(sim)
+	_panel.has_last_board = _last_board() != null
 	_panel.setup(rules, def)
+	_panel.last_board_pressed.connect(use_last_board)
 	_panel.rules_changed.connect(_on_rules_changed)
 	_panel.caste_changed.connect(_on_caste_changed)
 	_panel.share_pressed.connect(open_share)
@@ -214,6 +216,25 @@ func load_shared(other: RuleSet) -> void:
 	Audio.play_ui(&"card_snap")
 
 
+## The newest board of an earlier scenario, null when there is none.
+func _last_board() -> RuleSet:
+	if def.is_sandbox:
+		return null
+	var list: Array[ScenarioDef] = Scenarios.all()
+	for index: int in range(def.index - 1, -1, -1):
+		if ColonyProgress.has_saved_rules(Save.data, list[index].id):
+			return ColonyProgress.load_rules(Save.data, list[index])
+	return null
+
+
+## Lays out the cards of the scenario before, so an empty board is no typing exercise.
+func use_last_board() -> void:
+	var last: RuleSet = _last_board()
+	if last != null:
+		load_shared(last)
+		_panel.deal()
+
+
 func ask_hint() -> void:
 	_guide.ask()
 
@@ -247,15 +268,20 @@ func _leave(to_next: bool) -> void:
 	ColonyProgress.save_rules(Save.data, def.id, rules)
 	Save.save_game()
 	var next: ScenarioDef = GameSession.next()
+	var demo_over: bool = Platform.entitlements.is_demo()
+	if demo_over and next != null:
+		demo_over = not Scenarios.in_demo(next)
 	if not to_next:
 		SceneRouter.go_to_scenarios()
+	elif demo_over:
+		SceneRouter.go_to_demo_end()
 	elif next != null:
 		GameSession.select(next.id)
 		SceneRouter.go_to_game()
-	elif Platform.entitlements.is_demo():
-		SceneRouter.go_to_demo_end()
 	else:
-		SceneRouter.go_to_scenarios()
+		ColonyProgress.set_finished(Save.data)
+		Save.save_game()
+		SceneRouter.go_to_ending()
 
 
 func _set_speed(index: int) -> void:
@@ -298,7 +324,10 @@ func _follow_selected() -> void:
 		index = -1
 	var rule: int = sim.rule_of[index] if index >= 0 else ColonySim.NO_RULE
 	var caste: int = sim.caste[index] if index >= 0 else 0
-	_panel.set_running_rule(caste, rule if rule < RuleSet.MAX_RULES else -1)
+	var active: int = rule if rule < RuleSet.MAX_RULES else -1
+	_panel.set_running_rule(caste, active)
+	var action: int = rules.card_at(caste, active, RuleSet.SLOT_ACTION) if active >= 0 else -1
+	_world.show_thought(index, active, action)
 
 
 func _update_hud() -> void:
@@ -325,13 +354,20 @@ func _finish() -> void:
 	var won: bool = sim.outcome == ColonySim.Outcome.WON
 	var seconds: int = int(sim.seconds())
 	var cards: int = rules.card_count()
+	var losses: int = sim.losses()
+	var leaf: bool = ScenarioScore.leaf(def, won, losses)
+	var before: Array[int] = [
+		ColonyProgress.best_time(Save.data, def.id),
+		ColonyProgress.best_cards(Save.data, def.id),
+		ColonyProgress.best_losses(Save.data, def.id),
+	]
 	var stars: int = ScenarioScore.stars(def, won, float(seconds), cards)
 	var gain: int = 0
 	if not won:
 		_guide.count_loss()
 	ColonyProgress.save_rules(Save.data, def.id, rules)
 	if won:
-		gain = ColonyProgress.record_win(Save.data, def.id, stars, cards, seconds)
+		gain = ColonyProgress.record_win(Save.data, def.id, stars, cards, seconds, losses, leaf)
 	Save.save_game()
 	Audio.play_sfx(&"hatch" if won else &"lose")
 	_feedback.shake.add_trauma(0.35)
@@ -342,14 +378,17 @@ func _finish() -> void:
 	_result.stars = stars
 	_result.seconds = seconds
 	_result.cards = cards
-	_result.deaths = sim.deaths
+	_result.losses = losses
+	_result.leaf = leaf
+	_result.best_before = before
 	_result.jelly_gain = gain
 	_result.lose_reason = sim.lose_reason
 	if not won:
 		_result.diagnosis = _diagnosis()
 		_result.next_step = _guide.text() if _guide.has_next_step() else ""
 		_result.beside = _panel
-	_result.has_next = GameSession.next() != null or Platform.entitlements.is_demo()
+		_result.above = _panel.shelf
+	_result.has_next = true
 	_result.retry_requested.connect(_on_result_retry)
 	_result.map_requested.connect(_on_result_leave.bind(false))
 	_result.next_requested.connect(_on_result_leave.bind(true))
@@ -399,12 +438,17 @@ func _build() -> void:
 	add_child(background)
 	_content = MarginContainer.new()
 	_content.name = "Content"
-	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var safe: Control = Control.new()
+	safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(safe)
+	SafeArea.keep(safe)
+	var fit: FitBox = FitBox.new()
+	safe.add_child(fit)
 	for side: String in ["left", "top", "right", "bottom"]:
-		_content.add_theme_constant_override("margin_" + side, 18)
-	add_child(_content)
+		_content.add_theme_constant_override("margin_" + side, 14)
+	fit.add_child(_content)
 	var split: HBoxContainer = HBoxContainer.new()
-	split.add_theme_constant_override(&"separation", 16)
+	split.add_theme_constant_override(&"separation", 14)
 	_content.add_child(split)
 	_hud = GameHud.new()
 	split.add_child(_hud)
@@ -415,11 +459,24 @@ func _build() -> void:
 	_hud.hint_pressed.connect(ask_hint)
 	_world = _hud.world
 	_hud.controls.picked.connect(_on_ant_picked)
+	var side_column: VBoxContainer = VBoxContainer.new()
+	side_column.name = "Side"
+	side_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	side_column.add_theme_constant_override(&"separation", 10)
+	split.add_child(side_column)
+	side_column.add_child(_hud.goal)
 	_panel = RulesPanel.new()
-	_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	split.add_child(_panel)
+	side_column.add_child(_panel)
+	side_column.add_child(_hud.speed_bar)
+	_hud.add_child(_panel.shelf)
 	var hand: HintHand = HintHand.new()
 	hand.name = "HintHand"
 	add_child(hand)
+	var air: Control = Control.new()
+	air.name = "Air"
+	air.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	air.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(air)
+	_panel.air = air
 	_guide = HintGuide.new(def, _panel, _hud, hand)
 	_feedback = ColonyFeedback.new(_world, _hud.food_label())

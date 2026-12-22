@@ -1,17 +1,19 @@
 class_name RulesPanel
 extends PanelContainer
-## The card programming board: caste tabs, the rules, the card tray and a line that explains
-## the card in focus. Cards are placed by drag and drop, by click and click, or with keyboard
-## and gamepad (accept picks a card up, accept on a slot puts it). Shows only the rules and
-## slots the scenario needs, so the first boards are small.
+## The card programming board: caste tabs, the rules, a line that explains the card in focus,
+## and the shelf with the cards, which the game puts under the map. Cards are placed by drag
+## and drop, by click and click, or with keyboard and gamepad (accept picks a card up, accept
+## on a slot puts it). Shows only the rules and slots the scenario needs, so the first boards
+## are small.
 
 signal rules_changed
 signal caste_changed(caste: int)
 signal share_pressed
+## The player wants the board of the scenario before.
+signal last_board_pressed
 
-const MIN_WIDTH: float = 560.0
 ## Small boards have room for bigger cards.
-const BIG_TILES: float = 1.2
+const BIG_TILES: float = 1.14
 const BIG_TILES_UP_TO_ROWS: int = 5
 const BIG_TILES_UP_TO_CARDS: int = 4
 ## From this scenario on the board shows every rule and the share button.
@@ -29,10 +31,14 @@ var hint_slot: Vector2i = Vector2i.ZERO
 
 ## Tells the map which rule the player looks at.
 var spotlight: RuleSpotlight = RuleSpotlight.new()
+var shelf: CardShelf = CardShelf.new()
+## Cards fly over everything on this layer, null for none.
+var air: Control
+## True when there is an earlier board to start from.
+var has_last_board: bool = false
 
 var _rows: Array[RuleRow] = []
 var _slots: Array[CardTile] = []
-var _tray: Dictionary[int, CardTile] = {}
 var _tabs: Array[Button] = []
 var _captions: Array[Label] = []
 var _count_label: Label
@@ -40,7 +46,7 @@ var _star: StarRow
 var _share: Button
 var _title: Label
 var _tip: Label
-var _tray_grid: GridContainer
+var _last_board: Button
 var _shown_rows: int = RuleSet.MAX_RULES
 var _drag_origin: CardTile
 ## Slot a held card was lifted from with a click, null when it comes from the tray.
@@ -49,36 +55,44 @@ var _lifted: CardTile
 
 func _ready() -> void:
 	name = "RulesPanel"
-	custom_minimum_size.x = MIN_WIDTH
 	var style: StyleBoxFlat = get_theme_stylebox(&"panel").duplicate()
-	style.set_content_margin_all(20.0)
-	style.content_margin_top = 14.0
-	style.content_margin_bottom = 14.0
+	style.set_content_margin_all(12.0)
+	style.bg_color = Color("22160e")
+	style.set_corner_radius_all(20)
+	style.shadow_size = 14
 	add_theme_stylebox_override(&"panel", style)
 	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 8)
+	column.add_theme_constant_override(&"separation", 6)
 	add_child(column)
 	column.add_child(_build_header())
 	column.add_child(_build_captions())
 	for rule: int in RuleSet.MAX_RULES:
 		var row: RuleRow = RuleRow.new(rule, _make_tile)
 		row.up.pressed.connect(move_rule_up.bind(rule))
+		row.panel = self
 		row.pointed.connect(_on_row_pointed)
 		column.add_child(row)
 		_rows.append(row)
 		_slots.append_array(row.tiles)
+	var foot: Control = Control.new()
+	foot.custom_minimum_size = Vector2(0.0, 68.0)
+	column.add_child(foot)
 	_tip = Label.new()
 	_tip.theme_type_variation = &"DimLabel"
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tip.custom_minimum_size = Vector2(0.0, 68.0)
 	_tip.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	column.add_child(_tip)
-	_tray_grid = GridContainer.new()
-	_tray_grid.columns = 6
-	_tray_grid.add_theme_constant_override(&"h_separation", RuleRow.GAP)
-	_tray_grid.add_theme_constant_override(&"v_separation", RuleRow.GAP)
-	column.add_child(_tray_grid)
+	_tip.add_theme_constant_override(&"line_spacing", -2)
+	_tip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_tip.offset_left = 8.0
+	foot.add_child(_tip)
+	_last_board = Button.new()
+	_last_board.name = "LastBoard"
+	_last_board.text = "RULES_LAST"
+	_last_board.theme_type_variation = &"SmallButton"
+	_last_board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_last_board.pressed.connect(last_board_pressed.emit)
+	foot.add_child(_last_board)
 	if rules != null and def != null:
 		setup(rules, def)
 
@@ -88,18 +102,7 @@ func setup(rule_set: RuleSet, scenario: ScenarioDef) -> void:
 	def = scenario
 	if not is_node_ready():
 		return
-	for child: Node in _tray_grid.get_children():
-		_tray_grid.remove_child(child)
-		child.queue_free()
-	_tray.clear()
-	for card: int in def.cards:
-		var tile: CardTile = _make_tile()
-		tile.in_tray = true
-		tile.card = card
-		tile.fresh = def.unlocks.has(card)
-		tile.name = "Tray%d" % card
-		_tray_grid.add_child(tile)
-		_tray[card] = tile
+	shelf.fill(def.cards, _make_tile, def.unlocks)
 	for tab: Button in _tabs:
 		tab.visible = def.uses_soldiers
 	# The tabs say enough and need the room.
@@ -128,16 +131,20 @@ func refresh() -> void:
 	for tile: CardTile in _slots:
 		tile.caste = caste_shown
 		tile.locked = rules.is_locked(caste_shown, tile.rule, tile.slot)
-		tile.inviting = (
-			held_card != Cards.NONE
-			and rules.can_place(caste_shown, tile.rule, tile.slot, held_card)
-		)
+		tile.inviting = held_card != Cards.NONE and takes(tile, held_card)
 		tile.lifted = tile == _lifted
+		# A card that hangs from the hand leaves only its shape behind.
+		tile.self_modulate.a = 0.3 if tile == _drag_origin else 1.0
 		tile.fillable = _has_card_for(tile.slot)
 		tile.always = (
 			tile.slot == RuleSet.SLOT_CONDITION_A and rules.rule_is_always(caste_shown, tile.rule)
 		)
 		tile.set_card(rules.card_at(caste_shown, tile.rule, tile.slot))
+	for tile: CardTile in shelf.tiles.values():
+		tile.lifted = tile.card == held_card and _lifted == null and _drag_origin == null
+		tile.queue_redraw()
+	_last_board.visible = has_last_board and rules.card_count() == 0 and held_card == Cards.NONE
+	_tip.visible = not _last_board.visible
 	var always: int = rules.first_always(caste_shown)
 	for row: RuleRow in _rows:
 		row.visible = row.rule < _shown_rows
@@ -151,8 +158,24 @@ func refresh() -> void:
 	_star.set_filled(1 if count <= def.par_cards else 0)
 
 
+## A lifted card also fits into an empty slot of a full board: it leaves its own.
+func takes(tile: CardTile, card: int) -> bool:
+	if rules.can_place(caste_shown, tile.rule, tile.slot, card):
+		return true
+	return (
+		_from_board()
+		and rules.is_full()
+		and not rules.is_locked(caste_shown, tile.rule, tile.slot)
+		and Cards.kind(card) == RuleSet.slot_kind(tile.slot)
+	)
+
+
+func _from_board() -> bool:
+	return _lifted != null or (_drag_origin != null and not _drag_origin.in_tray)
+
+
 func tray_tile(card: int) -> CardTile:
-	return _tray.get(card)
+	return shelf.tiles.get(card)
 
 
 func slot_tile(rule: int, slot: int) -> CardTile:
@@ -169,34 +192,113 @@ func tab_button(caste: int) -> Button:
 
 ## Puts a card into a slot of the rule set. Returns false when it does not fit.
 func place_card(caste: int, rule: int, slot: int, card: int) -> bool:
+	return _place(caste, rule, slot, card, null)
+
+
+## origin: the tile the card flies from. Null when the hand already brought it.
+func _place(caste: int, rule: int, slot: int, card: int, origin: CardTile) -> bool:
 	if rules == null or not rules.place(caste, rule, slot, card):
-		Audio.play_ui(&"ui_error")
+		_refuse()
 		return false
-	Audio.play_ui(&"card_snap")
 	if caste != caste_shown:
 		show_caste(caste)
 	refresh()
-	slot_tile(rule, slot).wobble()
+	var tile: CardTile = slot_tile(rule, slot)
+	if origin == null or air == null or Juice.reduced_motion:
+		_landed(tile)
+	else:
+		tile.arriving = true
+		tile.queue_redraw()
+		CardFlight.fly(
+			air, card, origin.get_global_rect(), tile.get_global_rect(), _landed.bind(tile)
+		)
 	spotlight.changed(caste, rule)
 	rules_changed.emit()
 	return true
 
 
+## Deals every card of the board from the shelf, one after another.
+func deal() -> void:
+	if air == null or Juice.reduced_motion:
+		return
+	var turn: int = 0
+	for tile: CardTile in _slots:
+		var home: CardTile = tray_tile(tile.card) if tile.card != Cards.NONE else null
+		if home == null or tile.locked:
+			continue
+		tile.arriving = true
+		tile.queue_redraw()
+		var from: Rect2 = home.get_global_rect()
+		var done: Callable = _landed.bind(tile)
+		CardFlight.fly(air, tile.card, from, tile.get_global_rect(), done, float(turn) * 0.05)
+		turn += 1
+
+
+func _landed(tile: CardTile) -> void:
+	tile.arriving = false
+	tile.queue_redraw()
+	tile.press_in()
+	Audio.play_ui(&"card_snap", 0.09)
+	Haptics.play(Haptics.Kind.LIGHT)
+
+
+## A full board says why it takes no more cards.
+func _refuse() -> void:
+	Audio.play_ui(&"ui_error")
+	if rules != null and rules.is_full():
+		Events.toast_requested.emit(tr("RULES_FULL").format({"limit": rules.limit}))
+
+
 func remove_card(caste: int, rule: int, slot: int, quiet: bool = false) -> bool:
-	if rules == null or rules.remove(caste, rule, slot) == Cards.NONE:
+	var card: int = rules.remove(caste, rule, slot) if rules != null else Cards.NONE
+	if card == Cards.NONE:
 		return false
 	if not quiet:
-		Audio.play_ui(&"card_remove")
+		Audio.play_ui(&"card_remove", 0.08)
+		_fly_back(card, slot_tile(rule, slot))
 	refresh()
 	spotlight.changed(caste, rule)
 	rules_changed.emit()
+	return true
+
+
+func _fly_back(card: int, from: CardTile) -> void:
+	var home: CardTile = tray_tile(card)
+	if air != null and home != null and home.is_visible_in_tree():
+		CardFlight.fly(air, card, from.get_global_rect(), home.get_global_rect(), Callable())
+
+
+## A rule dragged by its number takes the place of another one, the rules between move on.
+func move_rule(from: int, to: int) -> void:
+	if not can_move_rule(from, to):
+		Audio.play_ui(&"ui_error")
+		return
+	var step: int = 1 if to > from else -1
+	for at: int in range(from, to, step):
+		rules.swap_rules(caste_shown, at, at + step)
+	Audio.play_ui(&"card_snap", 0.09)
+	refresh()
+	for tile: CardTile in _rows[to].tiles:
+		tile.press_in()
+	spotlight.changed(caste_shown, to)
+	rules_changed.emit()
+
+
+func can_move_rule(from: int, to: int) -> bool:
+	if from == to or to < 0 or to >= _shown_rows:
+		return false
+	for at: int in range(mini(from, to), maxi(from, to) + 1):
+		if rules.rule_has_lock(caste_shown, at):
+			return false
 	return true
 
 
 func move_rule_up(rule: int) -> void:
 	if rules != null and rules.swap_rules(caste_shown, rule, rule - 1):
-		Audio.play_ui(&"card_snap")
+		Audio.play_ui(&"card_snap", 0.09)
 		refresh()
+		for tile: CardTile in _rows[rule - 1].tiles:
+			tile.press_in()
 		spotlight.changed(caste_shown, rule - 1)
 		rules_changed.emit()
 	else:
@@ -277,7 +379,11 @@ func _on_tile_activated(tile: CardTile) -> void:
 		if held_card == tile.card:
 			_hold(Cards.NONE)
 			return
-		Audio.play_ui(&"card_pick")
+		if rules.is_full() and not _fits_somewhere(tile.card):
+			_refuse()
+			tile.wobble()
+			return
+		Audio.play_ui(&"card_pick", 0.08)
 		_hold(tile.card)
 		tile.wobble()
 		_focus_target(tile.card)
@@ -297,9 +403,24 @@ func _on_tile_activated(tile: CardTile) -> void:
 		tile.wobble()
 
 
+## A full board still lets a card replace another one.
+func _fits_somewhere(card: int) -> bool:
+	for tile: CardTile in _slots:
+		if rules.can_place(caste_shown, tile.rule, tile.slot, card):
+			return true
+	return false
+
+
 func _put_held(tile: CardTile) -> void:
 	var origin: CardTile = _lifted
-	if not place_card(caste_shown, tile.rule, tile.slot, held_card):
+	var from: CardTile = origin if origin != null else tray_tile(held_card)
+	# A card that moves gives its place free first, so a full board can be rearranged.
+	var moved: bool = origin != null and rules.is_full() and tile.card == Cards.NONE
+	if moved:
+		rules.remove(caste_shown, origin.rule, origin.slot)
+	if not _place(caste_shown, tile.rule, tile.slot, held_card, from):
+		if moved:
+			rules.place(caste_shown, origin.rule, origin.slot, held_card)
 		return
 	_hold(Cards.NONE)
 	if origin != null:
@@ -327,6 +448,8 @@ func _on_row_pointed(rule: int) -> void:
 func _on_tile_hovered(tile: CardTile) -> void:
 	_show_tip(tile.card)
 	if tile.has_focus() and not tile.in_tray:
+		shelf.show_kind(RuleSet.slot_kind(tile.slot))
+	if tile.has_focus() and not tile.in_tray:
 		_on_row_pointed(tile.rule)
 
 
@@ -341,7 +464,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		refresh()
 		_show_tip(Cards.NONE)
-		for tile: CardTile in _tray.values():
+		for tile: CardTile in shelf.tiles.values():
 			tile.queue_redraw()
 
 
@@ -442,15 +565,16 @@ func _fit_board() -> void:
 		_shown_rows <= BIG_TILES_UP_TO_ROWS and def.cards.size() <= BIG_TILES_UP_TO_CARDS
 	)
 	var zoom: float = BIG_TILES if small else 1.0
-	for tile: CardTile in _slots + _tray.values():
+	for tile: CardTile in _slots:
 		tile.set_zoom(zoom)
+	shelf.set_zoom(zoom)
 	for row: RuleRow in _rows:
 		row.tiles[RuleSet.SLOT_MARKER].visible = markers
-		row.up.visible = moves
-	var width: float = CardTile.TILE_SIZE.x * zoom
+		row.up.disabled = not moves
+	var width: float = CardPainter.tile_size().x * zoom
 	_captions[0].custom_minimum_size.x = width * 2.0 + float(RuleRow.GAP)
 	_captions[1].custom_minimum_size.x = width
-	_captions[2].custom_minimum_size.x = width
+	_captions[2].custom_minimum_size.x = width * CardPainter.MARKER_SHARE
 	_captions[2].visible = markers
 
 

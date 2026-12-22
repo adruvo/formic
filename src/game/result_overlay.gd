@@ -1,7 +1,8 @@
 class_name ResultOverlay
 extends Control
-## Shown when a scenario ends: stars and the next goal after a win, the reason and the next
-## step after a loss. The owner pauses the tree and opens this with UiOverlay.open().
+## Shown when a scenario ends: stars, the leaf, own bests and the next goal after a win, the
+## reason and the next step after a loss. The owner pauses the tree and opens this with
+## UiOverlay.open().
 
 signal next_requested
 signal retry_requested
@@ -12,7 +13,11 @@ var won: bool = false
 var stars: int = 0
 var seconds: int = 0
 var cards: int = 0
-var deaths: int = 0
+var losses: int = 0
+## The win cost next to no ants.
+var leaf: bool = false
+## Best time, cards and losses before this run, 0 (losses: -1) for none.
+var best_before: Array[int] = [0, 0, -1]
 var jelly_gain: int = 0
 var lose_reason: ColonySim.LoseReason = ColonySim.LoseReason.NONE
 var has_next: bool = true
@@ -22,10 +27,15 @@ var diagnosis: String = ""
 var next_step: String = ""
 ## After a loss this control stays free and bright: the board that has to be changed.
 var beside: Control
+## The shelf with the cards for it, free as well.
+var above: Control
 
 var _panel: PanelContainer
-var _center: CenterContainer
+var _center: Container
 var _dim: ColorRect
+var _room: Control
+var _lines: Array[Control] = []
+var _leaf_mark: LeafMark
 var _first: Button
 var _rank: Label
 var _star_row: StarRow
@@ -39,9 +49,8 @@ func _ready() -> void:
 	_dim.color = Color(Palette.BACKGROUND_DEEP, 0.7)
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_dim)
-	_center = CenterContainer.new()
-	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(_center)
+	_center = PhonePage.frame(self)
+	_room = _center.get_parent() if PhonePage.active() else _center
 	resized.connect(_make_room)
 	_make_room()
 	_panel = PanelContainer.new()
@@ -80,6 +89,9 @@ func _ready() -> void:
 	Juice.pop(_panel, 0.26, 0.9)
 	if won:
 		_star_row.reveal(stars, _on_star)
+		Parts.cascade(_lines, 0.16)
+		if leaf:
+			_grow_leaf()
 
 
 func first_button() -> Button:
@@ -94,15 +106,29 @@ func show_rank(rank: int) -> void:
 
 
 func _build_win(column: VBoxContainer) -> void:
+	var medals: HBoxContainer = HBoxContainer.new()
+	medals.alignment = BoxContainer.ALIGNMENT_CENTER
+	medals.add_theme_constant_override(&"separation", 20)
+	column.add_child(medals)
 	_star_row = StarRow.new(84.0)
-	_star_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(_star_row)
+	medals.add_child(_star_row)
+	if ScenarioScore.offers_leaf(def):
+		_leaf_mark = LeafMark.new(84.0)
+		_leaf_mark.pivot_offset = Vector2(42.0, 42.0)
+		medals.add_child(_leaf_mark)
 	var time_ok: bool = ScenarioScore.time_star(def, float(seconds))
 	var cards_ok: bool = ScenarioScore.cards_star(def, cards)
-	_line(column, "RESULT_STAR_GOAL", "", true)
 	var time_text: String = "%s / %s" % [GameHud.clock(seconds), GameHud.clock(def.par_time)]
-	_line(column, "RESULT_STAR_TIME", time_text, time_ok)
-	_line(column, "RESULT_STAR_CARDS", "%d / %d" % [cards, def.par_cards], cards_ok)
+	var old_time: String = GameHud.clock(best_before[0]) if best_before[0] > 0 else ""
+	_line(column, "RESULT_STAR_TIME", time_text, time_ok, old_time, seconds < best_before[0])
+	var old_cards: String = str(best_before[1]) if best_before[1] > 0 else ""
+	var cards_text: String = "%d / %d" % [cards, def.par_cards]
+	_line(column, "RESULT_STAR_CARDS", cards_text, cards_ok, old_cards, cards < best_before[1])
+	if ScenarioScore.offers_leaf(def):
+		var old_losses: String = str(best_before[2]) if best_before[2] >= 0 else ""
+		var losses_text: String = "%d / %d" % [losses, def.par_losses]
+		var better: bool = losses < best_before[2]
+		_line(column, "RESULT_LOSSES", losses_text, leaf, old_losses, better, true)
 	if jelly_gain > 0:
 		_text(column, &"DimLabel", tr("RESULT_JELLY").format({"amount": jelly_gain}))
 	_rank = _text(column, &"DimLabel", "")
@@ -167,6 +193,8 @@ func _next_goal() -> String:
 		return tr("RESULT_GOAL_CARDS").format({"cards": def.par_cards})
 	if not ScenarioScore.time_star(def, float(seconds)):
 		return tr("RESULT_GOAL_TIME").format({"time": GameHud.clock(def.par_time)})
+	if ScenarioScore.offers_leaf(def) and not leaf:
+		return tr("RESULT_GOAL_LEAF").format({"count": def.par_losses})
 	var lean: int = def.lean_rules().card_count()
 	return tr("RESULT_GOAL_LEAN").format({"cards": lean}) if cards > lean else ""
 
@@ -177,10 +205,25 @@ func _make_room() -> void:
 		return
 	var right: float = beside.get_global_rect().position.x - 8.0 - size.x
 	_dim.offset_right = right
-	_center.offset_right = right
+	var bottom: float = 0.0
+	if above != null:
+		bottom = above.get_global_rect().position.y - 8.0 - size.y
+	_dim.offset_bottom = bottom
+	if _room != null:
+		_room.offset_right = right
+		_room.offset_bottom = bottom
 
 
-func _line(column: VBoxContainer, key: String, value: String, earned: bool) -> void:
+## best is the own best before this run, "" for none.
+func _line(
+	column: VBoxContainer,
+	key: String,
+	value: String,
+	earned: bool,
+	best: String,
+	is_better: bool,
+	is_leaf: bool = false
+) -> void:
 	var row: PanelContainer = PanelContainer.new()
 	row.theme_type_variation = &"RowPanel"
 	var box: HBoxContainer = HBoxContainer.new()
@@ -189,31 +232,58 @@ func _line(column: VBoxContainer, key: String, value: String, earned: bool) -> v
 	caption.text = key
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(caption)
+	var own: Label = Label.new()
+	own.theme_type_variation = &"AccentLabel" if is_better else &"DimLabel"
+	own.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	own.text = tr("RESULT_NEW_BEST") if is_better else ""
+	if not is_better and not best.is_empty():
+		own.text = tr("RESULT_BEST_SHORT").format({"value": best})
+	own.custom_minimum_size = Vector2(170.0, 0.0)
+	box.add_child(own)
 	var number: Label = Label.new()
+	number.custom_minimum_size = Vector2(150.0, 0.0)
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	number.text = value
 	number.add_theme_color_override(
 		&"font_color", Palette.positive() if earned else Palette.TEXT_DIM
 	)
 	box.add_child(number)
-	var mark: StarRow = StarRow.new(30.0, 1)
-	mark.set_filled(1 if earned else 0)
-	box.add_child(mark)
+	if is_leaf:
+		var green: LeafMark = LeafMark.new(33.0)
+		green.earned = earned
+		box.add_child(green)
+	else:
+		var mark: StarRow = StarRow.new(30.0, 1)
+		mark.set_filled(1 if earned else 0)
+		box.add_child(mark)
 	column.add_child(row)
+	_lines.append(row)
 
 
 func _button(parent: Control, text: String, primary: bool) -> Button:
 	var button: Button = Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(220.0, 76.0)
+	PhonePage.touch(button)
 	if primary:
 		button.theme_type_variation = &"PrimaryButton"
 	parent.add_child(button)
 	return button
 
 
+## The leaf opens after the last star.
+func _grow_leaf() -> void:
+	var tween: Tween = create_tween()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_interval(0.35 + 0.44 * float(stars))
+	tween.tween_callback(_leaf_mark.set.bind(&"earned", true))
+	tween.tween_callback(Audio.play_sfx.bind(&"leaf"))
+	tween.tween_callback(Juice.punch.bind(_leaf_mark, 0.5, 0.4))
+
+
 func _on_star(index: int) -> void:
-	Audio.play_sfx(&"star")
+	Audio.play_sfx(&"star", 0.0, 0.9 + 0.14 * float(index))
 	if index == stars - 1 and stars == ScenarioScore.MAX_STARS:
 		Audio.play_sfx(&"win")
 
