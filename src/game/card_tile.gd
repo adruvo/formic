@@ -159,7 +159,7 @@ func _notification(what: int) -> void:
 		# The picture of a resting card lies on whole pixels, wherever the card moves.
 		queue_redraw()
 	if what == NOTIFICATION_DRAG_END and panel != null:
-		panel.end_drag()
+		panel.end_drag(get_viewport().gui_is_drag_successful())
 
 
 func _draw() -> void:

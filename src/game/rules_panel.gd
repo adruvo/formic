@@ -336,13 +336,14 @@ func begin_drag(card: int, origin: CardTile = null) -> void:
 	_show_tip(card)
 
 
-func end_drag() -> void:
+## landed: something took the card. A card dropped anywhere else leaves the board.
+func end_drag(landed: bool) -> void:
 	if held_card == Cards.NONE and _drag_origin == null:
 		return
 	var origin: CardTile = _drag_origin
 	_drag_origin = null
 	_hold(Cards.NONE)
-	if origin != null and not origin.in_tray and not get_viewport().gui_is_drag_successful():
+	if origin != null and not origin.in_tray and not landed:
 		remove_card(origin.caste, origin.rule, origin.slot)
 
 

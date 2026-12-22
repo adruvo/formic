@@ -230,7 +230,7 @@ func test_rules_panel_edits_tabs_and_highlight() -> void:
 	# A drag that ends outside every slot takes the card off the board.
 	panel.place_card(W, 5, RuleSet.SLOT_ACTION, Cards.A_WANDER)
 	panel.begin_drag(Cards.A_WANDER, panel.slot_tile(5, RuleSet.SLOT_ACTION))
-	panel.end_drag()
+	panel.end_drag(false)
 	assert_int(panel.rules.card_at(W, 5, RuleSet.SLOT_ACTION)).is_equal(Cards.NONE)
 
 

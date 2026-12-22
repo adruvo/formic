@@ -53,6 +53,9 @@ func _until_result(limit_seconds: float) -> void:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, true, false, true).timeout
+	# On a slow machine a fade takes longer than planned, and a fade swallows every key.
+	while SceneRouter.is_transitioning:
+		await get_tree().process_frame
 
 
 func _key(keycode: Key) -> void:
