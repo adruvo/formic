@@ -12,43 +12,54 @@ func _control() -> Control:
 	return control
 
 
-func test_screen_shake_decays_to_zero() -> void:
-	var shake: ScreenShake = ScreenShake.new(1)
+func test_a_swing_is_small_soft_and_short() -> void:
+	var shake: ScreenShake = ScreenShake.new()
 	assert_vector(shake.update(0.016)).is_equal(Vector2.ZERO)
-	shake.add_trauma(0.8)
-	assert_bool(shake.is_active()).is_true()
-	assert_vector(shake.update(0.016)).is_not_equal(Vector2.ZERO)
-	for frame: int in 120:
-		shake.update(0.016)
-	assert_float(shake.trauma()).is_equal(0.0)
-	assert_vector(shake.update(0.016)).is_equal(Vector2.ZERO)
+	assert_bool(shake.swing()).is_true()
+	var last: Vector2 = Vector2.ZERO
+	var turns: int = 0
+	var way: float = 0.0
+	for frame: int in 50:
+		var now: Vector2 = shake.update(0.01)
+		assert_float(now.length()).is_less_equal(5.0)
+		# No jumps: a picture at 100 frames a second moves by less than a pixel and a half.
+		assert_float(now.distance_to(last)).is_less(1.5)
+		var step: float = now.y - last.y
+		turns += int(step * way < 0.0)
+		way = step if step != 0.0 else way
+		last = now
+	assert_int(turns).is_less_equal(2)
+	assert_vector(last).is_equal(Vector2.ZERO)
+	assert_bool(shake.is_active()).is_false()
 
 
-func test_screen_shake_respects_strength_setting() -> void:
-	var off: ScreenShake = ScreenShake.new(1)
-	off.strength = 0.0
-	off.add_trauma(1.0)
-	assert_bool(off.is_active()).is_false()
-	assert_vector(off.update(0.016)).is_equal(Vector2.ZERO)
-	var full: ScreenShake = ScreenShake.new(1)
-	var half: ScreenShake = ScreenShake.new(1)
-	half.strength = 0.5
-	full.add_trauma(1.0)
-	half.add_trauma(1.0)
-	assert_float(half.update(0.016).length()).is_equal_approx(
-		full.update(0.016).length() * 0.5, 0.001
-	)
-
-
-func test_screen_shake_offset_is_bounded_and_trauma_clamped() -> void:
-	var shake: ScreenShake = ScreenShake.new(3)
-	shake.add_trauma(5.0)
-	assert_float(shake.trauma()).is_equal(1.0)
-	var offset: Vector2 = shake.update(0.016)
-	assert_float(absf(offset.x)).is_less_equal(shake.max_offset)
-	assert_float(absf(offset.y)).is_less_equal(shake.max_offset)
+func test_swings_do_not_add_up_and_rest_in_between() -> void:
+	var shake: ScreenShake = ScreenShake.new()
+	assert_bool(shake.swing()).is_true()
+	assert_bool(shake.swing()).is_false()
+	for second: int in 19:
+		shake.update(1.0)
+		assert_bool(shake.swing()).is_false()
+	shake.update(1.1)
+	assert_bool(shake.swing()).is_true()
 	shake.stop()
-	assert_float(shake.trauma()).is_equal(0.0)
+	assert_vector(shake.update(0.05)).is_equal(Vector2.ZERO)
+
+
+func test_the_shake_setting_scales_and_switches_off() -> void:
+	var off: ScreenShake = ScreenShake.new()
+	off.strength = 0.0
+	assert_bool(off.swing()).is_false()
+	assert_vector(off.update(0.05)).is_equal(Vector2.ZERO)
+	var full: ScreenShake = ScreenShake.new()
+	var half: ScreenShake = ScreenShake.new()
+	half.strength = 0.5
+	full.swing()
+	half.swing()
+	assert_float(half.update(0.05).y).is_equal_approx(full.update(0.05).y * 0.5, 0.001)
+	# Switched off in the middle of a swing it stops at once.
+	full.strength = 0.0
+	assert_vector(full.update(0.05)).is_equal(Vector2.ZERO)
 
 
 func test_pop_ends_at_full_scale() -> void:

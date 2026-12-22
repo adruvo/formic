@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 	_runner.pace_with(delta)
 	_runner.measure(_runner.steps_done() if _was_running else 0, delta)
 	_feedback.play_events(sim, delta)
-	_feedback.shake.strength = Settings.data.screen_shake
+	_feedback.shake.strength = 0.0 if Juice.reduced_motion else Settings.data.screen_shake
 	_world.shake_offset = _feedback.shake.update(delta)
 	_follow_selected()
 	_panel.spotlight.advance(delta)
@@ -393,7 +393,6 @@ func _finish() -> void:
 		gain = ColonyProgress.record_win(Save.data, def.id, stars, cards, seconds, losses, leaf)
 	Save.save_game()
 	Audio.play_sfx(&"hatch" if won else &"lose")
-	_feedback.shake.add_trauma(0.35)
 	var made: ResultOverlay = ResultOverlay.new()
 	made.def = def
 	made.won = won

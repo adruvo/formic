@@ -458,3 +458,52 @@ func test_widgets_draw_without_errors() -> void:
 		assert_bool(CardArt.kind_color(card).a > 0.0).is_true()
 	await await_idle_frame()
 	await await_idle_frame()
+
+
+## Plays a scenario fast with everything that used to shake: slain beetles, a flood, spoiled
+## stock, a loss. Returns the farthest the picture moved.
+func _farthest_shake(id: String, rules: RuleSet) -> float:
+	Settings.set_reduced_motion(false)
+	var runner: GdUnitSceneRunner = await _start(id)
+	var game: Node = runner.scene()
+	var panel: RulesPanel = game.call("panel")
+	panel.rules.apply_shared(rules, panel.def.cards, RuleSet.CASTES)
+	var world: WorldView = game.call("world")
+	var home: Rect2 = world.camera.map_rect(world.window_size())
+	var farthest: float = 0.0
+	for frame: int in 3000:
+		var sim: ColonySim = game.call("resting_sim")
+		for tick: int in 64:
+			if sim.outcome == ColonySim.Outcome.RUNNING:
+				sim.step()
+		await get_tree().process_frame
+		farthest = maxf(farthest, world.shake_offset.length())
+		assert_float(world.shake_offset.length()).is_less_equal(ScreenShake.MAX_OFFSET)
+		assert_bool(world.camera.map_rect(world.window_size()).is_equal_approx(home)).is_true()
+		if farthest == 0.0:
+			assert_bool(HitStop.is_active()).is_false()
+		if game.call("result") != null:
+			break
+	assert_object(game.call("result")).is_not_null()
+	Settings.set_reduced_motion(true)
+	return farthest
+
+
+func test_the_map_stands_still_in_ordinary_play() -> void:
+	for id: String in ["alarm", "storm", "twoifs"]:
+		var solved: RuleSet = Scenarios.by_id(id).solved_rules()
+		assert_float(await _farthest_shake(id, solved)).override_failure_message(id).is_equal(0.0)
+		get_tree().paused = false
+	# Poison in the larder, and a loss in the end.
+	var plain: RuleSet = RuleSet.new()
+	plain.apply_list(RuleLists.forager(0, true), false)
+	assert_float(await _farthest_shake("twoifs", plain)).is_equal(0.0)
+
+
+func test_a_falling_nest_swings_the_map_once_unless_switched_off() -> void:
+	var solved: RuleSet = Scenarios.by_id("rivals").solved_rules()
+	assert_float(await _farthest_shake("rivals", solved)).is_greater(0.5)
+	get_tree().paused = false
+	Settings.set_screen_shake(0.0)
+	assert_float(await _farthest_shake("rivals", solved)).is_equal(0.0)
+	Settings.set_screen_shake(1.0)

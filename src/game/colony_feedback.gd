@@ -1,9 +1,12 @@
 class_name ColonyFeedback
 extends RefCounted
-## Turns what happens in the simulation into sounds, shakes, ambience and music levels.
+## Turns what happens in the simulation into sounds, ambience and music levels. The map stands
+## still while the player looks at it: only a red nest that falls moves it, once and softly.
 
 const DELIVER_QUIET: float = 0.09
 const SOFT_GAP_MSEC: int = 140
+## Seconds between two pulses of the food number, or it flickers at high speed.
+const PULSE_GAP: float = 1.0
 
 var shake: ScreenShake = ScreenShake.new()
 var moments: ColonyMoments = ColonyMoments.new()
@@ -12,6 +15,7 @@ var ribbon: MomentRibbon = MomentRibbon.new()
 var _world: WorldView
 var _food_label: Label
 var _deliver_quiet: float = 0.0
+var _pulse_quiet: float = 0.0
 var _soft_until: Dictionary[StringName, int] = {}
 
 
@@ -29,6 +33,7 @@ func reset(sim: ColonySim) -> void:
 ## Plays the events since the last call.
 func play_events(sim: ColonySim, delta: float) -> void:
 	_deliver_quiet -= delta
+	_pulse_quiet -= delta
 	var events: PackedFloat32Array = sim.take_events()
 	if events.is_empty():
 		return
@@ -42,15 +47,12 @@ func play_events(sim: ColonySim, delta: float) -> void:
 			ColonySim.EVENT_ENEMY_DIED:
 				Audio.play_sfx(&"crunch", 0.1)
 				Haptics.play(Haptics.Kind.MEDIUM)
-				shake.add_trauma(0.5)
-				HitStop.trigger(_world.get_tree(), 0.05)
 			ColonySim.EVENT_HATCH:
 				Audio.play_sfx(&"hatch", 0.1)
 			ColonySim.EVENT_ENEMY_ARRIVED, ColonySim.EVENT_STOLEN:
 				Audio.play_sfx(&"alarm", 0.05)
 			ColonySim.EVENT_SPOILED:
 				Audio.play_sfx(&"alarm", 0.05, 0.7)
-				shake.add_trauma(0.35)
 			ColonySim.EVENT_DUG:
 				_soft(&"dig", 0.16)
 			ColonySim.EVENT_BRIDGE:
@@ -61,7 +63,6 @@ func play_events(sim: ColonySim, delta: float) -> void:
 				Audio.play_sfx(&"frost", 0.04)
 			ColonySim.EVENT_FLOOD:
 				Audio.play_sfx(&"thunder")
-				shake.add_trauma(0.7)
 
 
 ## The first one of its kind gets a big mark on the map. In the first chapter, and for rare
@@ -70,8 +71,8 @@ func _celebrate(sim: ColonySim) -> void:
 	for moment: StringName in moments.fresh:
 		if moment == ColonyMoments.NEST_FALLS:
 			_world.celebrate(WorldEffects.MARK_COLLAPSE, moments.place)
-			shake.add_trauma(0.8)
-			HitStop.trigger(_world.get_tree(), 0.12)
+			if shake.swing():
+				HitStop.trigger(_world.get_tree(), 0.12)
 			Audio.play_sfx(&"thunder", 0.05)
 			Haptics.play(Haptics.Kind.MEDIUM)
 		else:
@@ -129,6 +130,8 @@ func _deliver(sim: ColonySim) -> void:
 	# The plop climbs with the goal, so the last crumbs sound like it.
 	var climb: float = sim.food_goal_progress() * 0.5 if sim.def.goal_food > 0 else 0.0
 	Audio.play_sfx(&"deliver", 0.06, 0.9 + climb)
-	_food_label.pivot_offset = _food_label.size * 0.5
+	if _pulse_quiet > 0.0:
+		return
+	_pulse_quiet = PULSE_GAP
 	_food_label.pivot_offset = Vector2(0.0, _food_label.size.y * 0.5)
 	Juice.punch(_food_label, 0.12, 0.12)

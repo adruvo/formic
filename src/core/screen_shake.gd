@@ -1,42 +1,46 @@
 class_name ScreenShake
 extends RefCounted
-## Trauma based screen shake. The view adds trauma on impacts and applies offset() each
-## frame. strength comes from the screen shake setting, 0 disables shake completely.
+## One soft swing of the picture for a rare big moment: down, back and at rest, never noise.
+## Swings do not add up, and after one the picture stays still for REST seconds, so nothing
+## that happens often can move it. strength comes from the screen shake setting, 0 means none.
+
+## Pixels at 1080p that a swing stays under.
+const MAX_OFFSET: float = 5.0
+const SECONDS: float = 0.45
+## Seconds from one swing to the next at least.
+const REST: float = 20.0
 
 var strength: float = 1.0
-var max_offset: float = 28.0
-var decay_per_second: float = 1.8
 
-var _trauma: float = 0.0
-var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _age: float = SECONDS
+var _rest: float = 0.0
 
 
-func _init(seed_value: int = 1) -> void:
-	_rng.seed = seed_value
-
-
-func add_trauma(amount: float) -> void:
-	_trauma = clampf(_trauma + amount, 0.0, 1.0)
-
-
-func trauma() -> float:
-	return _trauma
+## Starts a swing. Returns false when there is none: switched off, or too soon after the last.
+func swing() -> bool:
+	if strength <= 0.0 or _rest > 0.0:
+		return false
+	_age = 0.0
+	_rest = REST
+	return true
 
 
 func is_active() -> bool:
-	return _trauma > 0.0 and strength > 0.0
+	return _age < SECONDS and strength > 0.0
 
 
-## Decays trauma and returns the offset for this frame.
+## Time passes. Returns the offset for this frame.
 func update(delta: float) -> Vector2:
-	if _trauma <= 0.0:
+	_rest = maxf(_rest - delta, 0.0)
+	if _age >= SECONDS:
 		return Vector2.ZERO
-	var power: float = _trauma * _trauma * max_offset * clampf(strength, 0.0, 2.0)
-	_trauma = maxf(_trauma - decay_per_second * delta, 0.0)
-	if power <= 0.0:
+	_age += delta
+	if not is_active():
 		return Vector2.ZERO
-	return Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0)) * power
+	var part: float = _age / SECONDS
+	var calm: float = (1.0 - part) * (1.0 - part)
+	return Vector2(0.0, sin(part * TAU) * calm * MAX_OFFSET * minf(strength, 1.0))
 
 
 func stop() -> void:
-	_trauma = 0.0
+	_age = SECONDS
