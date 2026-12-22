@@ -24,6 +24,8 @@ const ENEMY: Color = Color("c08cff")
 const FOOD: Color = Color("b4e04c")
 ## Marks the ants of one rule and the rule itself. Food, trails and danger never use it.
 const SPOTLIGHT: Color = Color("fff3cf")
+## Ants that wait for a rule, and the rule that would help them. Not a danger, a question.
+const WAITING: Color = Color("ffb52e")
 const ACCENT_TEXT: Color = Color("142004")
 
 ## Set by Settings. When on, meaning is never carried by red against green.

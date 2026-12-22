@@ -58,7 +58,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	if has_focus():
+	if has_focus(true):
 		var ring: StyleBox = get_theme_stylebox(&"focus", &"SmallButton")
 		draw_style_box(ring, Rect2(Vector2.ZERO, size))
 

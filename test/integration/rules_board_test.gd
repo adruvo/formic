@@ -28,6 +28,7 @@ func before_test() -> void:
 
 func after_test() -> void:
 	InputHints.set_device(InputGlyphs.Device.KEYBOARD)
+	InputHints.pointing = false
 	get_tree().paused = false
 
 
@@ -247,6 +248,13 @@ func test_a_phone_keeps_the_cards_in_a_drawer() -> void:
 	assert_bool((runner.find_child("Drawer") as Button).visible).is_true()
 	panel.slot_tile(5, ACTION).activated.emit(panel.slot_tile(5, ACTION))
 	assert_bool(panel.shelf.is_open).is_true()
+	# The sign with the losses stands beside the leaf with the goal, also when its words grow.
+	var leaf: Control = runner.find_child("Goal")
+	var losses: Control = runner.find_child("Status")
+	losses.custom_minimum_size.x = losses.size.x + 40.0
+	await runner.simulate_frames(3)
+	assert_bool(losses.is_visible_in_tree()).is_true()
+	assert_bool(losses.get_global_rect().intersects(leaf.get_global_rect())).is_false()
 	Mobile.pretend_phone(false)
 
 
@@ -258,7 +266,112 @@ func test_everything_fits_the_screen_at_every_interface_size() -> void:
 		var screen: Rect2 = Rect2(
 			Vector2.ZERO, runner.scene().get_viewport().get_visible_rect().size
 		)
-		for name_of: String in ["Restart", "HintButton", "Shelf", "Rule5", "Speed0"]:
+		for name_of: String in ["Restart", "Strip", "Shelf", "Rule5", "Speed0"]:
 			var control: Control = runner.find_child(name_of)
 			assert_bool(screen.grow(1.0).encloses(control.get_global_rect())).is_true()
 	Settings.set_ui_scale(1.0)
+
+
+## With every card out the shelf runs under the whole screen in two rows, so the map keeps two
+## thirds of the width and more than two thirds of the height.
+func test_the_map_stays_big_with_every_card_out() -> void:
+	for id: String in ["sandbox", "queen"]:
+		var runner: GdUnitSceneRunner = await _start(id)
+		await runner.simulate_frames(3)
+		var panel: RulesPanel = _panel(runner)
+		var screen: Vector2 = runner.scene().get_viewport().get_visible_rect().size
+		var world: WorldView = runner.scene().call("world")
+		assert_float(world.size.x / screen.x).is_greater(0.63)
+		assert_float(world.size.y / screen.y).is_greater(0.68)
+		assert_float(panel.shelf.size.x).is_greater(screen.x * 0.95)
+		var foot: BoardFoot = panel.foot()
+		assert_bool(world.get_global_rect().encloses(foot.get_global_rect())).is_true()
+	# A short shelf stays under the map and the help stays on the board.
+	var short: GdUnitSceneRunner = await _start("storm")
+	await short.simulate_frames(3)
+	var narrow: RulesPanel = _panel(short)
+	assert_bool(narrow.is_ancestor_of(narrow.foot())).is_true()
+	assert_float(narrow.shelf.size.x).is_less(narrow.global_position.x)
+
+
+func test_the_clock_waits_for_the_first_rule() -> void:
+	var runner: GdUnitSceneRunner = await _start("storm")
+	var sim: ColonySim = runner.scene().call("resting_sim")
+	for frame: int in 400:
+		if not runner.scene().call("waits_for_rules"):
+			await get_tree().process_frame
+	assert_bool(runner.scene().call("waits_for_rules")).is_true()
+	var tick: int = sim.tick
+	await runner.simulate_frames(20)
+	assert_int(sim.tick).is_equal(tick)
+	var status: Label = runner.find_child("Status").get_child(0)
+	await get_tree().create_timer(0.6).timeout
+	assert_str(status.text).is_equal(tr("HUD_WAITS"))
+	_panel(runner).place_card(W, 0, ACTION, Cards.A_WANDER)
+	assert_bool(runner.scene().call("waits_for_rules")).is_false()
+	for frame: int in 60:
+		if sim.tick == tick:
+			await get_tree().process_frame
+	assert_int(sim.tick).is_greater(tick)
+
+
+func test_ants_without_a_rule_point_at_the_board() -> void:
+	var runner: GdUnitSceneRunner = await _start("storm")
+	var panel: RulesPanel = _panel(runner)
+	panel.place_card(W, 0, A, Cards.C_SEES_FOOD)
+	panel.place_card(W, 0, ACTION, Cards.A_GRAB)
+	var world: WorldView = runner.scene().call("world")
+	for turn: int in 80:
+		if not world.note().is_open():
+			await get_tree().create_timer(0.1).timeout
+	assert_bool(world.note().is_open()).is_true()
+	assert_int(world.note().reason.advice).is_equal(IdleReason.Advice.FILL)
+	assert_int(_row(runner, 1).waiting()).is_greater(10)
+	# It does not hop from ant to ant while somebody reads it.
+	var ant: int = world.note().reason.ant
+	for turn: int in 12:
+		await get_tree().create_timer(0.1).timeout
+		assert_int(world.note().reason.ant).is_equal(ant)
+	assert_int(_row(runner, 0).waiting()).is_equal(0)
+	assert_bool(panel.slot_tile(0, A).unmet).is_true()
+	panel.place_card(W, 1, ACTION, Cards.A_WANDER)
+	for turn: int in 30:
+		if world.note().is_open():
+			await get_tree().create_timer(0.1).timeout
+	assert_bool(world.note().is_open()).is_false()
+	assert_int(_row(runner, 1).waiting()).is_equal(0)
+
+
+func test_an_empty_board_has_no_star_yet() -> void:
+	var header: BoardHeader = auto_free(BoardHeader.new())
+	add_child(header)
+	var def: ScenarioDef = Scenarios.by_id("storm")
+	header.setup(def, true)
+	var star: StarRow = header.find_children("*", "StarRow", true, false)[0]
+	header.show_cards(0, def)
+	assert_int(star.filled).is_equal(0)
+	header.show_cards(def.par_cards, def)
+	assert_int(star.filled).is_equal(1)
+	header.show_cards(def.par_cards + 1, def)
+	assert_int(star.filled).is_equal(0)
+
+
+func test_the_ring_is_only_for_keys_and_pads() -> void:
+	assert_bool(UiOverlay.hides_ring()).is_false()
+	InputHints.pointing = true
+	assert_bool(UiOverlay.hides_ring()).is_true()
+	var runner: GdUnitSceneRunner = await _start("crumbs")
+	var tile: CardTile = _panel(runner).tray_tile(Cards.A_WANDER)
+	assert_bool(tile.has_focus()).is_true()
+	assert_bool(tile.has_focus(true)).is_false()
+	runner.simulate_key_pressed(KEY_RIGHT)
+	await runner.await_input_processed()
+	assert_bool(InputHints.pointing).is_false()
+
+
+func test_the_plate_names_the_stars() -> void:
+	var road: ScenarioDef = Scenarios.by_id("road")
+	assert_str(ScenarioPlate.goals(road)).contains(str(road.par_cards)).contains("1:45")
+	var larder: ScenarioDef = Scenarios.by_id("larder")
+	assert_str(ScenarioPlate.goals(larder)).contains(str(larder.par_stock))
+	assert_object(auto_free(HudIcon.new(HudIcon.Kind.TIME))).is_not_null()

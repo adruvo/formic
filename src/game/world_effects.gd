@@ -16,7 +16,8 @@ const MAX_DELIVERIES: int = 2
 const MAX_IDLE: int = 5
 ## Question marks keep this many cells between each other.
 const IDLE_GAP: float = 2.4
-const IDLE_FONT_SIZE: int = 38
+const IDLE_FONT_SIZE: int = 30
+const IDLE_RADIUS: float = 17.0
 
 var view: WorldView
 ## Draws the marks that come by the dozen.
@@ -46,9 +47,11 @@ func clear() -> void:
 ## Finds a few ants for which no rule is true.
 func mark_idle(sim: ColonySim) -> void:
 	_idle.clear()
+	var waiting: int = 0
 	for index: int in sim.count:
 		if sim.alive[index] == 0 or sim.rule_of[index] != ColonySim.NO_RULE:
 			continue
+		waiting += 1
 		var at: Vector2 = Vector2(sim.x[index], sim.y[index])
 		var free: bool = true
 		for other: Vector2 in _idle:
@@ -57,6 +60,9 @@ func mark_idle(sim: ColonySim) -> void:
 			_idle.append(at)
 			if _idle.size() >= MAX_IDLE:
 				return
+	# An ant or two that have just hatched ask nothing.
+	if waiting < IdleReason.FEWEST:
+		_idle.clear()
 
 
 ## Flat [kind, x, y] groups from ColonySim.take_events().
@@ -114,12 +120,15 @@ func _draw() -> void:
 
 func _draw_idle(unit: float) -> void:
 	var font: Font = get_theme_font(&"font", &"HeaderLabel")
-	var left: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT
+	var middle: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER
+	var wide: float = IDLE_RADIUS * 2.0
 	for index: int in _idle.size():
-		var bob: float = 0.0 if Juice.reduced_motion else sin(_time * 4.0 + float(index)) * 4.0
-		var at: Vector2 = view.map_to_window(_idle[index]) + Vector2(-10.0, bob - unit)
-		draw_string_outline(font, at, "?", left, -1.0, IDLE_FONT_SIZE, 10, Palette.BACKGROUND_DEEP)
-		draw_string(font, at, "?", left, -1.0, IDLE_FONT_SIZE, Palette.SPOTLIGHT)
+		var bob: float = 0.0 if Juice.reduced_motion else sin(_time * 4.0 + float(index)) * 3.0
+		var at: Vector2 = view.map_to_window(_idle[index]) + Vector2(0.0, bob - unit - 10.0)
+		draw_circle(at, IDLE_RADIUS + 3.0, Palette.BACKGROUND_DEEP, true, -1.0, true)
+		draw_circle(at, IDLE_RADIUS, Palette.WAITING, true, -1.0, true)
+		var corner: Vector2 = at + Vector2(-IDLE_RADIUS, 11.0)
+		draw_string(font, corner, "?", middle, wide, IDLE_FONT_SIZE, Palette.CARD_INK)
 
 
 func _mark(kind: int, at: Vector2, age: float, unit: float) -> void:

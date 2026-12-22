@@ -4,6 +4,9 @@ extends Node
 var device: int = InputGlyphs.Device.KEYBOARD
 ## The kind of pad that was used last, for the names of its buttons.
 var family: InputGlyphs.Family = InputGlyphs.Family.XBOX
+## True after a click or a touch, false after a key or a button of a pad. Who points needs no
+## ring around the control that would answer to Enter.
+var pointing: bool = false
 ## Set while the Mobile autoload sends a key that no keyboard sent (Android back).
 var locked: bool = false
 
@@ -27,6 +30,10 @@ func _input(event: InputEvent) -> void:
 				Events.input_device_changed.emit(device)
 	if seen >= 0:
 		set_device(seen)
+	if event is InputEventMouseButton or event is InputEventScreenTouch:
+		pointing = true
+	elif event is InputEventKey or event is InputEventJoypadButton:
+		pointing = false
 
 
 func set_device(new_device: int) -> void:

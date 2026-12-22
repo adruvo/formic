@@ -5,6 +5,13 @@ extends Control
 const SPEEDS: PackedInt32Array = [0, 1, 4, 16]
 const HUD_EVERY_SECONDS: float = 0.12
 const ACTIVITY_EVERY_SECONDS: float = 0.4
+## Width of the board and the gaps beside the map.
+const SIDE_ROOM: float = 640.0
+## Height of everything beside the rules when the shelf runs under the whole screen.
+const LOW_BOARD_REST: float = 577.0
+const LOWEST_CARDS: float = 0.8
+## Time for the ants to come out of the nest before the clock waits for a rule.
+const GATHER_TICKS: int = 90
 const PICK_REACH: float = 3.0
 ## Real seconds between the win and its board of stars: the colony celebrates first.
 const VICTORY_SECONDS: float = 1.1
@@ -31,12 +38,15 @@ var _share: ShareDialog
 var _result: ResultOverlay
 
 var _content: MarginContainer
+## The map with the board beside it, and under both the shelf when it is long.
+var _floors: VBoxContainer
 var _world: WorldView
 var _panel: RulesPanel
 var _hud: GameHud
 var _runner: SimRunner = SimRunner.new()
 var _guide: HintGuide
 var _feedback: ColonyFeedback
+var _idle: IdleWatch = IdleWatch.new()
 
 
 func _ready() -> void:
@@ -87,6 +97,7 @@ func _process(delta: float) -> void:
 	if _activity_timer <= 0.0:
 		_activity_timer = ACTIVITY_EVERY_SECONDS
 		_show_activity()
+	_tell_idle(delta)
 	_world.refresh(delta)
 	_was_running = false
 	if sim.outcome != ColonySim.Outcome.RUNNING:
@@ -94,7 +105,7 @@ func _process(delta: float) -> void:
 			_finish()
 		return
 	var chosen: int = SPEEDS[_speed_index]
-	if chosen == 0:
+	if chosen == 0 or waits_for_rules():
 		return
 	_guide.advance(delta)
 	# Steps a full batch had no time for are made up later, up to a short moment.
@@ -184,6 +195,12 @@ func result() -> ResultOverlay:
 	return _result
 
 
+## Nobody has to read a shelf of cards against the clock: until the first rule is complete the
+## colony gathers at the nest and the time stands still.
+func waits_for_rules() -> bool:
+	return sim.tick >= GATHER_TICKS and sim.delivered == 0 and not rules.has_active_rule()
+
+
 ## Starts the scenario again with the rules that are on the board.
 func restart() -> void:
 	_runner.finish()
@@ -195,6 +212,7 @@ func restart() -> void:
 	_finished = false
 	_drop_finale()
 	_accumulator = 0.0
+	_idle.reset()
 	_feedback.reset(sim)
 	_world.set_sim(sim)
 	_update_hud()
@@ -350,11 +368,12 @@ func _follow_selected() -> void:
 	var active: int = rule if rule < RuleSet.MAX_RULES else -1
 	_panel.set_running_rule(caste, active)
 	var action: int = rules.card_at(caste, active, RuleSet.SLOT_ACTION) if active >= 0 else -1
-	_world.show_thought(index, active, action)
+	# An ant without a rule has more to say, see _tell_idle().
+	_world.show_thought(index if active >= 0 else -1, active, action)
 
 
 func _update_hud() -> void:
-	_hud.update_numbers(sim)
+	_hud.update_numbers(sim, waits_for_rules())
 	_hud.show_real_speed(SPEEDS[_speed_index], _runner.measured_speed())
 
 
@@ -364,6 +383,22 @@ func _show_activity() -> void:
 	_panel.set_activity(hits, sim.alive_of(_panel.caste_shown))
 	_world.mark_idle_ants()
 	_feedback.follow(sim, hits)
+	var running: float = ACTIVITY_EVERY_SECONDS if _speed_index > 0 else 0.0
+	_idle.look(sim, _panel.rows_shown(), running)
+
+
+## Says over the ants themselves why they stand still, and shows the rule on the board.
+func _tell_idle(delta: float) -> void:
+	_idle.advance(delta, _speed_index > 0)
+	var why: IdleReason = _idle.reason
+	var told: bool = _idle.telling
+	var index: int = _world.selected
+	if index >= 0:
+		told = sim.rule_of[index] == ColonySim.NO_RULE
+		why = IdleReason.of_ant(sim, index, _panel.rows_shown()) if told else why
+	# Ants that wait while the others bring food are a plan, so the board stays calm.
+	_panel.show_waiting(why if told or _idle.stuck else null, told)
+	_world.show_note(why if told else null, delta)
 
 
 func _diagnosis() -> String:
@@ -455,6 +490,29 @@ func _report_win(cards: int) -> void:
 	backend.submit_score(ScenarioScore.board_name(def), ScenarioScore.board_score(cards))
 
 
+## With all cards out two rows under the map are not enough. The shelf then runs under the
+## board too and the board gets lower, the map keeps its size.
+func _arrange() -> void:
+	var room: Vector2 = get_viewport_rect().size
+	var long: bool = CardShelf.rows_for(def.cards, room.x - SIDE_ROOM) > 2
+	var home: Control = _floors if long else _hud
+	if _panel.shelf.get_parent() != home:
+		var focused: Control = get_viewport().gui_get_focus_owner()
+		_panel.shelf.reparent(home, false)
+		if focused != null and _panel.shelf.is_ancestor_of(focused):
+			focused.grab_focus(UiOverlay.hides_ring())
+	var tile: float = (room.y - LOW_BOARD_REST) / float(RuleSet.MAX_RULES) - 6.0
+	var zoom: float = clampf(tile / CardPainter.TILE.y, LOWEST_CARDS, 1.0) if long else 1.0
+	_hud.set_low(long)
+	_panel.set_low(zoom, _hud.stage if long else null)
+	_hang_foot()
+
+
+func _hang_foot() -> void:
+	if _panel.foot().get_parent() == _hud.stage:
+		_hud.hang(_panel.foot())
+
+
 func _on_score_submitted(_board: String, success: bool, rank: int) -> void:
 	# Alone on this computer everybody is number one.
 	var online: bool = Platform.backend.backend_name() != "null"
@@ -489,7 +547,11 @@ func _build() -> void:
 	fit.add_child(_content)
 	var split: HBoxContainer = HBoxContainer.new()
 	split.add_theme_constant_override(&"separation", 10)
-	_content.add_child(split)
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_floors = VBoxContainer.new()
+	_floors.add_theme_constant_override(&"separation", 10)
+	_content.add_child(_floors)
+	_floors.add_child(split)
 	_hud = GameHud.new()
 	split.add_child(_hud)
 	_hud.build(def, SPEEDS)
@@ -512,6 +574,10 @@ func _build() -> void:
 		_hud.add_child(_panel.shelf)
 	side_column.add_child(_panel)
 	side_column.add_child(_hud.speed_bar)
+	if not PhonePage.active():
+		_arrange()
+		get_viewport().size_changed.connect(_arrange, CONNECT_DEFERRED)
+		_world.resized.connect(_hang_foot)
 	var hand: HintHand = HintHand.new()
 	hand.name = "HintHand"
 	add_child(hand)

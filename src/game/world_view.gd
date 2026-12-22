@@ -50,6 +50,7 @@ var _nest: NestView
 var _air: AmbienceLayer
 var _effects: WorldEffects
 var _thought: ThoughtBubble
+var _note: IdleNote
 var _ground_material: ShaderMaterial
 var _trail_material: ShaderMaterial
 ## The same ants close up and from afar: only one of them draws at a time.
@@ -104,6 +105,8 @@ func _ready() -> void:
 	_window.add_child(_effects)
 	_thought = ThoughtBubble.new()
 	_window.add_child(_thought)
+	_note = IdleNote.new()
+	_window.add_child(_note)
 	resized.connect(_layout)
 	if sim != null:
 		set_sim(sim)
@@ -214,6 +217,36 @@ func show_thought(index: int, rule: int, action: int) -> void:
 		return
 	var at: Vector2 = map_to_window(Vector2(sim.x[index], sim.y[index]))
 	_thought.show_rule(rule, action, at, unit() * 0.8, _window.size)
+
+
+## Opens the note over ants that stand still, null closes it. Called every frame.
+func show_note(why: IdleReason, delta: float) -> void:
+	_stay_with_ant(why)
+	_note.tell(why)
+	if _note.reason == null:
+		return
+	var index: int = _note.reason.ant
+	if index >= sim.count:
+		_note.tell(null)
+		index = 0
+	var at: Vector2 = map_to_window(Vector2(sim.x[index], sim.y[index]))
+	_note.place(at, unit() * 0.8, _window.size, delta)
+
+
+## The note stays over its ant as long as that one waits, or it would hop while it is read.
+func _stay_with_ant(why: IdleReason) -> void:
+	var told: IdleReason = _note.reason
+	if why == null or why.count < 2 or told == null or not _note.is_open():
+		return
+	var ant: int = told.ant
+	if why.key() != told.key() or ant < 0 or ant >= sim.count or sim.alive[ant] == 0:
+		return
+	if sim.rule_of[ant] == ColonySim.NO_RULE:
+		why.ant = ant
+
+
+func note() -> IdleNote:
+	return _note
 
 
 ## Uploads the state of the sim. Nothing else may step it meanwhile.

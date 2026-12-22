@@ -63,8 +63,8 @@ func _draw() -> void:
 	var ring: Color = Materials.WAX if stars > 0 else Color("a98559")
 	if locked:
 		ring = Color("4a3322")
-	if has_focus() or is_hovered():
-		ring = Palette.SPOTLIGHT if has_focus() else ring.lightened(0.25)
+	if has_focus(true) or is_hovered():
+		ring = Palette.SPOTLIGHT if has_focus(true) else ring.lightened(0.25)
 		draw_circle(MIDDLE, RADIUS + 15.0, Color(Palette.SPOTLIGHT, 0.22), true, -1.0, true)
 	draw_circle(MIDDLE, RADIUS + 8.0, ring.darkened(0.45), true, -1.0, true)
 	draw_circle(MIDDLE - Vector2(0.0, 1.5), RADIUS + 6.0, ring, true, -1.0, true)

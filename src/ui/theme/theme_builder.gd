@@ -63,7 +63,9 @@ static func _labels(theme: Theme, medium: Font, bold: Font) -> void:
 	_label_variation(theme, "AccentLabel", medium, 34, Palette.ACCENT)
 	_label_variation(theme, "KeycapLabel", medium, 24, Palette.TEXT)
 	_label_variation(theme, "ScoreLabel", bold, 72, Palette.TEXT)
-	_label_variation(theme, "HudLabel", bold, 34, Palette.TEXT)
+	_label_variation(theme, "HudLabel", bold, 36, Palette.TEXT)
+	theme.set_color("font_outline_color", "HudLabel", Palette.BACKGROUND_DEEP)
+	theme.set_constant("outline_size", "HudLabel", 8)
 	_label_variation(theme, "SubHeaderLabel", bold, 40, Palette.TEXT)
 
 

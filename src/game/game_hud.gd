@@ -36,6 +36,7 @@ var _strip: Label
 var _real_speed: Label
 var _hint_button: Button
 var _speed_buttons: Array[Button] = []
+var _key_hints: Control
 
 
 func _init() -> void:
@@ -62,6 +63,7 @@ func build(def: ScenarioDef, speeds: PackedInt32Array) -> void:
 	stage.add_child(_bar)
 	_status_chip = Materials.make_sign("Status")
 	stage.add_child(_status_chip)
+	_status_chip.minimum_size_changed.connect(_place_signs, CONNECT_DEFERRED)
 	world.resized.connect(_place_signs)
 	_status = _value_label(_status_chip)
 	goal = _build_strip()
@@ -87,7 +89,7 @@ func build_phone(shelf: CardShelf) -> void:
 
 func _fit_goal() -> void:
 	goal.size = Vector2(minf(stage.size.x * 0.62, 900.0), 0.0)
-	_status_chip.position = goal.position + Vector2(goal.size.x + 10.0, 0.0)
+	_place_signs()
 
 
 func _place_phone(shelf: CardShelf) -> void:
@@ -95,6 +97,21 @@ func _place_phone(shelf: CardShelf) -> void:
 	goal.position = Vector2(SIGN_GAP + 6.0, _bar.position.y + _bar.size.y + 8.0)
 	_drawer_button.position = Vector2(18.0, stage.size.y - _drawer_button.size.y - 18.0)
 	shelf.place()
+
+
+## A low board has no height for the line with the keys: who has all cards knows them.
+func set_low(low: bool) -> void:
+	_key_hints.visible = not low
+
+
+## Hangs the line of help over the middle of the map's lower edge.
+func hang(foot: BoardFoot) -> void:
+	var area: Rect2 = world.window_rect()
+	var wide: float = minf(BoardFoot.FLOATING.x, area.size.x - 220.0)
+	foot.size = Vector2(wide, BoardFoot.FLOATING.y)
+	foot.position = Vector2(
+		area.position.x + (area.size.x - wide) * 0.5, area.end.y - foot.size.y - SIGN_GAP
+	)
 
 
 func food_label() -> Label:
@@ -117,13 +134,27 @@ func show_real_speed(chosen: int, measured: float) -> void:
 func show_text(text: String, can_help: bool) -> void:
 	_strip.text = text
 	_hint_button.disabled = not can_help
+	# A button that answers nothing only takes room from the words.
+	_hint_button.visible = can_help
 
 
 func strip_text() -> String:
 	return _strip.text
 
 
-func update_numbers(sim: ColonySim) -> void:
+## A narrow digit must not make the signs twitch: each number gets the room of its widest one.
+static func _keep_width(label: Label) -> void:
+	var widest: String = ""
+	for index: int in label.text.length():
+		widest += "0" if label.text[index].is_valid_int() else label.text[index]
+	var font: Font = label.get_theme_font(&"font")
+	var font_size: int = label.get_theme_font_size(&"font_size")
+	var room: float = font.get_string_size(widest, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+	label.custom_minimum_size.x = maxf(label.custom_minimum_size.x, ceilf(room))
+
+
+## waits: the clock stands still until there is a rule.
+func update_numbers(sim: ColonySim, waits: bool = false) -> void:
 	var def: ScenarioDef = sim.def
 	if def.goal_food > 0:
 		_food_label.text = "%d / %d" % [sim.stock, def.goal_food]
@@ -141,6 +172,8 @@ func update_numbers(sim: ColonySim) -> void:
 	else:
 		_time_label.text = clock(now)
 	_ants_label.text = str(sim.colony_size())
+	for label: Label in [_food_label, _time_label, _ants_label]:
+		_keep_width(label)
 	var parts: PackedStringArray = PackedStringArray()
 	if def.goal_hold:
 		parts.append(tr("HUD_HOLD"))
@@ -162,7 +195,11 @@ func update_numbers(sim: ColonySim) -> void:
 	elif seconds >= 0:
 		parts.append(tr("HUD_FROST_IN" if frosty else "HUD_FLOOD_IN").format({"seconds": seconds}))
 	var alarm: bool = danger or (seconds >= 0 and seconds <= ColonySim.STORM_WARNING_SECONDS)
-	_status.add_theme_color_override(&"font_color", Palette.negative() if alarm else Palette.TEXT)
+	var color: Color = Palette.negative() if alarm else Palette.TEXT
+	if waits:
+		parts = [tr("HUD_WAITS")]
+		color = Palette.WAITING
+	_status.add_theme_color_override(&"font_color", color)
 	_status.text = "   ".join(parts)
 	_status_chip.visible = not parts.is_empty()
 	_status_chip.reset_size()
@@ -174,6 +211,26 @@ func _place_signs() -> void:
 	_bar.position = area.position + Vector2(SIGN_GAP, SIGN_GAP)
 	_bar.size = Vector2(area.size.x - SIGN_GAP * 2.0, _bar.get_combined_minimum_size().y)
 	_status_chip.position = _bar.position + Vector2(0.0, _bar.size.y + 8.0)
+	if PhonePage.active():
+		# The leaf with the goal lies there, so the sign goes to its right.
+		_status_chip.position = goal.position + Vector2(goal.size.x + 10.0, 0.0)
+		return
+	# What the scenario counts stands beside its name when there is room, so the signs cover
+	# one strip of the map and not two.
+	var name_sign: Control = _bar.get_child(0)
+	var left: float = name_sign.position.x + name_sign.size.x + 8.0
+	var needed: float = left + _status_chip.size.x + 8.0 + _numbers_width()
+	if needed <= _bar.size.x:
+		_status_chip.position = _bar.position + Vector2(left, 0.0)
+		_status_chip.size.y = _bar.size.y
+
+
+## Everything on the right side of the strip.
+func _numbers_width() -> float:
+	var wide: float = 0.0
+	for index: int in range(2, _bar.get_child_count()):
+		wide += (_bar.get_child(index) as Control).size.x + 8.0
+	return wide
 
 
 ## Seconds as minutes and seconds.
@@ -196,14 +253,14 @@ func _build_top_bar() -> HBoxContainer:
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(space)
-	var food_chip: HBoxContainer = _chip(bar, "HUD_FOOD")
+	var food_chip: HBoxContainer = _chip(bar, "HUD_FOOD", HudIcon.Kind.FOOD)
 	_food_label = _value_label(food_chip)
 	_food_bar = ProgressBar.new()
-	_food_bar.custom_minimum_size = Vector2(90.0, 18.0)
+	_food_bar.custom_minimum_size = Vector2(84.0, 18.0)
 	_food_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_food_bar.show_percentage = false
 	var back: StyleBoxFlat = StyleBoxFlat.new()
-	back.bg_color = Color(0.0, 0.0, 0.0, 0.5)
+	back.bg_color = Color("5a4331")
 	back.set_corner_radius_all(9)
 	var fill: StyleBoxFlat = StyleBoxFlat.new()
 	fill.bg_color = Palette.ACCENT
@@ -211,21 +268,20 @@ func _build_top_bar() -> HBoxContainer:
 	_food_bar.add_theme_stylebox_override(&"background", back)
 	_food_bar.add_theme_stylebox_override(&"fill", fill)
 	food_chip.add_child(_food_bar)
-	_time_label = _value_label(_chip(bar, "HUD_TIME"))
-	_ants_label = _value_label(_chip(bar, "HUD_ANTS"))
+	_time_label = _value_label(_chip(bar, "HUD_TIME", HudIcon.Kind.TIME))
+	_ants_label = _value_label(_chip(bar, "HUD_ANTS", HudIcon.Kind.ANTS))
 	_small_button(bar, "PauseButton", "GAME_PAUSE").pressed.connect(pause_pressed.emit)
 	return bar
 
 
-func _chip(bar: Control, caption_key: String) -> HBoxContainer:
+func _chip(bar: Control, caption_key: String, icon: HudIcon.Kind) -> HBoxContainer:
 	var chip: PanelContainer = Materials.make_sign(caption_key)
 	var box: HBoxContainer = HBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 10)
 	chip.add_child(box)
-	var caption: Label = Label.new()
-	caption.theme_type_variation = &"DimLabel"
-	caption.text = caption_key
-	box.add_child(caption)
+	chip.tooltip_text = caption_key
+	chip.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(HudIcon.new(icon))
 	bar.add_child(chip)
 	return box
 
@@ -318,6 +374,7 @@ func _build_bottom_bar(def: ScenarioDef, speeds: PackedInt32Array) -> Control:
 	clip.clip_contents = true
 	clip.custom_minimum_size = Vector2(0.0, 44.0)
 	clip.visible = not PhonePage.active()
+	_key_hints = clip
 	column.add_child(clip)
 	clip.add_child(hints)
 	hints.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

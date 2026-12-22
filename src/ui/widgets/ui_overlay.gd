@@ -29,10 +29,15 @@ static func close(overlay: Control) -> void:
 	var focused: Control = before
 	if focused.is_inside_tree():
 		Audio.quiet_ui()
-		focused.grab_focus(InputHints.device == InputGlyphs.Device.TOUCH)
+		focused.grab_focus(hides_ring())
+
+
+## The ring around the focused control helps only who moves it with keys or a pad.
+static func hides_ring() -> bool:
+	return InputHints.pointing or InputHints.device == InputGlyphs.Device.TOUCH
 
 
 ## Moves focus without the hover sound, for focus a screen sets by itself.
 static func focus(control: Control) -> void:
 	Audio.quiet_ui()
-	control.grab_focus(InputHints.device == InputGlyphs.Device.TOUCH)
+	control.grab_focus(hides_ring())

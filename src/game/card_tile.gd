@@ -24,6 +24,12 @@ var lifted: bool = false
 var fresh: bool = false
 ## A card is still flying to this slot.
 var arriving: bool = false
+## The condition of this card is not true for the ants the map talks about.
+var unmet: bool = false:
+	set(value):
+		if value != unmet:
+			unmet = value
+			queue_redraw()
 ## Trail slots are narrow, they show a drop with its letter.
 var narrow: bool = false
 var panel: RulesPanel
@@ -44,7 +50,7 @@ func _ready() -> void:
 	set_process(false)
 	set_notify_transform(true)
 	add_to_group(FaceAtlas.GROUP)
-	focus_entered.connect(_on_attention)
+	focus_entered.connect(_on_focused)
 	mouse_entered.connect(_on_attention)
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
@@ -168,7 +174,7 @@ func _draw() -> void:
 		_draw_slot()
 	else:
 		_draw_card()
-	if has_focus() and InputHints.device != InputGlyphs.Device.TOUCH:
+	if has_focus(true) and InputHints.device != InputGlyphs.Device.TOUCH:
 		var ring: StyleBoxFlat = StyleBoxFlat.new()
 		ring.draw_center = false
 		ring.border_color = Palette.SPOTLIGHT
@@ -216,6 +222,8 @@ func _draw_card() -> void:
 		_draw_swap()
 	if fresh:
 		_draw_fresh()
+	if unmet:
+		IdleNote.mark(self, Vector2(size.x - 9.0, 9.0), false, 14.0 * size.y / CardPainter.TILE.y)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -275,3 +283,9 @@ func _is_inside(point: Vector2) -> bool:
 
 func _on_attention() -> void:
 	hovered.emit(self)
+
+
+## Focus nobody sees draws no attention, so nothing explains itself unasked.
+func _on_focused() -> void:
+	if has_focus(true):
+		_on_attention()

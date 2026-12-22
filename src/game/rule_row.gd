@@ -25,6 +25,8 @@ var _share: float = 0.0
 var _never: bool = false
 var _lit: bool = false
 var _picked: bool = false
+## Ants that wait for this rule to be filled, finished or changed.
+var _waiting: int = 0
 var _meter: Control
 var _badge: Control
 var _arrow: Control
@@ -192,6 +194,20 @@ func set_marks(lit: bool, picked: bool) -> void:
 		_restyle()
 
 
+## ants wait for this rule, 0 for none.
+func set_waiting(ants: int) -> void:
+	if ants == _waiting:
+		return
+	_waiting = ants
+	_restyle()
+	_meter.queue_redraw()
+	_badge.queue_redraw()
+
+
+func waiting() -> int:
+	return _waiting
+
+
 func is_marked() -> bool:
 	return _lit or _picked
 
@@ -201,6 +217,9 @@ func _restyle() -> void:
 	_style.border_color = Color(Palette.SPOTLIGHT, 0.85) if _lit else PLANK.lightened(0.14)
 	_style.set_border_width_all(2 if _lit else 0)
 	_style.border_width_top = 2
+	if _waiting > 0:
+		_style.border_color = Palette.WAITING
+		_style.set_border_width_all(3)
 	queue_redraw()
 
 
@@ -245,9 +264,11 @@ func _draw_badge() -> void:
 		center + Vector2(0.0, 2.0), 19.0, Color(0.0, 0.0, 0.0, 0.45), true, -1.0, true
 	)
 	var face: Color = Color("5a3f2a").lerp(warm, _heat)
+	if _waiting > 0:
+		face = Palette.WAITING
 	_badge.draw_circle(center, 18.0, face, true, -1.0, true)
 	_badge.draw_arc(center, 17.0, PI * 1.05, PI * 1.9, 14, face.lightened(0.35), 2.0, true)
-	var ink: Color = Palette.CARD_INK if _heat > 0.35 else Palette.TEXT
+	var ink: Color = Palette.CARD_INK if _heat > 0.35 or _waiting > 0 else Palette.TEXT
 	var font: Font = get_theme_font(&"font", &"SectionLabel")
 	_badge.draw_string(
 		font,
@@ -271,9 +292,13 @@ func _draw_up() -> void:
 
 
 ## An ant, the number of ants that follow the rule and their share as a bar. A rule that
-## never gets its turn says so.
+## never gets its turn says so. A rule that ants wait for shows them under a question mark.
 func _draw_meter() -> void:
 	var middle: Vector2 = _meter.size * 0.5
+	if _waiting > 0 and tiles[RuleSet.SLOT_ACTION].card == Cards.NONE:
+		_meter_text("?", middle.y - 2.0, 40, Palette.WAITING)
+		_meter_text(str(_waiting), middle.y + 26.0, 28, Palette.WAITING)
+		return
 	if _never:
 		_meter_text(tr("RULES_NEVER"), middle.y + 8.0, 24, Palette.negative())
 		return

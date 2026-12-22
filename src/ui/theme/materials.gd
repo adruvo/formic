@@ -10,6 +10,8 @@ const SHADER: Shader = preload("res://assets/shaders/material.gdshader")
 const WOOD: Color = Color("6e4a2e")
 const PLANK: Color = Color("8b6140")
 const SIGN: Color = Color("5f3f27")
+## Signs over the map: dark enough that pale letters stand out on sand and snow alike.
+const PLATE: Color = Color("2c1b10")
 const LEAF: Color = Color("3f6127")
 const LEAF_EDGE: Color = Color("8fbf4a")
 const SOIL: Color = Color("5a3a24")
@@ -47,7 +49,8 @@ static func box(color: Color, edge: Color, radius: int, padding: float) -> Style
 static func make_sign(node_name: String) -> PanelContainer:
 	var made: PanelContainer = PanelContainer.new()
 	made.name = node_name
-	var style: StyleBoxFlat = box(SIGN, SIGN.darkened(0.4), 14, 6.0)
+	var style: StyleBoxFlat = box(PLATE, Palette.OUTLINE, 14, 6.0)
+	style.border_width_bottom = 3
 	style.content_margin_left = 18.0
 	style.content_margin_right = 18.0
 	made.add_theme_stylebox_override(&"panel", style)

@@ -1,9 +1,11 @@
 class_name CardShelf
 extends PanelContainer
 ## The shelf under the map with one card of every kind the scenario offers, always in the same
-## two groups: WHEN above, DO and TRAIL below. All of them are in sight; when there are many
-## the cards get smaller. On a phone the shelf is a drawer over the lower edge of the map: it
-## opens when a card is needed and goes away when the map is touched.
+## two rows: WHEN above, DO and TRAIL below. All of them are in sight; when there are many the
+## cards get smaller, and when that is not enough the game lets the shelf run under the board
+## as well (rows_for), so the map never pays for a long shelf. On a phone the shelf is a drawer
+## over the lower edge of the map: it opens when a card is needed and goes away when the map
+## is touched.
 
 signal opened_changed(open: bool)
 
@@ -122,6 +124,21 @@ func place(glide: bool = false) -> void:
 		_slide.tween_callback(hide)
 
 
+## Rows a shelf of this width needs for the cards at the smallest size that is still readable.
+static func rows_for(cards: PackedInt32Array, width: float) -> int:
+	var counts: PackedInt32Array = [0, 0]
+	for card: int in cards:
+		counts[_group_of(card)] += 1
+	var in_row: int = _in_row(width, ZOOMS[ZOOMS.size() - 1])
+	return ceili(float(counts[0]) / float(in_row)) + ceili(float(counts[1]) / float(in_row))
+
+
+## Cards of a size that stand side by side on a shelf of this width.
+static func _in_row(width: float, zoom: float) -> int:
+	var room: float = width - PAD * 2.0 - LABEL_WIDTH - 10.0 + float(GAP)
+	return maxi(floori(room / (CardPainter.tile_size().x * zoom + float(GAP))), 1)
+
+
 static func _group_of(card: int) -> int:
 	return 0 if Cards.kind(card) == Cards.Kind.CONDITION else 1
 
@@ -131,14 +148,12 @@ func _fit() -> void:
 	if tiles.is_empty() or size.x < 200.0 or absf(size.x - _fitted_for) < 1.0:
 		return
 	_fitted_for = size.x
-	var room: float = size.x - PAD * 2.0 - LABEL_WIDTH - 10.0
 	var best: float = ZOOMS[0]
 	var fewest: int = 99
 	for zoom: float in ZOOMS:
 		var rows: int = 0
 		for flow: HFlowContainer in _groups:
-			var width: float = CardPainter.tile_size().x * zoom * _most + float(GAP)
-			var in_row: int = maxi(floori((room + float(GAP)) / width), 1)
+			var in_row: int = _in_row(size.x, zoom * _most)
 			rows += ceili(float(flow.get_child_count()) / float(in_row))
 		if rows < fewest:
 			fewest = rows
