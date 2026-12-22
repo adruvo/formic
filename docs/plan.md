@@ -126,8 +126,9 @@ that can be told from noise on the whole map. It was not measured on a weak grap
 
 1. Nobody who does not know the game has played it. That a scenario needs its own idea is proved
    against known programs only; people will find programs that no test knows.
-2. Never run on a phone. The Android build is made in CI; touch, vibration, speed and heat on a
-   real device are unknown.
+2. Never run on a real phone. The debug APK starts in an Android 16 emulator and First Crumbs was
+   won there by touch, but it was slow: 4x reached 1.6x and the first load took over 15 seconds.
+   Speed, heat and vibration on a device are unknown.
 3. The time star of Winter Larder comes with every win, because the goal is to hold out.
 4. The known programs of Stag Party, The Web and Short Leash lose on one or two seeds of twelve:
    luck still has a say where rivals are strong. The first-hour program still wins Short Leash
