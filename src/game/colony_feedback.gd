@@ -6,6 +6,8 @@ const DELIVER_QUIET: float = 0.09
 const SOFT_GAP_MSEC: int = 140
 
 var shake: ScreenShake = ScreenShake.new()
+var moments: ColonyMoments = ColonyMoments.new()
+var ribbon: MomentRibbon = MomentRibbon.new()
 
 var _world: WorldView
 var _food_label: Label
@@ -16,6 +18,12 @@ var _soft_until: Dictionary[StringName, int] = {}
 func _init(world: WorldView, food_label: Label) -> void:
 	_world = world
 	_food_label = food_label
+	_world.add_child(ribbon)
+
+
+func reset(sim: ColonySim) -> void:
+	moments.reset(sim)
+	ribbon.clear()
 
 
 ## Plays the events since the last call.
@@ -25,6 +33,8 @@ func play_events(sim: ColonySim, delta: float) -> void:
 	if events.is_empty():
 		return
 	_world.add_effects(events)
+	moments.look(sim, events)
+	_celebrate(sim)
 	for start: int in range(0, events.size() - 2, 3):
 		match int(events[start]):
 			ColonySim.EVENT_DELIVER:
@@ -38,6 +48,9 @@ func play_events(sim: ColonySim, delta: float) -> void:
 				Audio.play_sfx(&"hatch", 0.1)
 			ColonySim.EVENT_ENEMY_ARRIVED, ColonySim.EVENT_STOLEN:
 				Audio.play_sfx(&"alarm", 0.05)
+			ColonySim.EVENT_SPOILED:
+				Audio.play_sfx(&"alarm", 0.05, 0.7)
+				shake.add_trauma(0.35)
 			ColonySim.EVENT_DUG:
 				_soft(&"dig", 0.16)
 			ColonySim.EVENT_BRIDGE:
@@ -49,6 +62,30 @@ func play_events(sim: ColonySim, delta: float) -> void:
 			ColonySim.EVENT_FLOOD:
 				Audio.play_sfx(&"thunder")
 				shake.add_trauma(0.7)
+
+
+## The first one of its kind gets a big mark on the map. In the first chapter, and for rare
+## things later, a ribbon says it in words.
+func _celebrate(sim: ColonySim) -> void:
+	for moment: StringName in moments.fresh:
+		if moment == ColonyMoments.NEST_FALLS:
+			_world.celebrate(WorldEffects.MARK_COLLAPSE, moments.place)
+			shake.add_trauma(0.8)
+			HitStop.trigger(_world.get_tree(), 0.12)
+			Audio.play_sfx(&"thunder", 0.05)
+			Haptics.play(Haptics.Kind.MEDIUM)
+		else:
+			_world.celebrate(WorldEffects.MARK_FIRST, moments.place)
+			Audio.play_sfx(&"trail" if moment == ColonyMoments.FIRST_TRAIL else &"star", 0.04)
+		var small: bool = moment == ColonyMoments.FIRST_FOOD or moment == ColonyMoments.FIRST_TRAIL
+		if not small or sim.def.chapter == 0:
+			ribbon.say(moment, _world.window_rect())
+
+
+## The scenario is won: light runs over the map from the nest.
+func victory(sim: ColonySim) -> void:
+	ribbon.clear()
+	_world.celebrate(WorldEffects.MARK_VICTORY, Vector2(sim.map.nest) + Vector2(0.5, 0.5))
 
 
 ## Ambience and music follow what the ants do. hits comes from take_rule_hits().
@@ -67,6 +104,10 @@ func follow(sim: ColonySim, hits: PackedInt32Array) -> void:
 		feet = 0.08 + 0.5 * sqrt(float(sim.alive_count) / 2000.0) * (0.7 + 0.3 * _world.camera.zoom)
 	var trail_share: float = float(on_trail) / float(maxi(total, 1))
 	Audio.set_ambience(0.7, feet, 0.4 * trail_share)
+	moments.look_at_rules(sim, hits, float(total) / float(maxi(sim.alive_count, 1)))
+	if moments.fresh.has(ColonyMoments.FIRST_TRAIL):
+		_celebrate(sim)
+		moments.fresh.clear()
 	var danger: float = ColonyMood.danger(sim.storm, sim.enemies)
 	var goal: float = sim.food_goal_progress() if sim.def.goal_food > 0 else 0.0
 	Audio.music.set_levels(ColonyMood.levels(sim.alive_count, trail_share, goal, danger))
