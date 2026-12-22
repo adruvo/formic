@@ -71,6 +71,7 @@ func _ready() -> void:
 ## of the frame reads a sim that stands still; the next batch starts at the very end.
 func _process(delta: float) -> void:
 	_runner.finish()
+	_runner.pace_with(delta)
 	_runner.measure(_runner.steps_done() if _was_running else 0, delta)
 	_feedback.play_events(sim, delta)
 	_feedback.shake.strength = Settings.data.screen_shake
@@ -98,8 +99,8 @@ func _process(delta: float) -> void:
 	_guide.advance(delta)
 	# Steps a full batch had no time for are made up later, up to a short moment.
 	_accumulator += minf(float(_asked_ticks - _runner.steps_done()), float(chosen))
-	_accumulator += delta * float(ColonySim.TICKS_PER_SECOND * chosen)
-	_asked_ticks = mini(int(_accumulator), chosen * 2)
+	_accumulator += minf(delta, SimRunner.CATCH_UP) * float(ColonySim.TICKS_PER_SECOND * chosen)
+	_asked_ticks = mini(int(_accumulator), SimRunner.most_ticks(chosen, delta))
 	_accumulator = minf(_accumulator - float(_asked_ticks), 1.0)
 	_world.tick_alpha = clampf(_accumulator, 0.0, 1.0)
 	_was_running = true
