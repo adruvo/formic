@@ -144,7 +144,8 @@ without vsync (mean and p95, and sim, draw and graphics card separately), `bench
 zoomed view, `weak` draws only 25, 12 and then 6 pictures a second and prints how much of 4x is
 left, `moments` saves frame
 sequences of the first food, a grown colony, a slain rival, a red nest that falls, a win and the
-last win. `wrong` shows what a colony says about rules that lead nowhere, `calm` films the map at
+last win. `story` shows who speaks before and after a scenario, `chapter` the map after a chapter,
+`ending` the scene at the end. `wrong` shows what a colony says about rules that lead nowhere, `calm` films the map at
 4x and 16x and prints how much its brightness jumps. `bench` also measures 16x, uncapped and at
 60 pictures a second. Set `FORMIC_OUT` to a folder to keep the pictures of all walks somewhere else than `out`.
 
@@ -167,7 +168,7 @@ star of Winter Larder must miss the known program and reward the second one. It 
 
 `balance_late_start_test.gd` lays the cards 0.7 to 2.5 seconds after the start, while the ants
 already stand around: known program and second idea win all of twelve seeds, the program of the
-first hour none (The Web: at most two).
+first hour none.
 
 The search answers two questions for each scenario: does one lucky card win it, and is the
 reference solution the only program that works.

@@ -247,8 +247,12 @@ looks at it: only a red nest that falls moves it, one soft swing of at most 5 px
   group is told once per board, because waiting can be the plan. `TroubleWatch` listens for rules
   that lead nowhere, only after seven seconds of colony time without any progress, or when ants
   die in numbers: half of the allowed losses within twelve seconds, or three quarters of them
-  while nothing got done. No winning run of the known, lean and second programs was told (684
-  runs, looked at as often as at 4x and as rarely as at 16x).
+  while nothing got done. A program that works, but too slowly, is told by `ColonyForecast`: it
+  notes food, kills and losses every three seconds, carries the pace of the last while on to the
+  end of the time and says which goal will clearly be missed. `RuleTrouble.behind` then names what
+  stands in the way: a rule hidden under an always-rule, a smaller group in one of the old
+  troubles, else the numbers and the busiest rule. The counts of told and wrongly told programs
+  are in `docs/plan.md`.
 - `AntNotice` is what the note says, `AntNote` how it looks, `NotePlace` where it lies: the place
   that hides the fewest ants, never the ones it talks about, and it stays there while it can.
   Rings and signs stand on those ants (`WorldEffects.mark_ants`), and the same rule glows on the
@@ -261,6 +265,16 @@ looks at it: only a red nest that falls moves it, one soft swing of at most 5 px
 - Texts over the map stand on dark signs (`Materials.make_sign`) with outlined letters and drawn
   icons (`HudIcon`), so snow and sand cannot swallow them.
 - `ThoughtBubble` shows the number and the action of the rule the picked ant follows.
+- `Story` holds who says what: `before` and `after_win` of every scenario, `after_loss` by reason
+  and attempt, `chapter_done` for the queen, `ending` and `farewell`. A `StoryLine` is a speaker,
+  a key and a face. `Speech` draws it; `StoryNote` is the one over the map that leaves with the
+  first card, a click or after twice the time to read it, and only comes to scenarios without a
+  star. Nothing waits for anybody who speaks. `RunEnd` records the end of a run and fills the
+  board of results.
+- After the last scenario of a chapter the way leads to the colony map once (`ColonyProgress.told`):
+  the chamber fills with what the chapter brought home (`nest_section.gdshader`, `stores`), the
+  next shaft is dug, and the queen's button starts the next scenario.
+- `Ending` runs a real colony. The last card becomes the rule of one lone ant.
 - `HintLadder.quiet`: on a board that starts empty nothing is explained before the player asks.
 
 - `WorldView` only reads the sim. Ants, bridges, food and rivals are `SwarmMesh` batches
@@ -296,18 +310,24 @@ looks at it: only a red nest that falls moves it, one soft swing of at most 5 px
   `budget_for`, at most 60 ms). A fixed cap of two frames and 16 ms held a machine that draws 25
   pictures a second at 1.6x although its processor had room. If the computer still cannot keep
   up, the game runs slower instead of dropping frames, and the real speed is shown next to the
-  speed buttons. Only the size of a batch follows the machine, never a rule.
+  speed buttons. Only the size of a batch follows the machine, never a rule. A machine counts as
+  slow when all of its last eight frames were: one long frame alone would buy a long batch and
+  with it the next long frame.
 
 The pictures on the colony map are made from the real renderer by `tools\map_pictures.cmd` and
 committed (`assets/maps`, one for each scenario). Run it again after changing a map or the ground.
+The faces of Magda and the queens are ray-marched by `portrait.gdshader` and saved by
+`tools\build_portraits.cmd` (`assets/portraits`).
 
 Sounds: `SfxSynth` renders everything in code. Short sounds are made at boot, long ones and
-the ambience loops on a worker thread. `Audio.set_ambience` fades the loops; `ColonyFeedback` derives
+the ambience loops on a worker thread. `PlaceSounds` renders the air of a place, one loop per
+biome, when a scenario of that biome opens for the first time (`Audio.set_place`).
+`Audio.set_ambience` fades the loops; `ColonyFeedback` derives
 the levels from the number of ants and the share that follows a trail. The same place sets the
 layers of the music through `ColonyMood`.
 
 Progress (`ColonyProgress`) is the `colony` section of the save: stars, best card counts,
 fewest losses, leaves, the player's program per scenario, hatchery purchases, whether the ending
-was shown. Royal jelly is earned stars and leaves minus spending. Platform writes (stats, achievement, the fewest cards leaderboard) go through
+was shown, how many chapters the queen has spoken about (`told`). Royal jelly is earned stars and leaves minus spending. Platform writes (stats, achievement, the fewest cards leaderboard) go through
 `Platform.backend` and are skipped while the build uses Valve's shared test app id
 (`GameConfig.may_write_platform`).

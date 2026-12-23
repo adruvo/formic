@@ -196,6 +196,11 @@ note: "42 ants stay at home. Rule 3 sends them home, and they are there already.
 question glow on the board. It says what happens and which rule does it, never which card is
 missing. Ants that die in numbers are told at once with the rule they died under.
 
+A program that works, but too slowly, is told as soon as its pace clearly misses a goal: "At this
+pace: 85 of 200 food. Most ants follow rule 5: Wander." The same for foes that stand and for losses
+that will pass the limit. A rule that never gets its turn is named. These are numbers and rules,
+never advice.
+
 A stopped colony moves a fifth of a second with the Step button (period, or the left stick of a
 pad), so a rule can be watched as it is followed.
 
@@ -227,6 +232,24 @@ Sandbox: all cards, both castes, beetles, a growing colony up to 2000 ants, no g
   checked (length, alphabet, version, checksum, every card) and loaded as far as the
   scenario allows; the dialog says how many cards were left out before anything changes.
 
+### Who speaks
+
+Three ants have a voice, and all of them are brief. **Magda**, an old scout with five legs and one
+feeler, tells why a place matters when a scenario opens for the first time, and what she thinks
+of it when it ends. The **queen** speaks once after every chapter, over the map of the nest, while
+the new chamber fills with what the chapter brought home. The **red queen** answers once.
+
+The thread: last winter the red ones took the old nest under the stump, and Magda was the last one
+out. With thirty ants and a queen who owns one egg the colony starts again in the leaf litter and
+walks the whole way back: moss, wood, dry bank, water, frost, and home. The red queen turns out to
+be the sister. In the ending the player lays one last card: the rule of the old scout. She
+follows it.
+
+Rules for the words: dry and warm, for adults, no exclamation marks, no baby talk, no
+explaining of cards (that is the job of the goal note and the hints), at most two or three short
+sentences. Everything can be ignored: no press is ever asked for before the ants may run, and who
+has a star in a scenario is not told its story again. The faces are realistic, not mascots.
+
 ## Look and sound
 
 The ground is painted once per map: soil grain, moss, roots, twigs, leaf litter, pebbles,
@@ -257,8 +280,8 @@ Cards are cream tiles with a colored top edge per kind (blue conditions, orange 
 trail colors for markers), icons drawn in code. They are things: a thick tile that rises under
 the pointer, hangs and swings while it is carried, flies when it is placed with a click, and is
 pressed into its recess with a wooden knock. The rule that runs lights its number, sparks run
-along its arrow, and the picked ant carries a bubble with the same number. Display font
-Grandstander, body font Outfit.
+along its arrow, and the picked ant carries a bubble with the same number. One font, Outfit, in
+three weights. Honey marks what can be pressed or is chosen, green is food and leaves.
 
 All sounds are synthesized in layers: a bed of soil rumble and crickets, footsteps that grow
 with the number of ants, a glassy shimmer while a trail is used, a wooden card snap, a plop

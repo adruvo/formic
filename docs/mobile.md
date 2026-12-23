@@ -33,19 +33,31 @@ tools\build_icon.cmd            redraw assets\icon from tools\icon_art.gd
 The Gradle project in `android/` is generated and not in git. The build is signed with the
 debug key of the computer that makes it.
 
-## Checked in the emulator (0.8.0)
+## Checked in the emulator (0.9.0)
 
-Android 16 emulator, 2400x1080, 4 cores, 2.5 GB, on a PC that was 90 percent busy and more:
+Android 16 emulator, 2400x1080, 4 cores, 2.5 GB, in the same screens at the same moments with 0.8.0
+and 0.9.0, 4 seconds a sample, all at 4x, 58 samples. How busy
+the PC was decides more than the version:
 
-- First Crumbs and Homeward were won with drags and taps only, Homeward with three stars.
-- At 4x the clock moved 87 seconds in about 21, so the full 4x, at 27 pictures a second and with
-  40 ants. Before, while the system compiled apps in the background, only 6 pictures a second came
-  and 4x was about 2x: the engine cut every frame to 133 ms. That limit is now 250 ms. On the
-  desktop at 6 pictures a second 4x went from 3.15x to 3.94x; the emulator was not that slow again.
-- Rules, notes and signs read well at that size. The note stood beside its ants, not on them.
+| Screen | PC busy | 0.8.0 | 0.9.0 |
+|--------|---------|-------|-------|
+| Homeward, 40 ants, shelf open | 14 to 54 percent | not measured | 51 to 60 fps |
+| Homeward | 39 to 77 percent | 32 to 56 fps | not measured |
+| Homeward | 82 to 100 percent | 26 to 32 fps | 26 to 40 fps |
+| Sandbox, 2000 ants | 13 to 54 percent | 60 fps | 60 fps |
+| Sandbox, 2000 ants | 69 to 100 percent | not measured | 31 to 55 fps |
 
-A card dragged in under a second while the first scenario still loaded was lost once. It did not
-happen again. A big colony, heat, battery, vibration and sound were not checked.
+- While other programs took all 16 threads of the PC, single samples of both versions fell far lower,
+  0.9.0 to 1 fps for minutes, in every screen, the colony map too. The thread that draws waited for
+  the PC then. It says nothing about a phone.
+- Homeward is slower than the big sandbox in both versions. Why was not traced: opening and closing
+  the shelf made no clear difference.
+- A save of version 5 kept its stars and the bought sandbox. About 209 MB of memory.
+- The queen spoke on the map once and Magda in the scenario; notes and signs read well at that size.
+- In 0.8.0 First Crumbs and Homeward were won with drags and taps only. Not repeated on the
+  emulator; the scripted touch walk on the desktop does the same at 1600x720.
+
+Heat, battery, vibration and sound were not checked.
 
 ## CI
 
@@ -55,6 +67,6 @@ run and thrown away with it.
 
 ## The icon
 
-`tools/icon_art.gd` draws the face of an ant, `tools/build_icon.gd` writes `assets/icon`: the
+`tools/icon_art.gd` shows the head of the queen from `tools/portrait.gdshader`, `tools/build_icon.gd` writes `assets/icon`: the
 window and exe icon, the first screen, the Android layers and a 1024 px picture for iOS.
 `test/unit/app_icon_test.gd` fails when a build would show the engine's logo instead.

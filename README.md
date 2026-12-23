@@ -79,8 +79,6 @@ Run the game: open the project in Godot and press F5, or
 - [gdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) 6.2.3, MIT, in `addons/gdUnit4`
 - [Outfit](https://github.com/Outfitio/Outfit-Fonts) font, SIL Open Font License 1.1,
   license in `assets/fonts/OFL.txt`
-- [Grandstander](https://github.com/Etcetera-Type-Co/Grandstander) font, SIL Open Font
-  License 1.1, license in `assets/fonts/OFL-Grandstander.txt`
 - [GodotSteam](https://godotsteam.com) GDExtension, MIT, fetched by
   `tools\fetch_godotsteam.cmd`, not stored in git
 

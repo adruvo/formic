@@ -135,11 +135,14 @@ func _moments() -> void:
 		get_tree().current_scene.call("_on_credits")
 		await _wait(6.0)
 		await _picture("credits")
+	if _wants("story"):
+		for id: String in ["crumbs", "road", "spider", "bridge"]:
+			await _open(id, false, 0)
+			await _picture("story_" + id)
+	if _wants("chapter"):
+		await _chapters()
 	if _wants("ending"):
-		get_tree().paused = false
-		SceneRouter.go_to_ending()
-		await _wait(14.0)
-		await _picture("ending")
+		await _ending()
 	if _wants("held"):
 		await _open("pits", true, 900)
 		var board: RulesPanel = get_tree().current_scene.call("panel")
@@ -155,6 +158,37 @@ func _moments() -> void:
 		await _open("storm", true, 900)
 		await _picture("slovak")
 		Settings.set_language("en")
+
+
+## The queen after every chapter, while the chamber fills and when all is done.
+func _chapters() -> void:
+	for chapter: int in Scenarios.CHAPTERS:
+		for def: ScenarioDef in Scenarios.of_chapter(chapter):
+			ColonyProgress.record_win(Save.data, def.id, 2, 12, 100)
+		ColonyProgress.set_told(Save.data, chapter)
+		get_tree().paused = false
+		SceneRouter.go_to_scenarios()
+		await _wait(1.6)
+		if chapter == 0:
+			await _picture("chapter_filling")
+		await _wait(4.5)
+		await _picture("chapter_%d" % (chapter + 1))
+
+
+func _ending() -> void:
+	get_tree().paused = false
+	SceneRouter.go_to_ending()
+	await _wait(5.0)
+	await _picture("ending_queen")
+	await _key(KEY_SPACE)
+	await _key(KEY_SPACE)
+	await _wait(1.0)
+	await _picture("ending_card")
+	await _key(KEY_ENTER)
+	await _wait(4.0)
+	await _picture("ending_rule")
+	await _wait(5.0)
+	await _picture("ending")
 
 
 func _scene(
@@ -196,6 +230,23 @@ func _wrong_rules() -> void:
 	await _wrong_rule("wrong_home", "homeward", "go_home", 600)
 	await _wrong_rule("wrong_deadly", "pits", carry + "wander", 780)
 	await _wrong_rule("wrong_strangers", "road", carry + "carrying go_home / follow_a", 1200)
+	await _slow_program()
+
+
+## A program that works, only not well enough. Its pace is known after half of the time.
+func _slow_program() -> void:
+	await _open("highway", false, 0)
+	var rules: RuleSet = get_tree().current_scene.get("rules")
+	var program: String = "sees_food not_carrying grab / carrying at_nest drop / "
+	rules.apply_list(
+		RuleLists.program(RuleSet.WORKER, program + "carrying go_home / wander"), false
+	)
+	var board: RulesPanel = get_tree().current_scene.call("panel")
+	board.refresh()
+	for part: int in 32:
+		_step(300)
+		await _wait(0.45)
+	await _picture("wrong_slow")
 
 
 func _wrong_rule(label: String, id: String, program: String, ticks: int) -> void:
@@ -302,6 +353,10 @@ func _open(id: String, solved: bool, ticks: int) -> void:
 	SceneRouter.go_to_game()
 	await _wait(1.4)
 	_expect_scene("Game")
+	if solved:
+		# Magda has gone by then, the pictures are about the map.
+		var hud: GameHud = get_tree().current_scene.get("_hud")
+		hud.end_story()
 	_step(ticks)
 	await _wait(1.0)
 
