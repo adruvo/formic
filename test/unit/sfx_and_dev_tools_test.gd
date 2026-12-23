@@ -58,12 +58,16 @@ func test_no_sound_clips_and_loops_are_seamless() -> void:
 		"deliver": SfxSynth.deliver(),
 		"win": SfxSynth.win(),
 		"trail": SfxSynth.trail(),
+		"speak": SfxSynth.speak(false),
+		"speak_queen": SfxSynth.speak(true),
 	}
 	var loops: Dictionary[String, AudioStreamWAV] = {
 		"soil_bed": SfxSynth.soil_bed(),
 		"patter": SfxSynth.patter(),
 		"shimmer": SfxSynth.shimmer(),
 	}
+	for biome: String in Biome.ids():
+		loops["air of " + biome] = PlaceSounds.bed(biome)
 	for sound: String in loops:
 		sounds[sound] = loops[sound]
 		assert_int(loops[sound].loop_mode).is_equal(AudioStreamWAV.LOOP_FORWARD)

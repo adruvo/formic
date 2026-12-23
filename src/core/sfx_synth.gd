@@ -204,6 +204,22 @@ static func leaf() -> AudioStreamWAV:
 	return _stream(mix, 0.32, LOOP_RATE)
 
 
+## An ant speaks: a rib drawn over a comb, three short strokes. A queen is bigger, so hers are
+## lower and slower.
+static func speak(deep: bool) -> AudioStreamWAV:
+	var mix: PackedFloat32Array = _buffer(0.62, MIX_RATE)
+	var strokes: PackedFloat32Array = [0.0, 0.13, 0.33] if deep else [0.0, 0.09, 0.15, 0.29]
+	for stroke: int in strokes.size():
+		var teeth: int = 11 - 2 * (stroke % 2)
+		var pitch: float = (640.0 if deep else 1350.0) * (1.0 + 0.09 * float(stroke % 3))
+		for tooth: int in teeth:
+			var swell: float = sin(PI * (float(tooth) + 0.5) / float(teeth))
+			var start: float = strokes[stroke] + float(tooth) * (0.0105 if deep else 0.0062)
+			_add_tone(mix, start, 0.012, Vector2(pitch, pitch * 0.8), swell * 0.7, MIX_RATE)
+			_add_noise(mix, start, 0.005, swell * 0.5, 0.5, 100 + tooth, MIX_RATE)
+	return _stream(mix, 0.13, MIX_RATE)
+
+
 ## Loop: the breath of the soil and crickets far away.
 static func soil_bed() -> AudioStreamWAV:
 	var seconds: float = 8.0

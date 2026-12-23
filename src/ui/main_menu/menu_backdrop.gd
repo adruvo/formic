@@ -9,6 +9,8 @@ const MAX_TICKS: int = 4
 
 ## The colony to show, null for the one of the menu.
 var def: ScenarioDef
+## How many times faster than life it runs.
+var pace: float = SPEED
 ## How dark the left side is, 0 for the bare view.
 var shade: float = 1.0
 
@@ -47,11 +49,16 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	Audio.set_ambience(0.7, 0.1, 0.0)
+	Audio.set_place(def.biome)
 	Audio.music.play(MusicBook.MENU)
 
 
 func colony() -> ColonySim:
 	return _sim
+
+
+func view() -> WorldView:
+	return _world
 
 
 func _layout() -> void:
@@ -62,10 +69,10 @@ func _layout() -> void:
 
 
 func _process(delta: float) -> void:
-	if Juice.reduced_motion and _sim.tick > 1500:
+	if Juice.reduced_motion and _sim.tick > 1500 and pace >= SPEED:
 		return
 	_ticks_due = minf(
-		_ticks_due + delta * SPEED * float(ColonySim.TICKS_PER_SECOND), float(MAX_TICKS)
+		_ticks_due + delta * pace * float(ColonySim.TICKS_PER_SECOND), float(MAX_TICKS)
 	)
 	while _ticks_due >= 1.0:
 		_ticks_due -= 1.0

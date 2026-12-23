@@ -32,6 +32,11 @@ var _ui_quiet_until_msec: int = 0
 var _loop_players: Dictionary[StringName, AudioStreamPlayer] = {}
 var _loop_levels: Dictionary[StringName, float] = {}
 var _render_task: int = -1
+## The place whose air is heard, the one that is wanted, and those that were rendered.
+var _place: String = ""
+var _wanted_place: String = ""
+var _beds: Dictionary[String, AudioStream] = {}
+var _bed_task: int = -1
 
 
 func _ready() -> void:
@@ -70,6 +75,8 @@ func _ready() -> void:
 	register(&"bite", SfxSynth.bite())
 	register(&"frost", SfxSynth.frost())
 	register(&"leaf", SfxSynth.leaf())
+	register(&"speak", SfxSynth.speak(false))
+	register(&"speak_queen", SfxSynth.speak(true))
 	for loop: StringName in LOOPS:
 		_loop_players[loop] = _make_player(LOOPS[loop])
 		_loop_players[loop].volume_linear = 0.0
@@ -81,12 +88,16 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	wait_for_sounds()
+	_wait_for_bed()
 
 
 func _process(delta: float) -> void:
+	_change_place()
 	for loop: StringName in LOOPS:
 		var player: AudioStreamPlayer = _loop_players[loop]
 		var level: float = _loop_levels[loop]
+		if loop == &"soil_bed" and _wanted_place != _place:
+			level = 0.0
 		if player.stream == null:
 			continue
 		if level > 0.0 and not player.playing:
@@ -121,6 +132,52 @@ func set_ambience(soil: float, feet: float, trail: float) -> void:
 	set_loop_level(&"shimmer", trail)
 
 
+## The air of a biome under everything else, "" for plain soil. The old one fades out first.
+func set_place(biome_id: String) -> void:
+	_wanted_place = biome_id
+
+
+func place() -> String:
+	return _place
+
+
+func _change_place() -> void:
+	if _wanted_place == _place or _loop_players[&"soil_bed"].stream == null:
+		return
+	# Nobody hears it, see _ready().
+	if AudioServer.get_driver_name() == "Dummy":
+		_place = _wanted_place
+		return
+	if not _beds.has(_wanted_place):
+		if _bed_task >= 0 and WorkerThreadPool.is_task_completed(_bed_task):
+			_wait_for_bed()
+		elif _bed_task < 0:
+			_bed_task = WorkerThreadPool.add_task(
+				_render_bed.bind(_wanted_place), false, "air of a place"
+			)
+		return
+	var player: AudioStreamPlayer = _loop_players[&"soil_bed"]
+	if player.playing and player.volume_linear > 0.0:
+		return
+	player.stop()
+	player.stream = _beds[_wanted_place]
+	_place = _wanted_place
+
+
+func _render_bed(biome_id: String) -> void:
+	_keep_bed.call_deferred(biome_id, PlaceSounds.bed(biome_id))
+
+
+func _keep_bed(biome_id: String, stream: AudioStream) -> void:
+	_beds[biome_id] = stream
+
+
+func _wait_for_bed() -> void:
+	if _bed_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_bed_task)
+		_bed_task = -1
+
+
 func _render_long_sounds() -> void:
 	register.call_deferred(&"trail", SfxSynth.trail())
 	register.call_deferred(&"win", SfxSynth.win())
@@ -132,6 +189,8 @@ func _render_long_sounds() -> void:
 func _set_loop_stream(loop: StringName, stream: AudioStream) -> void:
 	register(loop, stream)
 	_loop_players[loop].stream = stream
+	if loop == &"soil_bed":
+		_beds[""] = stream
 
 
 func register(sound: StringName, stream: AudioStream) -> void:

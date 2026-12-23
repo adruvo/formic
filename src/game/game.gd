@@ -74,6 +74,7 @@ func _ready() -> void:
 	_runner.after_steps = _world.write_ants
 	_set_speed(1)
 	Audio.music.play(MusicBook.GAME)
+	Audio.set_place(def.biome)
 	_update_hud()
 	_guide.update(rules)
 	var first: CardTile = _panel.tray_tile(def.cards[0]) if not def.cards.is_empty() else null
