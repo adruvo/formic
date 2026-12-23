@@ -570,4 +570,5 @@ func _build() -> void:
 	_panel.air = air
 	_guide = HintGuide.new(def, _panel, _hud, hand)
 	_feedback = ColonyFeedback.new(_world, _hud.food_label())
+	_feedback.room = _hud.free_map
 	_feedback.reset(sim)

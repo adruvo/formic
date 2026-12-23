@@ -13,6 +13,8 @@ const PULSE_GAP: float = 1.0
 var shake: ScreenShake = ScreenShake.new()
 var moments: ColonyMoments = ColonyMoments.new()
 var ribbon: MomentRibbon = MomentRibbon.new()
+## Returns the part of the map nothing else is written on, as a Rect2.
+var room: Callable
 
 var _world: WorldView
 var _food_label: Label
@@ -82,7 +84,8 @@ func _celebrate(sim: ColonySim) -> void:
 			Audio.play_sfx(&"trail" if moment == ColonyMoments.FIRST_TRAIL else &"star", 0.04)
 		var small: bool = moment == ColonyMoments.FIRST_FOOD or moment == ColonyMoments.FIRST_TRAIL
 		if not small or sim.def.chapter == 0:
-			ribbon.say(moment, _world.window_rect())
+			var area: Rect2 = room.call() if room.is_valid() else _world.window_rect()
+			ribbon.say(moment, area)
 
 
 ## The scenario is won: light runs over the map from the nest.

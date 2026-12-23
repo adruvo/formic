@@ -381,6 +381,9 @@ func test_the_scout_speaks_first_and_never_holds_anything_up() -> void:
 	var note: StoryNote = hud.story()
 	assert_object(note).is_not_null()
 	assert_str(note.line().key).is_equal(Story.before(Scenarios.by_id("crumbs")).key)
+	# What the colony achieves meanwhile is written over the map above her.
+	assert_float(hud.free_map().end.y).is_equal(note.position.y)
+	assert_float(hud.free_map().end.y).is_less(hud.world.window_rect().end.y)
 	# Two presses solve the first scenario although she is still speaking, and then she stops.
 	await _key(runner, KEY_ENTER)
 	await _key(runner, KEY_ENTER)

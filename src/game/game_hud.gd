@@ -145,6 +145,14 @@ func story() -> StoryNote:
 	return _story if is_instance_valid(_story) else null
 
 
+## The map above the words of whoever speaks.
+func free_map() -> Rect2:
+	var area: Rect2 = world.window_rect()
+	if is_instance_valid(_story):
+		area.end.y = _story.position.y
+	return area
+
+
 func _place_story() -> void:
 	if not is_instance_valid(_story):
 		return
