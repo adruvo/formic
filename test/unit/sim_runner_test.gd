@@ -27,6 +27,17 @@ func test_slow_frames_get_the_ticks_they_need() -> void:
 	assert_int(SimRunner.most_ticks(1, 30.0)).is_less(20)
 
 
+func test_one_long_frame_does_not_buy_a_long_batch() -> void:
+	var runner: SimRunner = SimRunner.new()
+	for frame: int in SimRunner.FRAMES_ASKED:
+		runner.pace_with(0.01)
+	runner.pace_with(0.2)
+	assert_int(runner.budget_usec()).is_equal(SimRunner.BUDGET_USEC)
+	for frame: int in SimRunner.FRAMES_ASKED:
+		runner.pace_with(0.05)
+	assert_int(runner.budget_usec()).is_equal(SimRunner.budget_for(0.05))
+
+
 func test_the_budget_follows_the_drawing() -> void:
 	assert_int(SimRunner.budget_for(1.0 / 144.0)).is_equal(SimRunner.BUDGET_USEC)
 	assert_int(SimRunner.budget_for(0.05)).is_greater(SimRunner.BUDGET_USEC)

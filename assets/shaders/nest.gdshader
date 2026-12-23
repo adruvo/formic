@@ -36,8 +36,7 @@ float radius_of_mound() {
 
 float height_at(vec2 p) {
 	float r = length(p);
-	float a = atan(p.y, p.x);
-	float edge = radius_of_mound() * (0.93 + 0.13 * noise(vec2(cos(a), sin(a)) * 1.7 + seed));
+	float edge = radius_of_mound() * (0.93 + 0.13 * noise(p / max(r, 0.0001) * 1.7 + seed));
 	float h = 1.0 - smoothstep(1.2, edge, r);
 	h = h * h * (3.0 - 2.0 * h);
 	// The rim of the crater is the highest place.
@@ -59,9 +58,13 @@ vec3 pellets(vec2 p, float density) {
 				continue;
 			}
 			vec2 c = o + 0.5 + (vec2(hash(i + o + 7.7), hash(i + o + 3.1)) - 0.5) * 0.8 - f;
+			// The largest pellet has a radius of 0.56.
+			if (h <= top || dot(c, c) >= 0.314) {
+				continue;
+			}
 			float size = 0.34 + 0.22 * hash(i + o + 11.0);
 			float d = length(c) / size;
-			if (d < 1.0 && h > top) {
+			if (d < 1.0) {
 				top = h;
 				float lit = dot(c / size, vec2(0.62, 0.72));
 				best = vec3(0.5 + 0.62 * lit, hash(i + o + 23.0), smoothstep(1.0, 0.82, d));
@@ -100,7 +103,7 @@ void fragment() {
 	alpha = max(alpha, body * 0.94);
 	// Three sizes of pellets, thinning out towards the rim.
 	float spread = 1.0 - smoothstep(0.55, 1.18, length(p) / radius_of_mound());
-	for (int layer = 0; layer < layers; layer++) {
+	for (int layer = 0; layer < layers && spread > 0.0; layer++) {
 		float scale = 1.9 + float(layer) * 0.8;
 		vec3 grain = pellets(p * scale + float(layer) * 13.7, spread * 0.92);
 		vec3 tint = mix(soil_dark * 1.15, soil_light * 1.3, grain.y);

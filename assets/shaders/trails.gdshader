@@ -43,7 +43,14 @@ vec2 drops(vec2 cell, float amount, float t) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 o = vec2(float(x), float(y));
 			float h = hash(i + o);
+			// No drop here, or none that reaches this pixel: the largest has a radius of 0.3.
+			if (h * 0.9 >= amount) {
+				continue;
+			}
 			vec2 c = o + 0.5 + (vec2(h, hash(i + o + 19.7)) - 0.5) * 0.7 - f;
+			if (dot(c, c) >= 0.0901) {
+				continue;
+			}
 			float present = smoothstep(h * 0.9, h * 0.9 + 0.12, amount);
 			float size = (0.13 + 0.17 * hash(i + o + 5.1)) * (0.6 + 0.4 * present) * present;
 			float d = length(c);

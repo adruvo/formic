@@ -10,10 +10,14 @@ extends RefCounted
 const THREAD_FROM: int = 1
 ## A batch stops after this time, so the game slows down instead of dropping frames. A machine
 ## that draws slowly has more time for the colony between two pictures than a fast one: there
-## the batch may take as long as the drawing does anyway.
-const BUDGET_USEC: int = 16000
+## the batch may take as long as the drawing does anyway. The rest of a frame has to fit in as
+## well: with 16 ms for the batch every other picture came too late for a 60 Hz screen.
+const BUDGET_USEC: int = 14000
 const BUDGET_MOST_USEC: int = 60000
 const FRAME_SHARE: float = 0.85
+## A machine is slow when all of this many frames were. One long frame alone would buy a long
+## batch, which makes the next frame long as well.
+const FRAMES_ASKED: int = 8
 ## Longest stretch of real time one batch makes up for. After a longer stall (a window that was
 ## dragged, an app that slept) the colony goes on from where it was.
 const CATCH_UP: float = 0.25
@@ -33,6 +37,9 @@ var _spent_usec: int = 0
 var _budget_usec: int = BUDGET_USEC
 ## Seconds the main thread waited for the running batch.
 var _waited: float = 0.0
+## Drawing times of the last frames, in a ring.
+var _drawing: PackedFloat32Array = PackedFloat32Array()
+var _frame: int = 0
 
 
 ## Most ticks one batch may be asked for at this speed: what a slow frame needs to keep the
@@ -51,7 +58,18 @@ static func budget_for(frame_seconds: float) -> int:
 ## Tells how long drawing takes beside the batch, once per frame. A batch that made the main
 ## thread wait must not buy itself more time, so the wait does not count.
 func pace_with(frame_seconds: float) -> void:
-	_budget_usec = budget_for(maxf(frame_seconds - _waited, 0.0))
+	if _drawing.is_empty():
+		_drawing.resize(FRAMES_ASKED)
+	_drawing[_frame % FRAMES_ASKED] = maxf(frame_seconds - _waited, 0.0)
+	_frame += 1
+	var quickest: float = _drawing[0]
+	for seconds: float in _drawing:
+		quickest = minf(quickest, seconds)
+	_budget_usec = budget_for(quickest)
+
+
+func budget_usec() -> int:
+	return _budget_usec
 
 
 ## Starts a batch. Waits for the one before it.

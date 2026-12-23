@@ -28,6 +28,8 @@ varying float walking;
 // An ant is long and slim: its quad is cut down to what it covers. Only the ring of an
 // inspected ant and the glow of a lit rule need the whole of it.
 varying float slim;
+// How the limbs stand in this picture, the same for the whole ant: stride, bob, feelers, jaws.
+varying flat vec4 limbs;
 const float SLIM = 0.70;
 
 void vertex() {
@@ -39,6 +41,10 @@ void vertex() {
 	VERTEX *= 1.0 + far * 0.30;
 	VERTEX.x += data.x * (f - 1.0);
 	walking = (f < 1.0 && data.x > 0.001) ? 1.0 : 0.0;
+	float t = TIME * (1.0 - still);
+	float stride = t * 24.0 + data.w * 6.283;
+	limbs = vec4(sin(stride) * walking, sin(stride * 2.0) * 0.012 * walking,
+		sin(t * (5.0 + data.w * 4.0) + data.w * 30.0) * 0.05, sin(t * 6.0 + data.w * 40.0));
 }
 
 float ellipse(vec2 p, vec2 c, vec2 r) {
@@ -55,6 +61,10 @@ float segment(vec2 p, vec2 a, vec2 b) {
 void dome(vec2 p, vec2 c, vec2 r, vec3 tint, vec3 light, float aa, inout vec3 color, inout float alpha) {
 	vec2 q = (p - c) / r;
 	float d2 = dot(q, q);
+	// Most of a quad lies beside this part.
+	if (d2 >= 1.0 + aa * 3.0) {
+		return;
+	}
 	float mask = 1.0 - smoothstep(1.0 - aa * 3.0, 1.0 + aa * 3.0, d2);
 	vec3 n = vec3(q, sqrt(max(1.0 - d2, 0.0)));
 	float lit = max(dot(n, light), 0.0);
@@ -126,8 +136,6 @@ void fragment() {
 	float soldier = rule >= soldier_from ? 1.0 : 0.0;
 	float shown = rule > 0 && rule == spot_rule ? spot : 0.0;
 	float faded = rule > 0 && rule != spot_rule ? spot : 0.0;
-	float t = TIME * (1.0 - still);
-	float stride = t * 24.0 + data.w * 6.283;
 	float aa = fwidth(p.x) * 1.1;
 	// The light and the shadow stay where the sun is, however the ant turns.
 	vec2 ux = normalize(dFdx(p) + vec2(1e-6, 0.0));
@@ -135,8 +143,8 @@ void fragment() {
 	vec3 light = normalize(vec3(-0.5 * ux - 0.62 * uy, 0.72));
 	vec2 drop = 0.10 * ux + 0.15 * uy;
 
-	float gait = sin(stride) * walking;
-	float bob = sin(stride * 2.0) * 0.012 * walking;
+	float gait = limbs.x;
+	float bob = limbs.y;
 #ifdef BOLD
 	vec3 plain = COLOR.rgb * mix(vec3(0.86, 0.80, 0.74), vec3(1.06, 1.03, 1.0), fract(data.w * 7.31));
 	vec4 ant = bold(p, load, carries, soldier, plain, light, drop, aa, gait);
@@ -168,11 +176,15 @@ void fragment() {
 		float way = turn * ground_side;
 		leg_shadow = min(leg_shadow, segment(cast, knee + vec2(way * 0.05, 0.0), foot + vec2(way * 0.18, 0.0)));
 	}
-	float wave = sin(t * (5.0 + data.w * 4.0) + data.w * 30.0) * 0.05;
-	vec2 temple = vec2(0.40, 0.06 * side);
-	vec2 elbow = temple + vec2(0.09, 0.15 * side + wave * 0.4);
-	legs = min(legs, segment(p, temple, elbow) - 0.004);
-	legs = min(legs, segment(p, elbow, elbow + vec2(0.19, 0.05 * side + wave * side)) + 0.004);
+	// Feelers, jaws and eyes are in front, the other pixels have nothing to do with them.
+	bool front = p.x > 0.28 - aa * 2.0;
+	if (front) {
+		float wave = limbs.z;
+		vec2 temple = vec2(0.40, 0.06 * side);
+		vec2 elbow = temple + vec2(0.09, 0.15 * side + wave * 0.4);
+		legs = min(legs, segment(p, temple, elbow) - 0.004);
+		legs = min(legs, segment(p, elbow, elbow + vec2(0.19, 0.05 * side + wave * side)) + 0.004);
+	}
 	float thick = 0.026;
 	float leg_mask = 1.0 - smoothstep(thick, thick + aa * 1.6, legs);
 
@@ -196,20 +208,26 @@ void fragment() {
 	float d = min(ellipse(p, belly, belly_size), min(ellipse(p, vec2(0.02, 0.0), vec2(0.17, 0.11)), ellipse(p, head, head_size)));
 	float rim = 1.0 - smoothstep(0.20, 0.24 + aa * 5.0, d);
 	alpha = max(alpha, rim * 0.72);
+	bool loaded = carries > 0.5 && p.x > -0.05;
+	if (alpha + leg_mask <= 0.0 && !front && !loaded && selected + shown <= 0.0) {
+		discard;
+	}
 	color = mix(color, dark * 1.5, leg_mask);
 	alpha = max(alpha, leg_mask * (1.0 - 0.35 * far));
 
 	// Jaws: small tongs for a worker, big hooks for a soldier.
-	float open = 0.03 + 0.03 * soldier + 0.02 * sin(t * 6.0 + data.w * 40.0) * (1.0 - carries);
-	float half_head = p.y >= bob ? 1.0 : -1.0;
-	vec2 cheek = head + vec2(head_size.x * 0.75, 0.06 * half_head);
-	vec2 hook = cheek + vec2(0.08 + 0.06 * soldier, (open + 0.02) * half_head);
-	float jaw = segment(p, cheek, hook);
-	jaw = min(jaw, segment(p, hook, hook + vec2(0.05 + 0.04 * soldier, -(open + 0.03) * half_head)));
-	float jaw_size = 0.018 + 0.012 * soldier;
-	float jaw_mask = 1.0 - smoothstep(jaw_size, jaw_size + aa * 1.5, jaw);
-	color = mix(color, dark, jaw_mask);
-	alpha = max(alpha, jaw_mask);
+	if (front) {
+		float open = 0.03 + 0.03 * soldier + 0.02 * limbs.w * (1.0 - carries);
+		float half_head = p.y >= bob ? 1.0 : -1.0;
+		vec2 cheek = head + vec2(head_size.x * 0.75, 0.06 * half_head);
+		vec2 hook = cheek + vec2(0.08 + 0.06 * soldier, (open + 0.02) * half_head);
+		float jaw = segment(p, cheek, hook);
+		jaw = min(jaw, segment(p, hook, hook + vec2(0.05 + 0.04 * soldier, -(open + 0.03) * half_head)));
+		float jaw_size = 0.018 + 0.012 * soldier;
+		float jaw_mask = 1.0 - smoothstep(jaw_size, jaw_size + aa * 1.5, jaw);
+		color = mix(color, dark, jaw_mask);
+		alpha = max(alpha, jaw_mask);
+	}
 
 	dome(p, vec2(0.02, 0.0), vec2(0.17, 0.11), tint * 0.92, light, aa, color, alpha);
 	dome(p, vec2(-0.13, 0.0), vec2(0.05, 0.05), tint * 0.7, light, aa, color, alpha);
@@ -222,20 +240,23 @@ void fragment() {
 	color = mix(color, vec3(0.05, 0.03, 0.02), 1.0 - smoothstep(0.030, 0.030 + aa, eyes));
 
 	// The crumb is held high in front of the head, with its own shadow and shine.
-	vec2 held = p - vec2(0.60, bob * 2.0);
-	float lump = length(held) - 0.016 * sin(atan(held.y, held.x) * 5.0 + data.w * 20.0);
-	float size = 0.215 + 0.05 * far;
-	float under = (1.0 - smoothstep(size * 0.7, size * 1.7, length(held - drop * 0.8))) * carries;
-	color = mix(color, vec3(0.02, 0.03, 0.0), under * 0.6 * (1.0 - alpha * 0.4));
-	alpha = max(alpha, under * 0.62);
-	float crumb = (1.0 - smoothstep(size, size + aa * 1.8, lump)) * carries;
-	vec2 bump = held / size;
-	vec3 round_n = vec3(bump, sqrt(max(1.0 - dot(bump, bump), 0.0)));
-	float glow = max(dot(round_n, light), 0.0);
-	vec3 food = load * (0.50 + 0.72 * glow) + vec3(1.0, 1.0, 0.8) * pow(glow, 18.0) * 0.55;
-	food = mix(food, load * 0.3, (1.0 - smoothstep(0.0, aa * 2.0, size - lump)) * 0.5);
-	color = mix(color, food, crumb);
-	alpha = max(alpha, crumb);
+	float crumb = 0.0;
+	if (loaded) {
+		vec2 held = p - vec2(0.60, bob * 2.0);
+		float lump = length(held) - 0.016 * sin(atan(held.y, held.x) * 5.0 + data.w * 20.0);
+		float size = 0.215 + 0.05 * far;
+		float under = 1.0 - smoothstep(size * 0.7, size * 1.7, length(held - drop * 0.8));
+		color = mix(color, vec3(0.02, 0.03, 0.0), under * 0.6 * (1.0 - alpha * 0.4));
+		alpha = max(alpha, under * 0.62);
+		crumb = 1.0 - smoothstep(size, size + aa * 1.8, lump);
+		vec2 bump = held / size;
+		vec3 round_n = vec3(bump, sqrt(max(1.0 - dot(bump, bump), 0.0)));
+		float glow = max(dot(round_n, light), 0.0);
+		vec3 food = load * (0.50 + 0.72 * glow) + vec3(1.0, 1.0, 0.8) * pow(glow, 18.0) * 0.55;
+		food = mix(food, load * 0.3, (1.0 - smoothstep(0.0, aa * 2.0, size - lump)) * 0.5);
+		color = mix(color, food, crumb);
+		alpha = max(alpha, crumb);
+	}
 
 	float ring = smoothstep(0.05 + aa, 0.03, abs(length(p) - 0.9)) * selected;
 	color = mix(color, vec3(1.0), ring);
