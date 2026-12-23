@@ -59,10 +59,10 @@ func _draw() -> void:
 	under.append(Vector2(line[-1].x, area.end.y))
 	under.append(Vector2(line[0].x, area.end.y))
 	if not Geometry2D.triangulate_polygon(under).is_empty():
-		draw_colored_polygon(under, Color(Palette.ACCENT, 0.16))
-	draw_polyline(line, Palette.ACCENT, 4.0, true)
-	draw_circle(line[-1], 6.0, Palette.ACCENT_BRIGHT, true, -1.0, true)
-	_write(caption, HORIZONTAL_ALIGNMENT_LEFT, Palette.ACCENT)
+		draw_colored_polygon(under, Color(Palette.FOOD, 0.16))
+	draw_polyline(line, Palette.FOOD, 4.0, true)
+	draw_circle(line[-1], 6.0, Palette.FOOD_BRIGHT, true, -1.0, true)
+	_write(caption, HORIZONTAL_ALIGNMENT_LEFT, Palette.FOOD)
 	if before != null:
 		_write(before_caption, HORIZONTAL_ALIGNMENT_RIGHT, Color(Palette.TEXT, 0.6))
 

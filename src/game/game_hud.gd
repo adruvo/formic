@@ -317,7 +317,7 @@ func _build_top_bar() -> HBoxContainer:
 	back.bg_color = Color("5a4331")
 	back.set_corner_radius_all(9)
 	var fill: StyleBoxFlat = StyleBoxFlat.new()
-	fill.bg_color = Palette.ACCENT
+	fill.bg_color = Palette.FOOD
 	fill.set_corner_radius_all(9)
 	_food_bar.add_theme_stylebox_override(&"background", back)
 	_food_bar.add_theme_stylebox_override(&"fill", fill)

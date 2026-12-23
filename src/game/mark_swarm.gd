@@ -47,11 +47,11 @@ func add(kind: int, at: Vector2) -> bool:
 			_put_mark(at, Color(Palette.FOOD, 1.0), 0.6, 2.2, Style.CRUMB)
 		ColonySim.EVENT_PICKUP:
 			if not Juice.simple_effects:
-				_put_mark(at, Color(Palette.ACCENT_BRIGHT, 0.7), 0.3, 1.2, Style.RING)
+				_put_mark(at, Color(Palette.FOOD_BRIGHT, 0.7), 0.3, 1.2, Style.RING)
 		ColonySim.EVENT_ANT_DIED:
 			_put_mark(at, Color(Palette.negative(), 0.7), 0.5, 1.5, Style.STAIN)
 		ColonySim.EVENT_HATCH:
-			_put_mark(at, Color(Palette.ACCENT, 1.0), 2.5, 5.5, Style.RING)
+			_put_mark(at, Color(Palette.FOOD, 1.0), 2.5, 5.5, Style.RING)
 		ColonySim.EVENT_STOLEN:
 			_put_mark(at, Color(Palette.negative(), 1.0), 2.5, 5.5, Style.RING)
 		_:

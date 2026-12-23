@@ -13,8 +13,9 @@ const OUTLINE: Color = Color("8a6240")
 const OUTLINE_BRIGHT: Color = Color("b98a5c")
 const TEXT: Color = Color("f7ecd9")
 const TEXT_DIM: Color = Color("e2cba8")
-const ACCENT: Color = Color("b4e04c")
-const ACCENT_BRIGHT: Color = Color("cdf279")
+## Honey: what can be pressed, what is chosen. Green belongs to food and leaves alone.
+const ACCENT: Color = Color("e6ab48")
+const ACCENT_BRIGHT: Color = Color("f7c974")
 const CARD_FACE: Color = Color("f4e7cf")
 const CARD_INK: Color = Color("2b1c10")
 const SOIL: Color = Color("2b1e14")
@@ -22,11 +23,12 @@ const ANT: Color = Color("f0b45c")
 const SOLDIER: Color = Color("f0603a")
 const ENEMY: Color = Color("c08cff")
 const FOOD: Color = Color("b4e04c")
+const FOOD_BRIGHT: Color = Color("cdf279")
 ## Marks the ants of one rule and the rule itself. Food, trails and danger never use it.
 const SPOTLIGHT: Color = Color("fff3cf")
 ## Ants that wait for a rule, and the rule that would help them. Not a danger, a question.
 const WAITING: Color = Color("ffb52e")
-const ACCENT_TEXT: Color = Color("142004")
+const ACCENT_TEXT: Color = Color("1f1203")
 
 ## Set by Settings. When on, meaning is never carried by red against green.
 static var color_safe: bool = false

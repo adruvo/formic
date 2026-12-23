@@ -63,11 +63,11 @@ static func draw_leaf(canvas: CanvasItem, center: Vector2, size: float, earned: 
 			var along: float = t if side == 0 else 1.0 - t
 			var wide: float = sin(PI * pow(along, 0.85)) * (0.36 if side == 0 else -0.36)
 			points.append(center + Vector2((along - 0.5) * 1.1, wide).rotated(-0.7) * size)
-	var fill: Color = Palette.ACCENT if earned else Color(Palette.BACKGROUND_DEEP, 0.8)
+	var fill: Color = Palette.FOOD if earned else Color(Palette.BACKGROUND_DEEP, 0.8)
 	canvas.draw_colored_polygon(points, fill)
 	points.append(points[0])
 	canvas.draw_polyline(points, Palette.OUTLINE_BRIGHT, 2.0, true)
 	var from: Vector2 = center + Vector2(-0.72, 0.0).rotated(-0.7) * size
 	var to: Vector2 = center + Vector2(0.4, 0.0).rotated(-0.7) * size
-	var vein: Color = Palette.ACCENT.darkened(0.45) if earned else Palette.OUTLINE_BRIGHT
+	var vein: Color = Palette.FOOD.darkened(0.45) if earned else Palette.OUTLINE_BRIGHT
 	canvas.draw_line(from, to, vein, 3.0, true)

@@ -206,10 +206,10 @@ func _mark(kind: int, at: Vector2, age: float, unit: float) -> void:
 			_ring(at, (1.5 + sqrt(age) * 6.0) * unit, Color(Palette.SPOTLIGHT, fade * 0.8), 5.0)
 			_burst(at, age, unit * 7.0, 12, Palette.FOOD, 0.3 * unit)
 		MARK_VICTORY:
-			_ring(at, (2.0 + sqrt(age) * 22.0) * unit, Color(Palette.ACCENT_BRIGHT, fade), 9.0)
+			_ring(at, (2.0 + sqrt(age) * 22.0) * unit, Color(Palette.FOOD_BRIGHT, fade), 9.0)
 			_ring(at, (2.0 + sqrt(age) * 13.0) * unit, Color(Palette.SPOTLIGHT, fade * 0.7), 5.0)
 			_burst(at, age, unit * 19.0, 34, Palette.FOOD, 0.42 * unit)
-			_burst(at, age, unit * 13.0, 21, Palette.ACCENT, 0.36 * unit)
+			_burst(at, age, unit * 13.0, 21, Palette.FOOD, 0.36 * unit)
 		ColonySim.EVENT_DUG:
 			for grain: int in 6:
 				var way: Vector2 = Vector2.from_angle(float(grain) * 1.05 + at.x)

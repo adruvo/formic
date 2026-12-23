@@ -12,6 +12,8 @@ signal share_pressed
 ## The player wants the board of the scenario before.
 signal last_board_pressed
 
+## How visible the empty rules behind the next one are.
+const LATER_ROWS: float = 0.45
 ## Small boards have room for bigger cards.
 const BIG_TILES: float = 1.14
 const BIG_TILES_UP_TO_ROWS: int = 5
@@ -143,7 +145,13 @@ func refresh() -> void:
 		tile.queue_redraw()
 	_foot.offer_last_board(has_last_board and rules.card_count() == 0 and held_card == Cards.NONE)
 	var always: int = rules.first_always(caste_shown)
+	# An empty board is one thing to fill, not a wall of holes: what comes later stays back.
+	var next: int = 0
+	for rule: int in _shown_rows:
+		if not rules.rule_is_empty(caste_shown, rule):
+			next = rule + 1
 	for row: RuleRow in _rows:
+		row.modulate.a = LATER_ROWS if row.rule > next and held_card == Cards.NONE else 1.0
 		row.visible = row.rule < _shown_rows
 		row.set_movable(_can_move_up(row.rule))
 		var below: bool = always >= 0 and row.rule > always
