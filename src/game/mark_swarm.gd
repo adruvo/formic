@@ -10,12 +10,22 @@ const ROOM: int = 96
 const SECONDS: float = 0.6
 ## The graphics card keeps birth times as half floats, which are only fine while small.
 const WRAP_SECONDS: float = 30.0
+## Real seconds between two marks of a kind. A big colony at 4x brings home sixty crumbs a second:
+## drawn one by one they were a green blaze over the nest instead of a sign that food comes in.
+const GAPS: Dictionary[int, float] = {
+	ColonySim.EVENT_DELIVER: 0.12,
+	ColonySim.EVENT_PICKUP: 0.12,
+	ColonySim.EVENT_HATCH: 0.5,
+	ColonySim.EVENT_STOLEN: 0.5,
+}
 ## Half the quad in cells, the widest ring must fit.
 const REACH: float = 5.7
 
 var _material: ShaderMaterial = SwarmMesh.shader_material(SHADER)
 var _next: int = 0
 var _time: float = 0.0
+## Time that is left until the next mark of a kind may come.
+var _rests: Dictionary[int, float] = {}
 
 
 func _init() -> void:
@@ -33,6 +43,8 @@ func clear() -> void:
 
 func advance(delta: float, unit: float) -> void:
 	_time += delta
+	for kind: int in _rests:
+		_rests[kind] -= delta
 	if _time > WRAP_SECONDS:
 		_time = 0.0
 		clear()
@@ -42,6 +54,9 @@ func advance(delta: float, unit: float) -> void:
 
 ## Shows one mark. False when this kind of event is not drawn here.
 func add(kind: int, at: Vector2) -> bool:
+	if _rests.get(kind, 0.0) > 0.0:
+		return true
+	_rests[kind] = GAPS.get(kind, 0.0)
 	match kind:
 		ColonySim.EVENT_DELIVER:
 			_put_mark(at, Color(Palette.FOOD, 1.0), 0.6, 2.2, Style.CRUMB)

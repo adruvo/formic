@@ -17,6 +17,8 @@ var _ready_cells: Dictionary[String, bool] = {}
 var _pen: Vector2 = Vector2.ZERO
 var _line_height: float = 0.0
 var _waiting: bool = false
+## Full or of another scale, but the canvases still show pictures from them until they redraw.
+var _older: Array[FaceAtlas] = []
 
 
 ## Draws the picture for a key onto the canvas. false: it is not there yet, paint it yourself.
@@ -90,14 +92,18 @@ func pixel_scale() -> float:
 
 
 static func _atlas(canvas: CanvasItem, wanted: float) -> FaceAtlas:
+	var older: Array[FaceAtlas] = []
 	if has_atlas():
 		if absf(_current._scale - wanted) < 0.002 and not _current._is_full():
 			return _current
 		# Another scale while a card swells or the window changes: only a lasting one counts.
 		if canvas is Control and (canvas as Control).scale != Vector2.ONE:
 			return null
-		_current.queue_free()
+		older = _current._older
+		_current._older = []
+		older.append(_current)
 	_current = FaceAtlas.new()
+	_current._older = older
 	_current._scale = wanted
 	_current.size = Vector2i(SIDE, SIDE)
 	_current.transparent_bg = true
@@ -143,6 +149,16 @@ func _print() -> void:
 	for key: String in ordered:
 		_ready_cells[key] = true
 	get_tree().call_group(GROUP, &"queue_redraw")
+	_drop_older.call_deferred()
 	if ordered.size() < _cells.size():
 		_waiting = true
 		_print()
+
+
+## Everyone has been told to redraw: after the next frame nobody shows the older pictures.
+func _drop_older() -> void:
+	var older: Array[FaceAtlas] = _older
+	_older = []
+	await RenderingServer.frame_post_draw
+	for atlas: FaceAtlas in older:
+		atlas.queue_free()
