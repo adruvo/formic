@@ -56,6 +56,8 @@ static func of_trouble(trouble: RuleTrouble) -> AntNotice:
 		"count": trouble.count,
 		"rule": trouble.rule + 1,
 		"trail": trouble.trail(),
+		"goal": trouble.goal,
+		"below": trouble.below + 1,
 		"card": notice.tr(Cards.name_key(trouble.action)),
 	}
 	notice.title = notice.tr(key).format(values)

@@ -40,6 +40,11 @@ func test_idle_ants_are_put_into_words_and_cards() -> void:
 
 func test_every_trouble_has_words_in_both_languages() -> void:
 	var before: String = TranslationServer.get_locale()
+	# What a title counts: ants, crumbs or foes, but a rule that is never asked has a number
+	# and an empty larder has none.
+	var numbers: Dictionary[int, String] = {
+		RuleTrouble.Kind.HIDDEN: "5", RuleTrouble.Kind.LARDER: " "
+	}
 	for language: String in ["en", "sk"]:
 		TranslationServer.set_locale(language)
 		for kind: int in RuleTrouble.Kind.size():
@@ -47,9 +52,13 @@ func test_every_trouble_has_words_in_both_languages() -> void:
 			trouble.kind = kind as RuleTrouble.Kind
 			trouble.count = 27
 			trouble.rule = 2
+			trouble.below = 4
+			trouble.goal = 60
 			trouble.action = Cards.A_FOLLOW_A
 			var notice: AntNotice = AntNotice.of_trouble(trouble)
-			assert_str(notice.title).contains("27").not_contains("TROUBLE")
+			var number: String = numbers.get(kind, "27")
+			assert_str(notice.title).contains(number).not_contains("TROUBLE")
+			assert_str(notice.title).not_contains("{")
 			assert_str(notice.words).contains("3").not_contains("TROUBLE").not_contains("{")
 			assert_int(notice.cards[-1]).is_equal(Cards.A_FOLLOW_A)
 	TranslationServer.set_locale(before)

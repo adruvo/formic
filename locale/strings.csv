@@ -418,6 +418,18 @@ TROUBLE_STRANGE,{count} ants follow strangers,Za cudzími ide mravcov: {count}
 TROUBLE_STRANGE_WHY,Somebody else laid the trail {trail} of rule {rule}.,"Stopu {trail}, po ktorej vedie pravidlo {rule}, nechal niekto cudzí."
 TROUBLE_DEADLY,{count} ants died just now,Práve zahynulo mravcov: {count}
 TROUBLE_DEADLY_WHY,They were following rule {rule}: {card}.,Riadili sa pravidlom {rule}: {card}.
+TROUBLE_HIDDEN,Rule {below} never gets its turn,Pravidlo {below} nikdy nepríde na rad
+TROUBLE_HIDDEN_WHY,Rule {rule} above it takes every ant.,Pravidlo {rule} nad ním si berie každého mravca.
+TROUBLE_LATE,At this pace: {count} of {goal} food,Týmto tempom: {count} z {goal} jedla
+TROUBLE_LATE_WHY,Most ants follow rule {rule}: {card}.,Najviac mravcov plní pravidlo {rule}: {card}.
+TROUBLE_FOES,Foes still standing: {count},Nepriatelia stále stoja: {count}
+TROUBLE_FOES_WHY,This does not bring them down. Busiest is rule {rule}: {card}.,Toto na nich nestačí. Najviac sa plní pravidlo {rule}: {card}.
+TROUBLE_HILLS,Foreign hills still standing: {count},Cudzie mraveniská stále stoja: {count}
+TROUBLE_HILLS_WHY,This does not bring them down. Busiest is rule {rule}: {card}.,Toto na ne nestačí. Najviac sa plní pravidlo {rule}: {card}.
+TROUBLE_LARDER,The larder is empty,Špajza je prázdna
+TROUBLE_LARDER_WHY,Most ants follow rule {rule}: {card}.,Najviac mravcov plní pravidlo {rule}: {card}.
+TROUBLE_BLEEDING,"At this pace {count} will die, {goal} may","Týmto tempom zahynie {count}, smie {goal}"
+TROUBLE_BLEEDING_WHY,Most of them died under rule {rule}: {card}.,Najviac ich padlo pri pravidle {rule}: {card}.
 CHART_FOOD,Food in the nest,Jedlo v hniezde
 CHART_FOES,Beaten foes,Porazení votrelci
 CHART_BEFORE,the attempt before,predošlý pokus
