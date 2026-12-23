@@ -130,14 +130,14 @@ static func rivals() -> ScenarioDef:
 	def.rock_circles = [Vector3i(46, 32, 5), Vector3i(66, 18, 4)]
 	def.pebbles = 8
 	def.workers = 80
-	def.soldiers = 34
-	def.max_ants = 108
+	def.soldiers = 48
+	def.max_ants = 122
 	def.brood_cost = 5
 	def.start_stock = 20
 	def.goal_food = 150
 	def.goal_hill = true
-	def.time_limit = 240
-	def.max_deaths = 21
+	def.time_limit = 220
+	def.max_deaths = 26
 	def.par_time = 195
 	def.par_cards = 20
 	def.uses_soldiers = true
@@ -146,7 +146,9 @@ static func rivals() -> ScenarioDef:
 		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 70, 42),
 		Vector4i(0, ScenarioDef.ENEMY_SPIDER, 76, 38),
 	]
-	def.hill_seconds = 14
+	def.hill_seconds = 12
+	# Spiders that mend: a trickle of soldiers never gets through, a road back to the fight does.
+	def.spiders_heal = 14
 	def.par_losses = 11
 	def.cards = RuleLists.war_cards([Cards.C_HURT, Cards.C_FAR, Cards.C_SCOUT])
 	def.solution = (
@@ -155,7 +157,7 @@ static func rivals() -> ScenarioDef:
 			S, "hurt go_home lay_b / sees_enemy attack / smells_b follow_b / wander"
 		)
 	)
-	# The workers call for help instead, and only then do the hurt pass the call on.
+	# Everybody who sees a foe calls for help: workers on the run, soldiers while they fight.
 	def.other = (
 		(
 			RuleLists
@@ -176,7 +178,7 @@ static func rivals() -> ScenarioDef:
 				S,
 				"""
 			hurt go_home lay_b
-			sees_enemy attack
+			sees_enemy attack lay_b
 			follow_b
 			"""
 			)

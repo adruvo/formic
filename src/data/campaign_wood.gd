@@ -15,9 +15,9 @@ static func beetles() -> ScenarioDef:
 	def.rock_rects = [Rect2i(34, 3, 6, 21), Rect2i(34, 37, 6, 20)]
 	def.rock_circles = [Vector3i(56, 12, 4), Vector3i(56, 48, 4)]
 	def.pebbles = 6
-	def.workers = 100
+	def.workers = 130
 	def.soldiers = 20
-	def.max_ants = 140
+	def.max_ants = 170
 	def.brood_cost = 5
 	def.goal_food = 80
 	def.goal_kills = 3

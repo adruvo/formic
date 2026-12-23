@@ -61,7 +61,8 @@ jobs:
       - name: Tests (all but the cross play, which has its own job)
         run: >
           godot --headless --path . -s -d --remote-debug tcp://127.0.0.1:0
-          $GDUNIT -a res://test -i res://test/unit/balance_cross_test.gd -c --ignoreHeadlessMode
+          $GDUNIT -a res://test -i res://test/unit/balance_cross_test.gd
+          -i res://test/unit/balance_late_start_test.gd -c --ignoreHeadlessMode
 
       - name: Coverage report (every non-view class has a test)
         run: godot --headless --path . -s res://tools/coverage_report.gd
@@ -113,9 +114,13 @@ jobs:
           retention-days: 14
 
   ideas:
-    name: Cross play (every scenario needs its own idea)
+    name: Cross play (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [balance_cross_test, balance_late_start_test]
     steps:
       - uses: actions/checkout@v4
 
@@ -137,13 +142,13 @@ jobs:
       - name: Tests
         run: >
           godot --headless --path . -s -d --remote-debug tcp://127.0.0.1:0
-          $GDUNIT -a res://test/unit/balance_cross_test.gd -c --ignoreHeadlessMode
+          $GDUNIT -a res://test/unit/${{ matrix.suite }}.gd -c --ignoreHeadlessMode
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cross-play-reports
+          name: cross-play-reports-${{ matrix.suite }}
           path: reports/
           if-no-files-found: ignore
 

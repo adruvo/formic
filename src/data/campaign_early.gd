@@ -208,7 +208,7 @@ static func road() -> ScenarioDef:
 	def.max_ants = 100
 	def.brood_cost = 4
 	def.goal_food = 100
-	def.time_limit = 270
+	def.time_limit = 210
 	def.par_time = 105
 	def.par_cards = 12
 	def.cards = RuleLists.campaign_cards([Cards.C_SMELLS_B, Cards.A_FOLLOW_B, Cards.M_LAY_B])

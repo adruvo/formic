@@ -70,12 +70,11 @@ static func pits() -> ScenarioDef:
 	def.workers = 80
 	def.max_ants = 80
 	def.goal_food = 120
-	def.max_deaths = 12
+	def.max_deaths = 14
 	def.time_limit = 400
 	def.par_time = 170
 	def.par_cards = 14
 	def.enemies = [
-		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 5),
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 13),
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 21),
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 46, 29),
@@ -192,7 +191,7 @@ static func scouts() -> ScenarioDef:
 	def.workers = 84
 	def.max_ants = 84
 	def.goal_food = 260
-	def.max_deaths = 16
+	def.max_deaths = 18
 	def.time_limit = 300
 	def.par_time = 160
 	def.par_cards = 13
@@ -202,6 +201,7 @@ static func scouts() -> ScenarioDef:
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 26, 44),
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 48, 53),
 		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 74, 32),
+		Vector4i(0, ScenarioDef.ENEMY_ANTLION, 20, 36),
 	]
 	def.par_losses = 8
 	def.cards = RuleLists.campaign_cards([Cards.C_FAR, Cards.C_SCOUT, Cards.C_CHANCE])
