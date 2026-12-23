@@ -7,7 +7,8 @@ const TILE_SIZE: Vector2 = Vector2(140.0, 158.0)
 const RADIUS: float = 56.0
 const MIDDLE: Vector2 = Vector2(70.0, 62.0)
 const PICTURES: String = "res://assets/maps/%s.webp"
-const LOCKED_TINT: Color = Color(0.30, 0.25, 0.22)
+## A closed place is seen through dust: dim, but what waits there can be made out.
+const LOCKED_TINT: Color = Color(0.56, 0.50, 0.46)
 const CORNERS: int = 40
 
 var def: ScenarioDef
@@ -62,7 +63,7 @@ func _draw() -> void:
 	)
 	var ring: Color = Materials.WAX if stars > 0 else Color("a98559")
 	if locked:
-		ring = Color("4a3322")
+		ring = Color("7a5a3e")
 	if has_focus(true) or is_hovered():
 		ring = Palette.SPOTLIGHT if has_focus(true) else ring.lightened(0.25)
 		draw_circle(MIDDLE, RADIUS + 15.0, Color(Palette.SPOTLIGHT, 0.22), true, -1.0, true)
@@ -72,7 +73,7 @@ func _draw() -> void:
 	draw_arc(MIDDLE, RADIUS, 0.0, TAU, 48, Color(0.0, 0.0, 0.0, 0.55), 4.0, true)
 	draw_arc(MIDDLE, RADIUS + 5.0, PI * 1.1, PI * 1.8, 20, ring.lightened(0.4), 2.5, true)
 	if locked:
-		_draw_lock(MIDDLE)
+		_draw_lock(MIDDLE + Vector2(0.0, RADIUS - 2.0))
 	if def != null and not def.is_sandbox:
 		_draw_number(MIDDLE + Vector2(-44.0, -40.0))
 
@@ -111,7 +112,7 @@ func _set_zoom(value: float) -> void:
 func _draw_number(center: Vector2) -> void:
 	draw_circle(center + Vector2(0.0, 2.0), 20.0, Color(0.0, 0.0, 0.0, 0.5), true, -1.0, true)
 	var face: Color = Palette.ACCENT if stars > 0 else Palette.CARD_FACE
-	draw_circle(center, 19.0, face.darkened(0.55) if locked else face, true, -1.0, true)
+	draw_circle(center, 19.0, face.darkened(0.34) if locked else face, true, -1.0, true)
 	var font: Font = get_theme_font(&"font", &"HeaderLabel")
 	draw_string(
 		font,
@@ -124,8 +125,10 @@ func _draw_number(center: Vector2) -> void:
 	)
 
 
+## A small seal on the lower rim, so the picture stays free.
 func _draw_lock(center: Vector2) -> void:
-	var color: Color = Color(Palette.TEXT_DIM, 0.8)
+	draw_circle(center, 29.0, Color(Palette.BACKGROUND_DEEP, 0.86), true, -1.0, true)
+	var color: Color = Palette.TEXT_DIM
 	draw_arc(center - Vector2(0.0, 9.0), 12.0, PI, TAU, 18, color, 5.0, true)
 	var body: StyleBoxFlat = StyleBoxFlat.new()
 	body.bg_color = color

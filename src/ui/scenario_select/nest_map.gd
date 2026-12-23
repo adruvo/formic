@@ -72,7 +72,7 @@ func fill(tiles: Array, sandbox_open: bool) -> void:
 		if chamber == Scenarios.CHAPTERS:
 			is_open = sandbox_open
 			_names[chamber].text = "MAP_SANDBOX"
-		_names[chamber].modulate.a = 1.0 if is_open else 0.5
+		_names[chamber].modulate.a = 1.0 if is_open else 0.82
 		_dug[chamber] = 1.0 if is_open else 0.0
 	layout()
 	var fresh: bool = seen_open >= 0 and open_chapters > seen_open

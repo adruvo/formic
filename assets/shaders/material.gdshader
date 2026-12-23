@@ -25,6 +25,13 @@ float noise(vec2 p) {
 		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// Clods of three sizes, each turned against the other, so no grid shows through.
+float crumbs(vec2 p) {
+	mat2 turn = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80));
+	vec2 q = turn * p * 2.1 + 7.0;
+	return 0.5 * noise(p) + 0.3 * noise(q) + 0.2 * noise(turn * q * 2.0 + 3.0);
+}
+
 void fragment() {
 	vec3 color = COLOR.rgb;
 	if (kind == 0) {
@@ -49,15 +56,23 @@ void fragment() {
 		color *= off < 0.0 ? 1.07 : 0.95;
 		color = mix(color, color * 1.35 + 0.03, max(rib * 0.8, vein * 0.42));
 	} else if (kind == 2) {
-		// Soil cut with a spade: layers, crumbs, small stones and a grass edge on top.
+		// Soil cut with a spade: layers, crumbs lit from above, small stones, grass on top.
 		float layer = noise(vec2(at.x * 0.004, at.y * 0.028 + noise(at * 0.012) * 1.6));
-		color *= 0.76 + 0.44 * layer;
-		color *= 0.88 + 0.24 * noise(at * 0.16);
+		color *= 0.78 + 0.40 * layer;
+		float relief = crumbs(at * 0.085) - crumbs((at + vec2(1.4, 2.6)) * 0.085);
+		color *= 1.0 + clamp(relief * 1.5, -0.26, 0.30);
+		color *= 0.95 + 0.10 * noise(at * 0.62);
 		vec2 cell = floor(at / 34.0);
 		vec2 spot = (fract(at / 34.0) - 0.25 - 0.5 * vec2(hash(cell), hash(cell + 9.0))) * 34.0;
 		float size = 2.0 + 5.0 * hash(cell + 4.0);
-		float stone = (1.0 - smoothstep(size - 1.0, size + 1.0, length(spot * vec2(0.8, 1.2)))) * step(0.66, hash(cell + 2.0));
-		color = mix(color, vec3(0.50, 0.40, 0.30) * (1.0 - spot.y * 0.06), stone * 0.62);
+		vec2 round_spot = spot * vec2(0.8, 1.2) + (noise(at * 0.3) - 0.5) * 1.6;
+		float there = step(0.66, hash(cell + 2.0));
+		float far = length(round_spot);
+		float shade = 1.0 - smoothstep(size - 1.0, size + 3.0, length(round_spot - vec2(0.8, 2.2)));
+		color *= 1.0 - 0.42 * shade * there;
+		float stone = (1.0 - smoothstep(size - 1.0, size + 0.6, far)) * there;
+		float lit = 0.92 - dot(round_spot, vec2(0.35, 0.85)) / size * 0.38;
+		color = mix(color, vec3(0.47, 0.39, 0.31) * lit * (0.75 + 0.4 * hash(cell + 6.0)), stone);
 		float edge = 9.0 + 5.0 * noise(vec2(at.x * 0.11, 1.0)) + 3.0 * noise(vec2(at.x * 0.6, 3.0));
 		color = mix(vec3(0.33, 0.44, 0.16) * (0.8 + 0.5 * noise(at * 0.3)), color, smoothstep(edge - 1.5, edge + 1.5, at.y));
 	} else {
