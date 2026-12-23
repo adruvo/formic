@@ -251,6 +251,7 @@ func test_leaf_pays_once_and_the_fewest_losses_stay() -> void:
 	assert_int(ColonyProgress.record_win(data, "alarm", 1, 20, 90, 3, true)).is_equal(1)
 	assert_int(ColonyProgress.record_win(data, "alarm", 1, 20, 90, 7, true)).is_equal(0)
 	assert_int(ColonyProgress.best_losses(data, "alarm")).is_equal(3)
+	assert_array(ColonyProgress.bests(data, "alarm")).is_equal([90, 20, 3])
 	assert_bool(ColonyProgress.has_leaf(data, "alarm")).is_true()
 	assert_int(ColonyProgress.total_leaves(data)).is_equal(1)
 	assert_int(ColonyProgress.jelly(data)).is_equal(2)

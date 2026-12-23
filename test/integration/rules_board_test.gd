@@ -325,13 +325,14 @@ func test_ants_without_a_rule_point_at_the_board() -> void:
 		if not world.note().is_open():
 			await get_tree().create_timer(0.1).timeout
 	assert_bool(world.note().is_open()).is_true()
-	assert_int(world.note().reason.advice).is_equal(IdleReason.Advice.FILL)
+	assert_bool(world.note().notice.idle).is_true()
+	assert_str(world.note().notice.words).is_equal(tr("IDLE_FILL").format({"rule": 2}))
 	assert_int(_row(runner, 1).waiting()).is_greater(10)
 	# It does not hop from ant to ant while somebody reads it.
-	var ant: int = world.note().reason.ant
+	var ant: int = world.note().notice.ants[0]
 	for turn: int in 12:
 		await get_tree().create_timer(0.1).timeout
-		assert_int(world.note().reason.ant).is_equal(ant)
+		assert_int(world.note().notice.ants[0]).is_equal(ant)
 	assert_int(_row(runner, 0).waiting()).is_equal(0)
 	assert_bool(panel.slot_tile(0, A).unmet).is_true()
 	panel.place_card(W, 1, ACTION, Cards.A_WANDER)
@@ -340,6 +341,77 @@ func test_ants_without_a_rule_point_at_the_board() -> void:
 			await get_tree().create_timer(0.1).timeout
 	assert_bool(world.note().is_open()).is_false()
 	assert_int(_row(runner, 1).waiting()).is_equal(0)
+
+
+func test_a_rule_that_leads_nowhere_is_shown_while_it_runs() -> void:
+	var runner: GdUnitSceneRunner = await _start("homeward")
+	var panel: RulesPanel = _panel(runner)
+	panel.place_card(W, 2, ACTION, Cards.A_GO_HOME)
+	# The game has to notice the new rule before the time jumps.
+	await get_tree().create_timer(0.8).timeout
+	var sim: ColonySim = runner.scene().call("resting_sim")
+	for tick: int in 900:
+		sim.step()
+	var world: WorldView = runner.scene().call("world")
+	for turn: int in 90:
+		if not world.note().is_open():
+			await get_tree().create_timer(0.1).timeout
+	assert_bool(world.note().is_open()).is_true()
+	assert_bool(world.note().notice.idle).is_false()
+	assert_bool(panel.slot_tile(2, ACTION).asking).is_true()
+	assert_int(_row(runner, 2).waiting()).is_greater(20)
+	assert_int(_row(runner, 3).waiting()).is_equal(0)
+	# It says which rule and what happens, never the card that is missing.
+	assert_str(world.note().notice.words).contains("3").not_contains("Has food")
+	panel.place_card(W, 2, A, Cards.C_CARRYING)
+	for turn: int in 20:
+		if world.note().is_open():
+			await get_tree().create_timer(0.1).timeout
+	assert_bool(world.note().is_open()).is_false()
+	assert_bool(panel.slot_tile(2, ACTION).asking).is_false()
+
+
+func test_a_stopped_colony_goes_one_step() -> void:
+	var runner: GdUnitSceneRunner = await _start("highway")
+	runner.simulate_key_pressed(KEY_PERIOD)
+	await runner.await_input_processed()
+	for frame: int in 60:
+		await get_tree().process_frame
+	assert_int(runner.scene().call("speed")).is_equal(0)
+	var sim: ColonySim = runner.scene().call("resting_sim")
+	var tick: int = sim.tick
+	(runner.find_child("Step") as Button).pressed.emit()
+	for frame: int in 400:
+		if sim.tick < tick + 12:
+			await get_tree().process_frame
+	for frame: int in 30:
+		await get_tree().process_frame
+	assert_int(sim.tick).is_equal(tick + 12)
+
+
+func test_the_hint_button_shows_its_key() -> void:
+	var runner: GdUnitSceneRunner = await _start("highway")
+	var button: Button = runner.find_child("HintButton")
+	var cap: Control = runner.find_child("HintKey")
+	assert_bool(button.is_visible_in_tree()).is_true()
+	assert_str((cap.get_child(0) as Label).text).is_equal("H")
+	InputHints.set_device(InputGlyphs.Device.GAMEPAD)
+	assert_str((cap.get_child(0) as Label).text).is_equal("RS")
+	InputHints.set_device(InputGlyphs.Device.TOUCH)
+	assert_bool(cap.visible).is_false()
+
+
+## A board that starts empty helps only who asks. A finger has to find the way as well.
+func test_a_finger_gets_help_at_once_on_an_empty_board() -> void:
+	var runner: GdUnitSceneRunner = await _start("scratch")
+	var panel: RulesPanel = _panel(runner)
+	var button: Button = runner.find_child("HintButton")
+	assert_bool(button.is_visible_in_tree()).is_true()
+	for press: int in 3:
+		_touch(_screen_point(button), true)
+		_touch(_screen_point(button), false)
+		await runner.simulate_frames(3)
+	assert_int(panel.hint_card).is_not_equal(Cards.NONE)
 
 
 func test_an_empty_board_has_no_star_yet() -> void:

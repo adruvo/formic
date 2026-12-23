@@ -44,14 +44,15 @@ func reset() -> void:
 
 
 ## Looks at the colony again. seconds: since the last look, while the colony was running.
-func look(sim: ColonySim, rows: int, seconds: float) -> void:
+## anyone_idle false: no ant was without a rule since then, so there is nobody to look for.
+func look(sim: ColonySim, rows: int, seconds: float, anyone_idle: bool = true) -> void:
 	if sim.rules.version != _version:
 		_version = sim.rules.version
 		_seen.clear()
 		_lasted = 0.0
 		_left = 0.0
 	var before: int = reason.key() if reason != null else 0
-	reason = IdleReason.find(sim, rows)
+	reason = IdleReason.find(sim, rows) if anyone_idle else null
 	if reason == null or reason.key() != before:
 		_lasted = 0.0
 		_left = 0.0

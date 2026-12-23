@@ -36,6 +36,14 @@ static func index_of(caste: int, rule: int, slot: int) -> int:
 	return (caste * MAX_RULES + rule) * STRIDE + slot
 
 
+## True when no rule of this caste holds a card.
+func is_empty_for(caste: int) -> bool:
+	for rule: int in MAX_RULES:
+		if not rule_is_empty(caste, rule):
+			return false
+	return true
+
+
 static func slot_kind(slot: int) -> Cards.Kind:
 	if slot == SLOT_ACTION:
 		return Cards.Kind.ACTION

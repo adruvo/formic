@@ -197,6 +197,7 @@ HINT_CASTE,Caste,Kasta
 ACTION_ZOOM_IN,Zoom in,Priblížiť
 ACTION_ZOOM_OUT,Zoom out,Oddialiť
 ACTION_RUN_STOP,Run / stop,Štart / stop
+ACTION_STEP_ONCE,One step,Jeden krok
 ACTION_SPEED_UP,Faster,Rýchlejšie
 ACTION_SPEED_DOWN,Slower,Pomalšie
 ACTION_RESTART,Restart,Odznova
@@ -209,6 +210,8 @@ HINT_SLOT,Rule {rule} is not finished. A card is missing in the marked slot.,Pra
 HINT_CARD,Put the card {card} into rule {rule}.,Polož kartu {card} do pravidla {rule}.
 HINT_MOVE_SLOT,"The rules are fine, the order is not. Rule {rule} sits too low.","Pravidlá sú dobré, poradie nie. Pravidlo {rule} je prinízko."
 HINT_MOVE_CARD,Press the arrow next to rule {rule} to move it up.,Stlač šípku pri pravidle {rule} a posuň ho vyššie.
+HINT_EXTRA,Everything you need is there. Rule {rule} is one too many: take its cards off.,"Máš tu všetko, čo treba. Pravidlo {rule} je navyše: vezmi z neho karty."
+HINT_TAB_LOOK,Look at the other tab.,Pozri sa do druhej záložky.
 HINT_TAB,The next card belongs on the other tab.,Ďalšia karta patrí do druhej záložky.
 SHARE_TITLE,Colony code,Kód kolónie
 SHARE_MINE,Your program as a code,Tvoj program ako kód
@@ -397,3 +400,24 @@ IDLE_FINISH,Rule {rule} has no DO card.,Pravidlu {rule} chýba karta UROB.
 IDLE_MEANT,"If they should not wait, use rule {rule}.","Ak nemajú čakať, použi pravidlo {rule}."
 IDLE_FILL,No rule fits them. Fill rule {rule}.,Žiadne pravidlo im neplatí. Doplň pravidlo {rule}.
 IDLE_CHANGE,Nothing fits. Rule {rule} is closest: change its WHEN.,Nič neplatí. Najbližšie je pravidlo {rule}: zmeň KEĎ.
+TROUBLE_HOME,{count} ants stay at home,Doma ostáva mravcov: {count}
+TROUBLE_HOME_WHY,"Rule {rule} sends them home, and they are there already.","Pravidlo {rule} ich posiela domov, a tam už sú."
+TROUBLE_FULL,{count} ants hold food at home,Doma stoja s jedlom: {count}
+TROUBLE_FULL_WHY,"They are home, and rule {rule} still tells them: {card}.","Sú doma, a pravidlo {rule} im stále hovorí: {card}."
+TROUBLE_STRAY,{count} ants carry food around,Mravce s jedlom blúdia: {count}
+TROUBLE_STRAY_WHY,"They have food, and rule {rule} tells them: {card}.","Majú jedlo, a pravidlo {rule} im hovorí: {card}."
+TROUBLE_PASS,{count} ants walk past food,Jedlo obchádza mravcov: {count}
+TROUBLE_PASS_WHY,"They see it, and rule {rule} tells them: {card}.","Vidia ho, a pravidlo {rule} im hovorí: {card}."
+TROUBLE_EMPTY,{count} ants have nothing to drop,Nemá čo položiť mravcov: {count}
+TROUBLE_EMPTY_WHY,"They carry nothing, and rule {rule} tells them: {card}.","Nič nenesú, a pravidlo {rule} im hovorí: {card}."
+TROUBLE_SPILL,Food dropped on the way: {count},Jedlo pustené cestou: {count}
+TROUBLE_SPILL_WHY,"Rule {rule} puts food down wherever an ant stands.","Pravidlo {rule} pokladá jedlo tam, kde mravec práve stojí."
+TROUBLE_NO_TRAIL,{count} ants look for trail {trail},Stopu {trail} hľadá mravcov: {count}
+TROUBLE_NO_TRAIL_WHY,"Rule {rule} follows it, but nobody leaves one.","Pravidlo {rule} ju sleduje, ale nikto ju nenecháva."
+TROUBLE_STRANGE,{count} ants follow strangers,Za cudzími ide mravcov: {count}
+TROUBLE_STRANGE_WHY,Somebody else laid the trail {trail} of rule {rule}.,"Stopu {trail}, po ktorej vedie pravidlo {rule}, nechal niekto cudzí."
+TROUBLE_DEADLY,{count} ants died just now,Práve zahynulo mravcov: {count}
+TROUBLE_DEADLY_WHY,They were following rule {rule}: {card}.,Riadili sa pravidlom {rule}: {card}.
+CHART_FOOD,Food in the nest,Jedlo v hniezde
+CHART_FOES,Beaten foes,Porazení votrelci
+CHART_BEFORE,the attempt before,predošlý pokus

@@ -109,6 +109,10 @@ speed_down={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,"physical_keycode":81), Object(InputEventJoypadButton,"button_index":9)]
 }
+step_once={
+"deadzone": 0.3,
+"events": [Object(InputEventKey,"physical_keycode":46), Object(InputEventJoypadButton,"button_index":7)]
+}
 restart={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,"physical_keycode":82), Object(InputEventJoypadButton,"button_index":3)]

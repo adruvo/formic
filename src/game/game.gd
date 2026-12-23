@@ -13,6 +13,8 @@ const LOWEST_CARDS: float = 0.8
 ## Time for the ants to come out of the nest before the clock waits for a rule.
 const GATHER_TICKS: int = 90
 const PICK_REACH: float = 3.0
+## A single step of a paused colony: a fifth of a second, every ant moves about its own length.
+const STEP_TICKS: int = 12
 ## Real seconds between the win and its board of stars: the colony celebrates first.
 const VICTORY_SECONDS: float = 1.1
 
@@ -26,6 +28,11 @@ var _accumulator: float = 0.0
 var _hud_timer: float = 0.0
 var _activity_timer: float = 0.0
 var _asked_ticks: int = 0
+## Ticks that are left of a single step.
+var _step_left: int = 0
+var _log: RunLog = RunLog.new()
+## The attempt before this one, null for none.
+var _last_log: RunLog
 var _was_running: bool = false
 var _trail_heard: bool = false
 var _finished: bool = false
@@ -46,7 +53,7 @@ var _hud: GameHud
 var _runner: SimRunner = SimRunner.new()
 var _guide: HintGuide
 var _feedback: ColonyFeedback
-var _idle: IdleWatch = IdleWatch.new()
+var _voice: ColonyVoice = ColonyVoice.new()
 
 
 func _ready() -> void:
@@ -97,7 +104,7 @@ func _process(delta: float) -> void:
 	if _activity_timer <= 0.0:
 		_activity_timer = ACTIVITY_EVERY_SECONDS
 		_show_activity()
-	_tell_idle(delta)
+	_let_ants_tell(delta)
 	_world.refresh(delta)
 	_was_running = false
 	if sim.outcome != ColonySim.Outcome.RUNNING:
@@ -105,6 +112,8 @@ func _process(delta: float) -> void:
 			_finish()
 		return
 	var chosen: int = SPEEDS[_speed_index]
+	if chosen == 0 and _step_left > 0:
+		chosen = 1
 	if chosen == 0 or waits_for_rules():
 		return
 	_guide.advance(delta)
@@ -113,6 +122,9 @@ func _process(delta: float) -> void:
 	_accumulator += minf(delta, SimRunner.CATCH_UP) * float(ColonySim.TICKS_PER_SECOND * chosen)
 	_asked_ticks = mini(int(_accumulator), SimRunner.most_ticks(chosen, delta))
 	_accumulator = minf(_accumulator - float(_asked_ticks), 1.0)
+	if _speed_index == 0:
+		_asked_ticks = mini(_asked_ticks, _step_left)
+		_step_left -= _asked_ticks
 	_world.tick_alpha = clampf(_accumulator, 0.0, 1.0)
 	_was_running = true
 	_runner.start(sim, _asked_ticks)
@@ -137,6 +149,8 @@ func _input(event: InputEvent) -> void:
 		_set_speed(mini(_speed_index + 1, SPEEDS.size() - 1))
 	elif event.is_action_pressed(&"speed_down"):
 		_set_speed(maxi(_speed_index - 1, 0))
+	elif event.is_action_pressed(&"step_once", true):
+		step_once()
 	elif event.is_action_pressed(&"restart"):
 		restart()
 	elif event.is_action_pressed(&"hint"):
@@ -201,6 +215,13 @@ func waits_for_rules() -> bool:
 	return sim.tick >= GATHER_TICKS and sim.delivered == 0 and not rules.has_active_rule()
 
 
+## Lets a stopped colony do one small step, so a rule can be watched as it is followed.
+func step_once() -> void:
+	if _speed_index != 0:
+		_set_speed(0)
+	_step_left = STEP_TICKS
+
+
 ## Starts the scenario again with the rules that are on the board.
 func restart() -> void:
 	_runner.finish()
@@ -212,7 +233,10 @@ func restart() -> void:
 	_finished = false
 	_drop_finale()
 	_accumulator = 0.0
-	_idle.reset()
+	_step_left = 0
+	_last_log = _log if _log.points.size() > 2 else _last_log
+	_log = RunLog.new()
+	_voice.reset()
 	_feedback.reset(sim)
 	_world.set_sim(sim)
 	_update_hud()
@@ -326,6 +350,7 @@ func _leave(to_next: bool) -> void:
 
 func _set_speed(index: int) -> void:
 	_speed_index = clampi(index, 0, SPEEDS.size() - 1)
+	_step_left = 0
 	if _speed_index > 0:
 		_last_running_speed = _speed_index
 	_runner.reset_meter()
@@ -369,7 +394,7 @@ func _follow_selected() -> void:
 	var active: int = rule if rule < RuleSet.MAX_RULES else -1
 	_panel.set_running_rule(caste, active)
 	var action: int = rules.card_at(caste, active, RuleSet.SLOT_ACTION) if active >= 0 else -1
-	# An ant without a rule has more to say, see _tell_idle().
+	# An ant without a rule has more to say, see ColonyVoice.
 	_world.show_thought(index if active >= 0 else -1, active, action)
 
 
@@ -380,26 +405,22 @@ func _update_hud() -> void:
 
 ## How many ants follow each rule, who has none, and the sound that goes with it.
 func _show_activity() -> void:
+	_log.note(sim)
 	var hits: PackedInt32Array = sim.take_rule_hits()
 	_panel.set_activity(hits, sim.alive_of(_panel.caste_shown))
-	_world.mark_idle_ants()
 	_feedback.follow(sim, hits)
 	var running: float = ACTIVITY_EVERY_SECONDS if _speed_index > 0 else 0.0
-	_idle.look(sim, _panel.rows_shown(), running)
+	_voice.look(sim, _panel.rows_shown(), hits, running)
+	_hud.invite_hint(_voice.is_stuck())
+	var trouble: TroubleWatch = _voice.trouble
+	_world.mark_ants(trouble.trouble if trouble.telling else null, _voice.anyone_idle)
 
 
-## Says over the ants themselves why they stand still, and shows the rule on the board.
-func _tell_idle(delta: float) -> void:
-	_idle.advance(delta, _speed_index > 0)
-	var why: IdleReason = _idle.reason
-	var told: bool = _idle.telling
-	var index: int = _world.selected
-	if index >= 0:
-		told = sim.rule_of[index] == ColonySim.NO_RULE
-		why = IdleReason.of_ant(sim, index, _panel.rows_shown()) if told else why
-	# Ants that wait while the others bring food are a plan, so the board stays calm.
-	_panel.show_waiting(why if told or _idle.stuck else null, told)
-	_world.show_note(why if told else null, delta)
+## Says near the ants themselves what is wrong, and shows the rule on the board.
+func _let_ants_tell(delta: float) -> void:
+	_voice.advance(sim, _panel.rows_shown(), _world.selected, delta, _speed_index > 0)
+	_panel.show_waiting(_voice.why, _voice.told, _voice.wrong)
+	_world.show_note(_voice.notice, _hud.signs(), delta)
 
 
 func _diagnosis() -> String:
@@ -409,17 +430,14 @@ func _diagnosis() -> String:
 
 func _finish() -> void:
 	_finished = true
+	_log.note(sim, true)
 	_update_hud()
 	var won: bool = sim.outcome == ColonySim.Outcome.WON
 	var seconds: int = int(sim.seconds())
 	var cards: int = rules.card_count()
 	var losses: int = sim.losses()
 	var leaf: bool = ScenarioScore.leaf(def, won, losses)
-	var before: Array[int] = [
-		ColonyProgress.best_time(Save.data, def.id),
-		ColonyProgress.best_cards(Save.data, def.id),
-		ColonyProgress.best_losses(Save.data, def.id),
-	]
+	var before: Array[int] = ColonyProgress.bests(Save.data, def.id)
 	var stars: int = ScenarioScore.stars(def, won, float(seconds), cards, sim.stock)
 	var gain: int = 0
 	if not won:
@@ -438,6 +456,8 @@ func _finish() -> void:
 	made.losses = losses
 	made.stock = sim.stock
 	made.leaf = leaf
+	made.run = _log
+	made.run_before = _last_log
 	made.best_before = before
 	made.jelly_gain = gain
 	made.lose_reason = sim.lose_reason
@@ -453,7 +473,7 @@ func _finish() -> void:
 	if not won:
 		_open_result(made)
 		return
-	_report_win(cards)
+	WinReport.send(def, sim.delivered, cards, _on_score_submitted)
 	_feedback.victory(sim)
 	_waiting = made
 	_finale = create_tween()
@@ -474,21 +494,6 @@ func _open_result(made: ResultOverlay) -> void:
 	_halt()
 	_result = made
 	UiOverlay.open(_content, _result, self)
-
-
-## Stats and the fewest cards leaderboard. Never written to Valve's shared test app.
-func _report_win(cards: int) -> void:
-	var backend: PlatformBackend = Platform.backend
-	if not GameConfig.may_write_platform(backend.backend_name()):
-		return
-	backend.add_stat_int(GameConfig.STAT_WINS, 1)
-	backend.add_stat_int(GameConfig.STAT_FOOD, sim.delivered)
-	if def.index >= 1:
-		backend.unlock_achievement(GameConfig.ACHIEVEMENT_FIRST_HIGHWAY)
-	backend.store_stats()
-	if not backend.score_submitted.is_connected(_on_score_submitted):
-		backend.score_submitted.connect(_on_score_submitted)
-	backend.submit_score(ScenarioScore.board_name(def), ScenarioScore.board_score(cards))
 
 
 ## With all cards out two rows under the map are not enough. The shelf then runs under the
@@ -558,6 +563,7 @@ func _build() -> void:
 	_hud.build(def, SPEEDS)
 	_hud.speed_chosen.connect(_set_speed)
 	_hud.restart_pressed.connect(restart)
+	_hud.step_pressed.connect(step_once)
 	_hud.pause_pressed.connect(open_pause)
 	_hud.hint_pressed.connect(ask_hint)
 	_world = _hud.world

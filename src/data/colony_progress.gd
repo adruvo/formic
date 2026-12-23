@@ -54,6 +54,11 @@ static func best_losses(data: Dictionary, id: String) -> int:
 	return _number(_section(data, "best_losses").get(id, -1))
 
 
+## Best time, cards and losses together, as the result shows them.
+static func bests(data: Dictionary, id: String) -> Array[int]:
+	return [best_time(data, id), best_cards(data, id), best_losses(data, id)]
+
+
 static func has_leaf(data: Dictionary, id: String) -> bool:
 	return _section(data, "leaves").has(id)
 

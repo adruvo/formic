@@ -14,8 +14,10 @@ const MAX_VALUES: int = 400
 ## More deliveries in one frame than this would melt into one blob over the nest.
 const MAX_DELIVERIES: int = 2
 const MAX_IDLE: int = 5
-## Question marks keep this many cells between each other.
+## Signs over ants keep this many cells between each other.
 const IDLE_GAP: float = 2.4
+## How fast such a sign comes and goes.
+const IDLE_FADE: float = 3.0
 const IDLE_FONT_SIZE: int = 30
 const IDLE_RADIUS: float = 17.0
 
@@ -29,8 +31,13 @@ var _time: float = 0.0
 var _was_busy: bool = false
 ## Flat [kind, x, y, age] groups.
 var _marks: PackedFloat32Array = PackedFloat32Array()
-## Places of ants without a rule.
-var _idle: PackedVector2Array = PackedVector2Array()
+## Ants with a sign over them, where they are and how much of the sign is there. A sign stays
+## with its ant as long as that one has the same trouble, so nothing hops about.
+var _signed: PackedInt32Array = PackedInt32Array()
+var _signs: PackedVector2Array = PackedVector2Array()
+var _shown: PackedFloat32Array = PackedFloat32Array()
+var _wanted: PackedByteArray = PackedByteArray()
+var _sign: String = "?"
 
 
 func _ready() -> void:
@@ -40,29 +47,80 @@ func _ready() -> void:
 
 func clear() -> void:
 	_marks.clear()
-	_idle.clear()
+	_signed.clear()
+	_signs.clear()
+	_shown.clear()
+	_wanted.clear()
 	small.clear()
 
 
-## Finds a few ants for which no rule is true.
-func mark_idle(sim: ColonySim) -> void:
-	_idle.clear()
+## Puts a sign over a few ants for which no rule is true, or over those of a rule that gets
+## them nowhere. anyone_idle false: nobody was without a rule lately, so nobody is looked for.
+func mark_ants(sim: ColonySim, trouble: RuleTrouble, anyone_idle: bool) -> void:
+	var sign: String = "?" if trouble == null else "!"
+	if sign != _sign:
+		clear_signs()
+		_sign = sign
+	for at: int in _signed.size():
+		var index: int = _signed[at]
+		var stays: bool = index < sim.count and sim.alive[index] != 0
+		if trouble == null:
+			stays = stays and anyone_idle and sim.rule_of[index] == ColonySim.NO_RULE
+		else:
+			stays = stays and sim.rule_of[index] == trouble.rule
+			stays = stays and sim.caste[index] == trouble.caste
+		_wanted[at] = int(stays)
+	if trouble != null:
+		for index: int in trouble.members:
+			_sign_ant(sim, index)
+	elif anyone_idle:
+		_mark_idle(sim)
+
+
+func _mark_idle(sim: ColonySim) -> void:
 	var waiting: int = 0
 	for index: int in sim.count:
 		if sim.alive[index] == 0 or sim.rule_of[index] != ColonySim.NO_RULE:
 			continue
 		waiting += 1
-		var at: Vector2 = Vector2(sim.x[index], sim.y[index])
-		var free: bool = true
-		for other: Vector2 in _idle:
-			free = free and at.distance_to(other) > IDLE_GAP
-		if free:
-			_idle.append(at)
-			if _idle.size() >= MAX_IDLE:
+		# An ant or two that have just hatched ask nothing.
+		if waiting >= IdleReason.FEWEST:
+			_sign_ant(sim, index)
+			if _signed.size() >= MAX_IDLE:
 				return
-	# An ant or two that have just hatched ask nothing.
-	if waiting < IdleReason.FEWEST:
-		_idle.clear()
+
+
+func _sign_ant(sim: ColonySim, index: int) -> void:
+	if _signed.size() >= MAX_IDLE or _signed.has(index):
+		return
+	var at: Vector2 = Vector2(sim.x[index], sim.y[index])
+	for other: Vector2 in _signs:
+		if at.distance_to(other) <= IDLE_GAP:
+			return
+	_signed.append(index)
+	_signs.append(at)
+	_shown.append(0.0)
+	_wanted.append(1)
+
+
+func clear_signs() -> void:
+	for at: int in _wanted.size():
+		_wanted[at] = 0
+
+
+## The signs go with their ants. Called while nobody steps the sim.
+func follow_ants(sim: ColonySim, delta: float) -> void:
+	for at: int in range(_signed.size() - 1, -1, -1):
+		var index: int = _signed[at]
+		var there: bool = index < sim.count and sim.alive[index] != 0 and _wanted[at] != 0
+		_shown[at] = move_toward(_shown[at], 1.0 if there else 0.0, delta * IDLE_FADE)
+		if not there and _shown[at] <= 0.0:
+			_signed.remove_at(at)
+			_signs.remove_at(at)
+			_shown.remove_at(at)
+			_wanted.remove_at(at)
+		elif there:
+			_signs[at] = Vector2(sim.x[index], sim.y[index])
 
 
 ## Flat [kind, x, y] groups from ColonySim.take_events().
@@ -98,7 +156,7 @@ func advance(delta: float) -> void:
 			kept.append(age)
 	_marks = kept
 	small.advance(delta, view.unit())
-	var busy: bool = not _marks.is_empty() or not _idle.is_empty()
+	var busy: bool = not _marks.is_empty() or not _signed.is_empty()
 	busy = busy or storm > 0.01 or snow > 0.01
 	# An empty layer stays as it is, once it has been wiped.
 	if busy or _was_busy:
@@ -122,13 +180,14 @@ func _draw_idle(unit: float) -> void:
 	var font: Font = get_theme_font(&"font", &"HeaderLabel")
 	var middle: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER
 	var wide: float = IDLE_RADIUS * 2.0
-	for index: int in _idle.size():
-		var bob: float = 0.0 if Juice.reduced_motion else sin(_time * 4.0 + float(index)) * 3.0
-		var at: Vector2 = view.map_to_window(_idle[index]) + Vector2(0.0, bob - unit - 10.0)
-		draw_circle(at, IDLE_RADIUS + 3.0, Palette.BACKGROUND_DEEP, true, -1.0, true)
-		draw_circle(at, IDLE_RADIUS, Palette.WAITING, true, -1.0, true)
+	for index: int in _signs.size():
+		var seen: float = _shown[index]
+		var at: Vector2 = view.map_to_window(_signs[index]) - Vector2(0.0, unit + 10.0)
+		draw_circle(at, IDLE_RADIUS + 3.0, Color(Palette.BACKGROUND_DEEP, seen), true, -1.0, true)
+		draw_circle(at, IDLE_RADIUS, Color(Palette.WAITING, seen), true, -1.0, true)
 		var corner: Vector2 = at + Vector2(-IDLE_RADIUS, 11.0)
-		draw_string(font, corner, "?", middle, wide, IDLE_FONT_SIZE, Palette.CARD_INK)
+		var ink: Color = Color(Palette.CARD_INK, seen)
+		draw_string(font, corner, _sign, middle, wide, IDLE_FONT_SIZE, ink)
 
 
 func _mark(kind: int, at: Vector2, age: float, unit: float) -> void:
@@ -197,7 +256,8 @@ func _collapse(at: Vector2, age: float, unit: float) -> void:
 
 
 func _ring(at: Vector2, radius: float, color: Color, width: float) -> void:
-	draw_arc(at, radius, 0.0, TAU, 24, color, width, true)
+	# A big ring needs more corners, or it is a polygon.
+	draw_arc(at, radius, 0.0, TAU, clampi(roundi(radius * 0.4), 24, 128), color, width, true)
 
 
 func _rain() -> void:

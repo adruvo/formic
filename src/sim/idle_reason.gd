@@ -51,7 +51,7 @@ static func find(sim: ColonySim, rows: int = RuleSet.MAX_RULES) -> IdleReason:
 			best = members
 	if best.size() * step < FEWEST:
 		return null
-	var reason: IdleReason = of_ant(sim, _middle(sim, best), rows)
+	var reason: IdleReason = of_ant(sim, middle_of(sim, best), rows)
 	reason.count = mini(best.size() * step, idle.size())
 	return reason
 
@@ -172,7 +172,7 @@ func _nearest(rules: RuleSet, facts: int) -> int:
 
 
 ## The member closest to where most of them stand.
-static func _middle(sim: ColonySim, members: PackedInt32Array) -> int:
+static func middle_of(sim: ColonySim, members: PackedInt32Array) -> int:
 	var center: Vector2 = Vector2.ZERO
 	for index: int in members:
 		center += Vector2(sim.x[index], sim.y[index])

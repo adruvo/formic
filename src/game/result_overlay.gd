@@ -27,6 +27,9 @@ var has_next: bool = true
 var diagnosis: String = ""
 ## What to change next after a loss, already translated. Empty when the board is complete.
 var next_step: String = ""
+## How this run went, and the attempt before it (null for none).
+var run: RunLog
+var run_before: RunLog
 ## After a loss this control stays free and bright: the board that has to be changed.
 var beside: Control
 ## The shelf with the cards for it, free as well.
@@ -135,6 +138,9 @@ func _build_win(column: VBoxContainer) -> void:
 		var losses_text: String = "%d / %d" % [losses, def.par_losses]
 		var better: bool = losses < best_before[2]
 		_line(column, "RESULT_LOSSES", losses_text, leaf, old_losses, better, true)
+	# New cards need the room.
+	if def.unlocks.is_empty():
+		_add_chart(column)
 	if jelly_gain > 0:
 		_text(column, &"DimLabel", tr("RESULT_JELLY").format({"amount": jelly_gain}))
 	_rank = _text(column, &"DimLabel", "")
@@ -167,7 +173,24 @@ func _build_loss(column: VBoxContainer) -> void:
 	column.add_child(why)
 	_text(why, &"AccentLabel", diagnosis).name = "Diagnosis"
 	var step: String = next_step if not next_step.is_empty() else tr("RESULT_LOST_TIP")
-	_text(column, &"Label", step).name = "NextStep"
+	var line: Label = _text(column, &"Label", step)
+	line.name = "NextStep"
+	# Beside the board the same words stand on the leaf, still in sight.
+	line.visible = next_step.is_empty() or PhonePage.active()
+	_add_chart(column)
+
+
+## The curve of the run. It shows when the rules worked and when nothing came in. A phone has
+## no height for it.
+func _add_chart(column: VBoxContainer) -> void:
+	if run == null or run.points.size() < 3 or PhonePage.active():
+		return
+	var chart: RunChart = RunChart.new()
+	chart.run = run
+	chart.before = run_before
+	chart.caption = tr("CHART_FOES" if RunLog.counts_foes(def) else "CHART_FOOD")
+	chart.before_caption = tr("CHART_BEFORE")
+	column.add_child(chart)
 
 
 func _reason_key() -> String:

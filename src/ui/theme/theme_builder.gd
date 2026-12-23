@@ -118,6 +118,14 @@ static func _buttons(theme: Theme, font: Font) -> void:
 	var small_focus: StyleBoxFlat = _focus_ring(Palette.ACCENT)
 	small_focus.set_corner_radius_all(15)
 	theme.set_stylebox("focus", "SmallButton", small_focus)
+	theme.set_type_variation("SmallPrimaryButton", "SmallButton")
+	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
+		theme.set_color(state, "SmallPrimaryButton", Palette.ACCENT_TEXT)
+	for state: String in ["normal", "hover"]:
+		var bright: StyleBoxFlat = theme.get_stylebox(state, "SmallButton").duplicate()
+		bright.bg_color = Palette.ACCENT if state == "normal" else Palette.ACCENT_BRIGHT
+		bright.border_color = bright.bg_color
+		theme.set_stylebox(state, "SmallPrimaryButton", bright)
 
 
 static func _panels(theme: Theme) -> void:

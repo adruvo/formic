@@ -16,6 +16,7 @@ const REMAPPABLE_ACTIONS: Array[StringName] = [
 	&"zoom_in",
 	&"zoom_out",
 	&"run_stop",
+	&"step_once",
 	&"speed_up",
 	&"speed_down",
 	&"restart",

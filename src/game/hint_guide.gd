@@ -55,6 +55,10 @@ func text() -> String:
 	var level: HintLadder.Level = ladder.level
 	if level == HintLadder.Level.NONE or ladder.quiet:
 		return tr(_def.brief_key).format(_def.brief_values())
+	if ladder.kind == HintLadder.Kind.TAKE_AWAY:
+		if ladder.caste != _panel.caste_shown:
+			return tr("HINT_TAB_LOOK")
+		return tr("HINT_EXTRA").format({"rule": ladder.rule + 1})
 	if level == HintLadder.Level.NUDGE or _def.hint_level == HintLadder.Level.CARD:
 		return tr(_def.hint_key())
 	if ladder.caste != _panel.caste_shown:
@@ -70,9 +74,10 @@ func show() -> void:
 	var level: HintLadder.Level = ladder.level
 	_hand.point(null, null, Cards.NONE)
 	_panel.hint_card = Cards.NONE
-	var more: bool = level != HintLadder.Level.NONE and level != HintLadder.Level.CARD
+	var more: bool = level != HintLadder.Level.NONE
+	more = more and (ladder.quiet or level != HintLadder.Level.CARD)
 	_hud.show_text(text(), more)
-	if level < HintLadder.Level.SLOT:
+	if level < HintLadder.Level.SLOT or ladder.quiet:
 		return
 	if ladder.caste != _panel.caste_shown:
 		var tab: Button = _panel.tab_button(ladder.caste)
@@ -83,7 +88,7 @@ func show() -> void:
 		_hand.point(up, up, Cards.NONE)
 		return
 	var target: CardTile = _panel.slot_tile(ladder.rule, ladder.slot)
-	if level == HintLadder.Level.SLOT:
+	if level == HintLadder.Level.SLOT or ladder.kind == HintLadder.Kind.TAKE_AWAY:
 		_hand.point(target, target, Cards.NONE)
 		return
 	_panel.shelf.set_open(true)

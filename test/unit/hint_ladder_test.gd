@@ -43,6 +43,36 @@ func test_help_climbs_from_words_to_the_card() -> void:
 	assert_bool(ladder.ask()).is_false()
 
 
+## Everything is right and one rule more is on the board: without help for this the button went
+## away just when nothing worked.
+func test_a_rule_too_many_is_found_when_asked_or_lost() -> void:
+	var def: ScenarioDef = Scenarios.by_id("order")
+	var rules: RuleSet = def.solved_rules()
+	var free: int = -1
+	for row: int in RuleSet.MAX_RULES:
+		if rules.rule_is_empty(RuleSet.WORKER, row):
+			free = row
+	assert_int(free).is_greater(0)
+	rules.place(RuleSet.WORKER, free, RuleSet.SLOT_ACTION, Cards.A_GO_HOME)
+	var ladder: HintLadder = HintLadder.new(def)
+	assert_bool(ladder.update(rules)).is_true()
+	assert_int(ladder.kind).is_equal(HintLadder.Kind.TAKE_AWAY)
+	assert_int(ladder.rule).is_equal(free)
+	assert_bool(ladder.quiet).is_true()
+	assert_bool(ladder.advance(999.0)).is_false()
+	assert_bool(ladder.ask()).is_true()
+	assert_bool(ladder.quiet).is_false()
+	assert_bool(ladder.ask()).is_false()
+	rules.remove(RuleSet.WORKER, free, RuleSet.SLOT_ACTION)
+	ladder.update(rules)
+	assert_int(ladder.level).is_equal(HintLadder.Level.NONE)
+	var other: HintLadder = HintLadder.new(def)
+	rules.place(RuleSet.WORKER, free, RuleSet.SLOT_ACTION, Cards.A_GO_HOME)
+	other.update(rules)
+	assert_bool(other.count_loss()).is_true()
+	assert_bool(other.quiet).is_false()
+
+
 func test_a_loss_raises_the_help() -> void:
 	var def: ScenarioDef = Scenarios.by_id("homeward")
 	var ladder: HintLadder = HintLadder.new(def)

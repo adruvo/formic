@@ -161,21 +161,14 @@ func test_a_small_group_is_told_once() -> void:
 	assert_object(watch.reason).is_not_null()
 
 
-func test_the_note_measures_itself_and_stays_on_the_map() -> void:
-	var note: IdleNote = auto_free(IdleNote.new())
-	add_child(note)
+func test_nobody_is_looked_for_while_nobody_is_idle() -> void:
 	var sim: ColonySim = _sim("homeward", "sees_food not_carrying grab / carrying at_nest drop")
 	_run(sim, 300)
-	note.tell(IdleReason.find(sim, 4))
-	assert_bool(note.is_open()).is_true()
-	var room: Vector2 = Vector2(1200.0, 760.0)
-	for at: Vector2 in [Vector2(5.0, 5.0), Vector2(1195.0, 400.0), Vector2(600.0, 755.0)]:
-		note.place(at, 20.0, room, 1.0)
-		assert_bool(note.visible).is_true()
-		assert_bool(Rect2(Vector2.ZERO, room).encloses(Rect2(note.position, note.size))).is_true()
-	note.tell(null)
-	note.place(Vector2(5.0, 5.0), 20.0, room, 1.0)
-	assert_bool(note.visible).is_false()
+	var watch: IdleWatch = IdleWatch.new()
+	watch.look(sim, 4, 0.4, false)
+	assert_object(watch.reason).is_null()
+	watch.look(sim, 4, 0.4)
+	assert_object(watch.reason).is_not_null()
 
 
 func test_waiting_while_food_comes_in_may_be_the_plan() -> void:

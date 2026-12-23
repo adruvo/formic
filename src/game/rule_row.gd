@@ -14,6 +14,10 @@ const METER_WIDTH: float = 58.0
 const PAD_LEFT: float = 6.0
 const REDRAW_SECONDS: float = 0.033
 const PLANK: Color = Materials.PLANK
+const LAMP: Color = Color("ffc861")
+## Steps of brightness of a lamp and an arrow. Each step is painted once, see FaceAtlas.
+const HEAT_STEPS: float = 10.0
+const SPARK: float = 6.0
 
 var rule: int = 0
 var panel: RulesPanel
@@ -28,6 +32,7 @@ var _picked: bool = false
 ## Ants that wait for this rule to be filled, finished or changed.
 var _waiting: int = 0
 var _meter: Control
+var _meter_ant: Control
 var _badge: Control
 var _arrow: Control
 ## Eased share and the way the sparks have gone.
@@ -76,6 +81,11 @@ func _init(index: int, make_tile: Callable) -> void:
 	_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_meter.draw.connect(_draw_meter)
 	box.add_child(_meter)
+	_meter_ant = Control.new()
+	_meter_ant.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_meter_ant.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_meter_ant.draw.connect(_draw_meter_ant)
+	_meter.add_child(_meter_ant)
 	up = Button.new()
 	up.name = "Up%d" % rule
 	up.flat = true
@@ -86,6 +96,8 @@ func _init(index: int, make_tile: Callable) -> void:
 	up.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	up.draw.connect(_draw_up)
 	_badge.add_child(up)
+	for user: Control in [self, _badge, _arrow, _meter_ant, up]:
+		user.add_to_group(FaceAtlas.GROUP)
 	_restyle()
 
 
@@ -108,8 +120,8 @@ func _process(delta: float) -> void:
 		return
 	_redraw_in = REDRAW_SECONDS
 	_arrow.queue_redraw()
-	if absf(_heat - _drawn_heat) > 0.02:
-		_drawn_heat = _heat
+	if _heat_step() != _drawn_heat:
+		_drawn_heat = _heat_step()
 		_badge.queue_redraw()
 
 
@@ -165,7 +177,7 @@ func set_never(value: bool) -> void:
 	_never = value
 	for tile: CardTile in tiles:
 		tile.modulate.a = 0.42 if value else 1.0
-	_meter.queue_redraw()
+	_redraw_meter()
 
 
 func is_never() -> bool:
@@ -181,9 +193,11 @@ func set_movable(value: bool) -> void:
 
 ## Ants that follow the rule and their share of the caste.
 func set_ants(ants: int, share: float) -> void:
+	if ants == _ants and share == _share:
+		return
 	_ants = ants
 	_share = share
-	_meter.queue_redraw()
+	_redraw_meter()
 
 
 ## lit: the map points out the ants of this rule. picked: the inspected ant follows it.
@@ -200,7 +214,7 @@ func set_waiting(ants: int) -> void:
 		return
 	_waiting = ants
 	_restyle()
-	_meter.queue_redraw()
+	_redraw_meter()
 	_badge.queue_redraw()
 
 
@@ -223,72 +237,115 @@ func _restyle() -> void:
 	queue_redraw()
 
 
-## Grain of the plank.
+func _redraw_meter() -> void:
+	_meter.queue_redraw()
+	_meter_ant.queue_redraw()
+
+
+## 0..1 in few steps, so a lamp that warms up needs few pictures.
+func _heat_step() -> float:
+	return roundf(_heat * HEAT_STEPS) / HEAT_STEPS
+
+
+## Draws a picture that was painted once, or paints it here until it is there.
+static func _picture(on: Control, key: String, area: Vector2, paint: Callable) -> void:
+	on.material = null
+	if FaceAtlas.draw(on, key, area, 8.0, paint):
+		on.material = FaceAtlas.clear_material()
+	else:
+		paint.call(on)
+
+
+## Grain of the plank. Black needs no other way of blending.
 func _draw() -> void:
+	var area: Vector2 = size
+	var number: int = rule
+	var paint: Callable = func(canvas: CanvasItem) -> void: _paint_grain(canvas, area, number)
+	if not FaceAtlas.draw(self, "grain %d %s" % [number, area], area, 0.0, paint):
+		paint.call(self)
+
+
+static func _paint_grain(canvas: CanvasItem, area: Vector2, number: int) -> void:
 	var dark: Color = Color(0.0, 0.0, 0.0, 0.16)
 	for line: int in 4:
-		var y: float = size.y * (0.16 + 0.23 * float(line)) + float((rule * 7 + line * 5) % 9)
-		var from: Vector2 = Vector2(10.0 + float((rule * 53 + line * 31) % 90), y)
-		var bend: float = float((rule + line) % 3) * 3.0 - 3.0
-		draw_line(from, Vector2(size.x - 12.0, y + bend), dark, 2.0, true)
+		var y: float = area.y * (0.16 + 0.23 * float(line)) + float((number * 7 + line * 5) % 9)
+		var from: Vector2 = Vector2(10.0 + float((number * 53 + line * 31) % 90), y)
+		var bend: float = float((number + line) % 3) * 3.0 - 3.0
+		canvas.draw_line(from, Vector2(area.x - 12.0, y + bend), dark, 2.0, true)
 
 
 ## Sparks run from WHEN to DO while ants follow the rule.
 func _draw_arrow() -> void:
-	var middle: Vector2 = _arrow.size * 0.5
-	var color: Color = Palette.TEXT_DIM.lerp(Palette.SPOTLIGHT, _heat)
-	_arrow.draw_line(middle - Vector2(12.0, 0.0), middle + Vector2(5.0, 0.0), color, 4.0, true)
-	_arrow.draw_colored_polygon(
+	var area: Vector2 = _arrow.size
+	var color: Color = Palette.TEXT_DIM.lerp(Palette.SPOTLIGHT, _heat_step())
+	var paint: Callable = func(canvas: CanvasItem) -> void: _paint_arrow(canvas, area, color)
+	_picture(_arrow, "arrow %s %s" % [area, color.to_html()], area, paint)
+	if _heat < 0.05:
+		return
+	for spark: int in 2:
+		var t: float = fmod(_travel + float(spark) * 0.5, 1.0)
+		var glow: float = sin(t * PI) * (0.4 + 0.6 * _heat)
+		_draw_spark(area * 0.5 + Vector2(lerpf(-20.0, 20.0, t), 0.0), 3.0 + 3.0 * _heat, glow)
+
+
+func _draw_spark(at: Vector2, radius: float, glow: float) -> void:
+	var tint: Color = Color(Palette.SPOTLIGHT, glow)
+	var side: Vector2 = Vector2(SPARK, SPARK) * 2.0
+	var dot: Callable = func(canvas: CanvasItem) -> void:
+		canvas.draw_circle(side * 0.5, SPARK, Color.WHITE, true, -1.0, true)
+	if _arrow.material == null or not FaceAtlas.stamp(_arrow, "spark", side, at, radius, tint, dot):
+		_arrow.draw_circle(at, radius, tint, true, -1.0, true)
+
+
+static func _paint_arrow(canvas: CanvasItem, area: Vector2, color: Color) -> void:
+	var middle: Vector2 = area * 0.5
+	canvas.draw_line(middle - Vector2(12.0, 0.0), middle + Vector2(5.0, 0.0), color, 4.0, true)
+	canvas.draw_colored_polygon(
 		PackedVector2Array(
 			[middle + Vector2(13.0, 0.0), middle + Vector2(2.0, -9.0), middle + Vector2(2.0, 9.0)]
 		),
 		color
 	)
-	if _heat < 0.05:
-		return
-	for spark: int in 2:
-		var t: float = fmod(_travel + float(spark) * 0.5, 1.0)
-		var glow: Color = Color(Palette.SPOTLIGHT, sin(t * PI) * (0.4 + 0.6 * _heat))
-		_arrow.draw_circle(
-			middle + Vector2(lerpf(-20.0, 20.0, t), 0.0), 3.0 + 3.0 * _heat, glow, true, -1.0, true
-		)
 
 
 ## A round lamp with the number. It is lit while ants follow the rule.
 func _draw_badge() -> void:
-	var center: Vector2 = Vector2(_badge.size.x * 0.5, _badge.size.y * (0.62 if _movable else 0.5))
-	var warm: Color = Color("ffc861")
-	if _heat > 0.02:
-		_badge.draw_circle(center, 25.0, Color(warm, 0.22 * _heat), true, -1.0, true)
-	_badge.draw_circle(
-		center + Vector2(0.0, 2.0), 19.0, Color(0.0, 0.0, 0.0, 0.45), true, -1.0, true
-	)
-	var face: Color = Color("5a3f2a").lerp(warm, _heat)
+	var area: Vector2 = _badge.size
+	var heat: float = _heat_step()
+	var center: Vector2 = Vector2(area.x * 0.5, area.y * (0.62 if _movable else 0.5))
+	var face: Color = Color("5a3f2a").lerp(LAMP, heat)
 	if _waiting > 0:
 		face = Palette.WAITING
-	_badge.draw_circle(center, 18.0, face, true, -1.0, true)
-	_badge.draw_arc(center, 17.0, PI * 1.05, PI * 1.9, 14, face.lightened(0.35), 2.0, true)
-	var ink: Color = Palette.CARD_INK if _heat > 0.35 or _waiting > 0 else Palette.TEXT
+	var ink: Color = Palette.CARD_INK if heat > 0.35 or _waiting > 0 else Palette.TEXT
 	var font: Font = get_theme_font(&"font", &"SectionLabel")
-	_badge.draw_string(
-		font,
-		Vector2(0.0, center.y + 10.0),
-		str(rule + 1),
-		HORIZONTAL_ALIGNMENT_CENTER,
-		_badge.size.x,
-		27,
-		ink
-	)
+	var number: String = str(rule + 1)
+	var paint: Callable = func(canvas: CanvasItem) -> void:
+		_paint_badge(canvas, center, face, heat)
+		var line: Vector2 = Vector2(0.0, center.y + 10.0)
+		canvas.draw_string(font, line, number, HORIZONTAL_ALIGNMENT_CENTER, area.x, 27, ink)
+	_picture(_badge, "lamp %s %s %s %s" % [number, area, center.y, face.to_html()], area, paint)
+
+
+static func _paint_badge(canvas: CanvasItem, center: Vector2, face: Color, heat: float) -> void:
+	if heat > 0.02:
+		canvas.draw_circle(center, 25.0, Color(LAMP, 0.22 * heat), true, -1.0, true)
+	var shade: Color = Color(0.0, 0.0, 0.0, 0.45)
+	canvas.draw_circle(center + Vector2(0.0, 2.0), 19.0, shade, true, -1.0, true)
+	canvas.draw_circle(center, 18.0, face, true, -1.0, true)
+	canvas.draw_arc(center, 17.0, PI * 1.05, PI * 1.9, 14, face.lightened(0.35), 2.0, true)
 
 
 func _draw_up() -> void:
 	if not _movable:
 		return
-	var tip: Vector2 = Vector2(up.size.x * 0.5, up.size.y * 0.06 + 4.0)
+	var area: Vector2 = up.size
 	var color: Color = Palette.ACCENT if up.is_hovered() else Palette.TEXT_DIM
-	up.draw_colored_polygon(
-		PackedVector2Array([tip, tip + Vector2(-13.0, 15.0), tip + Vector2(13.0, 15.0)]), color
-	)
+	var paint: Callable = func(canvas: CanvasItem) -> void:
+		var tip: Vector2 = Vector2(area.x * 0.5, area.y * 0.06 + 4.0)
+		canvas.draw_colored_polygon(
+			PackedVector2Array([tip, tip + Vector2(-13.0, 15.0), tip + Vector2(13.0, 15.0)]), color
+		)
+	_picture(up, "up %s %s" % [area, color.to_html()], area, paint)
 
 
 ## An ant, the number of ants that follow the rule and their share as a bar. A rule that
@@ -305,12 +362,21 @@ func _draw_meter() -> void:
 	if tiles[RuleSet.SLOT_ACTION].card == Cards.NONE:
 		return
 	var ink: Color = Palette.TEXT if _ants > 0 else Color(Palette.TEXT, 0.55)
-	CardArt.ant(_meter, middle + Vector2(1.0, -25.0), 14.0, Color(ink, 0.8))
 	_meter_text(str(_ants), middle.y + 13.0, 28, ink)
 	var area: Rect2 = Rect2(Vector2(6.0, middle.y + 24.0), Vector2(_meter.size.x - 12.0, 8.0))
 	_meter.draw_rect(area, Color(Palette.BACKGROUND_DEEP, 0.8))
 	area.size.x *= clampf(_share, 0.0, 1.0)
 	_meter.draw_rect(area, Palette.SPOTLIGHT)
+
+
+func _draw_meter_ant() -> void:
+	if _never or tiles[RuleSet.SLOT_ACTION].card == Cards.NONE:
+		return
+	var area: Vector2 = _meter_ant.size
+	var ink: Color = Color(Palette.TEXT, 0.8)
+	var paint: Callable = func(canvas: CanvasItem) -> void:
+		CardArt.ant(canvas, area * 0.5 + Vector2(1.0, -25.0), 14.0, ink)
+	_picture(_meter_ant, "meter ant %s" % area, area, paint)
 
 
 func _meter_text(text: String, baseline: float, font_size: int, color: Color) -> void:

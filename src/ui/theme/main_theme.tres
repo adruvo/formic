@@ -481,6 +481,40 @@ corner_radius_bottom_left = 12
 anti_aliasing_size = 1.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6j1pj"]
+content_margin_left = 20.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 8.0
+bg_color = Color(0.8039216, 0.9490196, 0.4745098, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.8039216, 0.9490196, 0.4745098, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+anti_aliasing_size = 1.5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_s673q"]
+content_margin_left = 20.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 8.0
+bg_color = Color(0.7058824, 0.8784314, 0.29803923, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.7058824, 0.8784314, 0.29803923, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+anti_aliasing_size = 1.5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xhy52"]
 content_margin_left = 36.0
 content_margin_top = 18.0
 content_margin_right = 36.0
@@ -499,7 +533,7 @@ shadow_color = Color(0, 0, 0, 0.4)
 shadow_size = 20
 anti_aliasing_size = 1.5
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_s673q"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7s4gd"]
 content_margin_top = 4.0
 content_margin_bottom = 4.0
 bg_color = Color(0.7254902, 0.5411765, 0.36078432, 1)
@@ -508,7 +542,7 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xhy52"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_k3g8h"]
 content_margin_top = 4.0
 content_margin_bottom = 4.0
 bg_color = Color(0.8862745, 0.79607844, 0.65882355, 1)
@@ -517,7 +551,7 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7s4gd"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1sqhk"]
 content_margin_top = 4.0
 content_margin_bottom = 4.0
 bg_color = Color(0.7058824, 0.8784314, 0.29803923, 1)
@@ -526,7 +560,7 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_k3g8h"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kkawg"]
 content_margin_left = 4.0
 content_margin_top = 4.0
 content_margin_right = 4.0
@@ -636,6 +670,12 @@ SmallButton/styles/focus = SubResource("StyleBoxFlat_sowt1")
 SmallButton/styles/hover = SubResource("StyleBoxFlat_ttky8")
 SmallButton/styles/normal = SubResource("StyleBoxFlat_81qwt")
 SmallButton/styles/pressed = SubResource("StyleBoxFlat_aoepv")
+SmallPrimaryButton/base_type = &"SmallButton"
+SmallPrimaryButton/colors/font_color = Color(0.078431375, 0.1254902, 0.015686275, 1)
+SmallPrimaryButton/colors/font_focus_color = Color(0.078431375, 0.1254902, 0.015686275, 1)
+SmallPrimaryButton/colors/font_hover_color = Color(0.078431375, 0.1254902, 0.015686275, 1)
+SmallPrimaryButton/styles/hover = SubResource("StyleBoxFlat_6j1pj")
+SmallPrimaryButton/styles/normal = SubResource("StyleBoxFlat_s673q")
 SubHeaderLabel/base_type = &"Label"
 SubHeaderLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.8509804, 1)
 SubHeaderLabel/font_sizes/font_size = 40
@@ -645,9 +685,9 @@ TitleLabel/colors/font_color = Color(0.96862745, 0.9254902, 0.8509804, 1)
 TitleLabel/font_sizes/font_size = 132
 TitleLabel/fonts/font = SubResource("FontVariation_d6tvl")
 ToastPanel/base_type = &"PanelContainer"
-ToastPanel/styles/panel = SubResource("StyleBoxFlat_6j1pj")
+ToastPanel/styles/panel = SubResource("StyleBoxFlat_xhy52")
 VBoxContainer/constants/separation = 14
-VScrollBar/styles/grabber = SubResource("StyleBoxFlat_s673q")
-VScrollBar/styles/grabber_highlight = SubResource("StyleBoxFlat_xhy52")
-VScrollBar/styles/grabber_pressed = SubResource("StyleBoxFlat_7s4gd")
-VScrollBar/styles/scroll = SubResource("StyleBoxFlat_k3g8h")
+VScrollBar/styles/grabber = SubResource("StyleBoxFlat_7s4gd")
+VScrollBar/styles/grabber_highlight = SubResource("StyleBoxFlat_k3g8h")
+VScrollBar/styles/grabber_pressed = SubResource("StyleBoxFlat_1sqhk")
+VScrollBar/styles/scroll = SubResource("StyleBoxFlat_kkawg")

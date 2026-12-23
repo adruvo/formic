@@ -21,6 +21,9 @@ const FRAME: float = 6.0
 const SCENT_TICKS: int = 2
 const SCENT_TICKS_SIMPLE: int = 8
 const ENDLESS_RIME: float = 0.3
+## Ants looked at to find a place for the note, and cells around the nest it leaves free.
+const NOTE_ANTS: int = 200
+const NEST_REACH: float = 4.0
 
 var sim: ColonySim
 var camera: MapCamera = MapCamera.new(Vector2(WorldMap.W, WorldMap.H))
@@ -52,7 +55,7 @@ var _nest: NestView
 var _air: AmbienceLayer
 var _effects: WorldEffects
 var _thought: ThoughtBubble
-var _note: IdleNote
+var _note: AntNote
 var _ground_material: ShaderMaterial
 var _trail_material: ShaderMaterial
 ## The same ants close up and from afar: only one of them draws at a time.
@@ -109,7 +112,7 @@ func _ready() -> void:
 	_window.add_child(_effects)
 	_thought = ThoughtBubble.new()
 	_window.add_child(_thought)
-	_note = IdleNote.new()
+	_note = AntNote.new()
 	_window.add_child(_note)
 	resized.connect(_layout)
 	if sim != null:
@@ -198,9 +201,9 @@ func point_out(light: RuleSpotlight) -> void:
 	_tell_ants("spot", light.strength if on else 0.0)
 
 
-## Puts question marks over some ants that have no rule to follow.
-func mark_idle_ants() -> void:
-	_effects.mark_idle(sim)
+## Puts a sign over some ants without a rule, or over those whose rule leads nowhere.
+func mark_ants(trouble: RuleTrouble, anyone_idle: bool) -> void:
+	_effects.mark_ants(sim, trouble, anyone_idle)
 
 
 ## Fills the ant buffer. Called on the thread that steps the sim.
@@ -223,33 +226,70 @@ func show_thought(index: int, rule: int, action: int) -> void:
 	_thought.show_rule(rule, action, at, unit() * 0.8, _window.size)
 
 
-## Opens the note over ants that stand still, null closes it. Called every frame.
-func show_note(why: IdleReason, delta: float) -> void:
-	_stay_with_ant(why)
-	_note.tell(why)
-	if _note.reason == null:
+## Opens the note near the ants it is about, null closes it. Called every frame. signs: what
+## hangs over the map and must stay readable, in the coordinates of this control.
+func show_note(notice: AntNotice, signs: Array[Rect2], delta: float) -> void:
+	_stay_with_ant(notice)
+	_note.tell(notice)
+	var told: AntNotice = _note.notice
+	if told == null:
 		return
-	var index: int = _note.reason.ant
-	if index >= sim.count:
-		_note.tell(null)
-		index = 0
-	var at: Vector2 = map_to_window(Vector2(sim.x[index], sim.y[index]))
-	_note.place(at, unit() * 0.8, _window.size, delta)
+	var target: Vector2 = map_to_window(told.place)
+	if not told.ants.is_empty() and told.ants[0] >= 0 and told.ants[0] < sim.count:
+		target = map_to_window(Vector2(sim.x[told.ants[0]], sim.y[told.ants[0]]))
+	if _note.looks_for_place():
+		_note.move_to(_place_for_note(target, signs))
+	_note.follow(target, unit() * 0.8, delta)
 
 
-## The note stays over its ant as long as that one waits, or it would hop while it is read.
-func _stay_with_ant(why: IdleReason) -> void:
-	var told: IdleReason = _note.reason
-	if why == null or why.count < 2 or told == null or not _note.is_open():
+## Where the note hides the fewest of the ants it talks about.
+func _place_for_note(target: Vector2, signs: Array[Rect2]) -> Vector2:
+	var own: PackedVector2Array = PackedVector2Array()
+	var others: PackedVector2Array = PackedVector2Array()
+	var idle: bool = _note.notice.idle
+	var members: PackedInt32Array = _note.notice.ants
+	for index: int in members:
+		if index >= 0 and index < sim.count:
+			own.append(map_to_window(Vector2(sim.x[index], sim.y[index])))
+	@warning_ignore("integer_division")
+	for index: int in range(0, sim.count, maxi(sim.count / NOTE_ANTS, 1)):
+		if sim.alive[index] == 0:
+			continue
+		var at: Vector2 = map_to_window(Vector2(sim.x[index], sim.y[index]))
+		if idle and sim.rule_of[index] == ColonySim.NO_RULE:
+			own.append(at)
+		else:
+			others.append(at)
+	var corner: Vector2 = window_rect().position
+	var hidden: Array[Rect2] = []
+	for sign: Rect2 in signs:
+		hidden.append(Rect2(sign.position - corner, sign.size))
+	var reach: Vector2 = Vector2.ONE * unit() * NEST_REACH
+	var nest: Rect2 = Rect2(
+		map_to_window(Vector2(sim.map.nest) + Vector2.ONE * 0.5) - reach, reach * 2.0
+	)
+	return NotePlace.find(
+		_note.size, _window.size, target, own, others, hidden, nest, _note.rest_area()
+	)
+
+
+## The note stays with its ant as long as that one has the same trouble, or it would hop while
+## it is read.
+func _stay_with_ant(notice: AntNotice) -> void:
+	var told: AntNotice = _note.notice
+	if notice == null or told == null or not _note.is_open() or told.ants.is_empty():
 		return
-	var ant: int = told.ant
-	if why.key() != told.key() or ant < 0 or ant >= sim.count or sim.alive[ant] == 0:
+	var ant: int = told.ants[0]
+	if notice.ants.is_empty() or notice.ants[0] == ant or notice.idle != told.idle:
 		return
-	if sim.rule_of[ant] == ColonySim.NO_RULE:
-		why.ant = ant
+	if ant < 0 or ant >= sim.count or sim.alive[ant] == 0:
+		return
+	var same: bool = sim.rule_of[ant] == sim.rule_of[notice.ants[0]]
+	if same and sim.caste[ant] == sim.caste[notice.ants[0]] and notice.keeps_ant:
+		notice.ants[0] = ant
 
 
-func note() -> IdleNote:
+func note() -> AntNote:
 	return _note
 
 
@@ -299,6 +339,7 @@ func refresh(delta: float) -> void:
 	_place_layer()
 	_effects.storm = 0.0 if sim.def.frost_period > 0 else _storm.value
 	_effects.snow = _frost.value if sim.def.frost_period > 0 or sim.def.chill > 0.0 else 0.0
+	_effects.follow_ants(sim, delta)
 	_effects.advance(delta)
 
 

@@ -314,17 +314,28 @@ func set_activity(hits: PackedInt32Array, alive: int) -> void:
 		spotlight.ants = _rows[spotlight.rule].ants()
 
 
-## Shows which rule the ants that stand still wait for. told: the note over them is open, so
-## the conditions that keep them from every other rule are crossed out as well.
-func show_waiting(why: IdleReason, told: bool) -> void:
+## Shows which rule the map talks about: the one that ants stand still for, or one that runs and
+## gets nobody anywhere. told: the note over them is open, so the conditions that keep idle
+## ants from every other rule are crossed out as well.
+func show_waiting(why: IdleReason, told: bool, trouble: RuleTrouble = null) -> void:
 	var here: bool = why != null and why.caste == caste_shown
+	var asked: int = -1
+	if why == null and trouble != null and trouble.caste == caste_shown:
+		asked = trouble.rule
 	for row: RuleRow in _rows:
-		row.set_waiting(why.count if here and why.rule == row.rule else 0)
+		var ants: int = why.count if here and why.rule == row.rule else 0
+		row.set_waiting(trouble.count if row.rule == asked else ants)
+		row.tiles[RuleSet.SLOT_ACTION].asking = row.rule == asked
 		for slot: int in [RuleSet.SLOT_CONDITION_A, RuleSet.SLOT_CONDITION_B]:
 			var tile: CardTile = row.tiles[slot]
 			tile.unmet = here and told and why.blocks(caste_shown, row.rule, tile.card, rules)
+	var elsewhere: int = -1
+	if why != null:
+		elsewhere = why.caste
+	elif trouble != null:
+		elsewhere = trouble.caste
 	for caste: int in RuleSet.CASTES:
-		_header.ask(caste, why != null and why.caste == caste and caste != caste_shown)
+		_header.ask(caste, caste == elsewhere and caste != caste_shown)
 
 
 func rows_shown() -> int:

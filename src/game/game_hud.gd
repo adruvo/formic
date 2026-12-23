@@ -6,6 +6,7 @@ extends VBoxContainer
 
 signal speed_chosen(index: int)
 signal restart_pressed
+signal step_pressed
 signal pause_pressed
 signal hint_pressed
 
@@ -35,6 +36,9 @@ var _status_chip: PanelContainer
 var _strip: Label
 var _real_speed: Label
 var _hint_button: Button
+## The key or the button of the pad that asks for a hint, on the corner of the button.
+var _hint_cap: PanelContainer
+var _hint_key: Label
 var _speed_buttons: Array[Button] = []
 var _key_hints: Control
 
@@ -136,6 +140,37 @@ func show_text(text: String, can_help: bool) -> void:
 	_hint_button.disabled = not can_help
 	# A button that answers nothing only takes room from the words.
 	_hint_button.visible = can_help
+	_show_hint_key()
+
+
+## The colony gets nowhere: the button that helps steps forward, once and without blinking.
+func invite_hint(stuck: bool) -> void:
+	var kind: StringName = &"SmallPrimaryButton" if stuck else &"SmallButton"
+	if _hint_button.theme_type_variation == kind:
+		return
+	_hint_button.theme_type_variation = kind
+	if stuck and _hint_button.is_visible_in_tree():
+		_hint_button.pivot_offset = _hint_button.size * 0.5
+		Juice.punch(_hint_button, 0.1, 0.3)
+
+
+## Nobody guesses a key that is written nowhere. A finger needs none.
+func _show_hint_key(_device: int = 0) -> void:
+	var glyph: String = InputHints.glyph(&"hint")
+	_hint_key.text = glyph
+	_hint_cap.visible = not glyph.is_empty()
+	# The key stands in front of the word, inside the button.
+	_seat_hint_key()
+	var room: float = _hint_cap.get_combined_minimum_size().x + 12.0 if _hint_cap.visible else 0.0
+	_hint_button.custom_minimum_size.x = 112.0 + room
+	_hint_button.alignment = (
+		HORIZONTAL_ALIGNMENT_RIGHT if _hint_cap.visible else HORIZONTAL_ALIGNMENT_CENTER
+	)
+
+
+func _seat_hint_key() -> void:
+	_hint_cap.reset_size()
+	_hint_cap.position = Vector2(12.0, roundf((_hint_button.size.y - _hint_cap.size.y) * 0.5))
 
 
 func strip_text() -> String:
@@ -225,6 +260,25 @@ func _place_signs() -> void:
 		_status_chip.size.y = _bar.size.y
 
 
+## Everything that hangs over the map and has to stay readable, in the coordinates of the map.
+func signs() -> Array[Rect2]:
+	var list: Array[Rect2] = []
+	var over: Array[Control] = [_status_chip]
+	for child: Node in _bar.get_children():
+		if child is PanelContainer or child is Button:
+			over.append(child)
+	for child: Node in stage.get_children():
+		if child is Control and child != world and child != _bar and child != _status_chip:
+			over.append(child)
+	for control: Control in over:
+		if control.is_visible_in_tree():
+			var area: Rect2 = control.get_global_rect()
+			var scale_now: Vector2 = world.get_global_transform().get_scale()
+			var corner: Vector2 = (area.position - world.global_position) / scale_now
+			list.append(Rect2(corner, area.size))
+	return list
+
+
 ## Everything on the right side of the strip.
 func _numbers_width() -> float:
 	var wide: float = 0.0
@@ -286,6 +340,22 @@ func _chip(bar: Control, caption_key: String, icon: HudIcon.Kind) -> HBoxContain
 	return box
 
 
+## A bar and an arrow: one step of a stopped colony.
+func _draw_step(button: Button) -> void:
+	var middle: Vector2 = button.size * 0.5
+	button.draw_rect(Rect2(middle + Vector2(-11.0, -11.0), Vector2(5.0, 22.0)), Palette.TEXT)
+	button.draw_colored_polygon(
+		PackedVector2Array(
+			[
+				middle + Vector2(-1.0, -11.0),
+				middle + Vector2(13.0, 0.0),
+				middle + Vector2(-1.0, 11.0)
+			]
+		),
+		Palette.TEXT
+	)
+
+
 func _value_label(box: Control) -> Label:
 	var label: Label = Label.new()
 	label.theme_type_variation = &"HudLabel"
@@ -331,6 +401,19 @@ func _build_strip() -> Control:
 	_hint_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_hint_button.custom_minimum_size = Vector2(120.0, 64.0)
 	_hint_button.pressed.connect(hint_pressed.emit)
+	_hint_cap = PanelContainer.new()
+	_hint_cap.name = "HintKey"
+	_hint_cap.theme_type_variation = &"KeycapPanel"
+	_hint_cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_key = Label.new()
+	_hint_key.theme_type_variation = &"KeycapLabel"
+	_hint_key.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_hint_cap.add_child(_hint_key)
+	_hint_button.add_child(_hint_cap)
+	_hint_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_cap.custom_minimum_size = Vector2(38.0, 0.0)
+	_hint_button.resized.connect(_seat_hint_key)
+	Events.input_device_changed.connect(_show_hint_key)
 	return note
 
 
@@ -350,6 +433,12 @@ func _build_bottom_bar(def: ScenarioDef, speeds: PackedInt32Array) -> Control:
 		button.custom_minimum_size = Vector2(84.0, height)
 		button.pressed.connect(speed_chosen.emit.bind(index))
 		_speed_buttons.append(button)
+		if speeds[index] == 0:
+			var step: Button = _small_button(bar, "Step", "")
+			step.tooltip_text = "ACTION_STEP_ONCE"
+			step.custom_minimum_size = Vector2(66.0, height)
+			step.pressed.connect(step_pressed.emit)
+			step.draw.connect(_draw_step.bind(step))
 	_real_speed = Label.new()
 	_real_speed.name = "RealSpeed"
 	_real_speed.theme_type_variation = &"AccentLabel"

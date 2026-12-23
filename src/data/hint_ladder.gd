@@ -6,13 +6,14 @@ extends RefCounted
 ## while, and starts low again with every step that is done.
 
 enum Level { NONE, NUDGE, SLOT, CARD }
-enum Kind { PLACE, MOVE_UP }
+## TAKE_AWAY: the known program is on the board, together with a rule that it does not have.
+enum Kind { PLACE, MOVE_UP, TAKE_AWAY }
 
 const SECONDS_PER_LEVEL: float = 40.0
 
 var def: ScenarioDef
 var level: Level = Level.NONE
-## The next step. For MOVE_UP only caste and rule count.
+## The next step. For MOVE_UP and TAKE_AWAY only caste and rule count.
 var kind: Kind = Kind.PLACE
 var caste: int = 0
 var rule: int = 0
@@ -22,6 +23,7 @@ var card: int = Cards.NONE
 ## another program than the known one may be on its way.
 var quiet: bool = false
 
+var _asked: bool = false
 var _waited: float = 0.0
 var _losses: int = 0
 
@@ -34,12 +36,16 @@ func _init(scenario: ScenarioDef) -> void:
 ## Looks at the board again. Returns true when the step or the level changed.
 func update(rules: RuleSet) -> bool:
 	var before: Array = [level, kind, caste, rule, slot, card]
-	if not _find_step(rules):
+	var found: bool = _find_step(rules)
+	if not found and not _find_extra(rules):
 		level = Level.NONE
 		_waited = 0.0
 		return before[0] != level
 	if level == Level.NONE or before.slice(1) != [kind, caste, rule, slot, card]:
-		level = _first_level()
+		level = _first_level() if found else Level.CARD
+		# A rule of one's own may work as well, so nobody is told before it failed.
+		quiet = _losses == 0 if not found else def.is_open_board()
+		quiet = quiet and not _asked
 		_waited = 0.0
 	return before != [level, kind, caste, rule, slot, card]
 
@@ -54,11 +60,14 @@ func advance(delta: float) -> bool:
 
 ## The player wants more help now. Returns false when there is nothing more to show.
 func ask() -> bool:
-	if level == Level.NONE or level == Level.CARD:
+	if level == Level.NONE:
 		return false
 	if quiet:
 		quiet = false
+		_asked = def.is_open_board()
 		return true
+	if level == Level.CARD:
+		return false
 	level = (level + 1) as Level
 	_waited = 0.0
 	return true
@@ -69,6 +78,8 @@ func count_loss() -> bool:
 	_losses += 1
 	if def.is_open_board():
 		return false
+	if kind == Kind.TAKE_AWAY and quiet:
+		return ask()
 	return level == Level.NUDGE and ask()
 
 
@@ -92,6 +103,27 @@ func _find_step(rules: RuleSet) -> bool:
 	for of_caste: int in RuleSet.CASTES:
 		if _find_misplaced(rules, target, of_caste):
 			return true
+	return false
+
+
+## A rule on top of the known program, the uppermost one. It may well be why nothing works.
+func _find_extra(rules: RuleSet) -> bool:
+	if def.is_sandbox:
+		return false
+	var target: RuleSet = def.solved_rules()
+	for of_caste: int in RuleSet.CASTES:
+		if target.is_empty_for(of_caste):
+			continue
+		for row: int in RuleSet.MAX_RULES:
+			if not rules.rule_is_active(of_caste, row) or rules.rule_has_lock(of_caste, row):
+				continue
+			if _row_of(target, rules, of_caste, row) < 0:
+				kind = Kind.TAKE_AWAY
+				caste = of_caste
+				rule = row
+				slot = RuleSet.SLOT_ACTION
+				card = Cards.NONE
+				return true
 	return false
 
 

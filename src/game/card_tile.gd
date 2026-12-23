@@ -30,6 +30,12 @@ var unmet: bool = false:
 		if value != unmet:
 			unmet = value
 			queue_redraw()
+## The map talks about what this card makes the ants do.
+var asking: bool = false:
+	set(value):
+		if value != asking:
+			asking = value
+			queue_redraw()
 ## Trail slots are narrow, they show a drop with its letter.
 var narrow: bool = false
 var panel: RulesPanel
@@ -222,8 +228,9 @@ func _draw_card() -> void:
 		_draw_swap()
 	if fresh:
 		_draw_fresh()
-	if unmet:
-		IdleNote.mark(self, Vector2(size.x - 9.0, 9.0), false, 14.0 * size.y / CardPainter.TILE.y)
+	if unmet or asking:
+		var seal: AntNotice.Seal = AntNotice.Seal.FALSE if unmet else AntNotice.Seal.ASK
+		AntNote.seal(self, Vector2(size.x - 9.0, 9.0), seal, 14.0 * size.y / CardPainter.TILE.y)
 	draw_set_transform(Vector2.ZERO)
 
 
