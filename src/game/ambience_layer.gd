@@ -5,6 +5,7 @@ extends SwarmMesh
 const SHADER: Shader = preload("res://assets/shaders/ambience.gdshader")
 
 var _material: ShaderMaterial = SwarmMesh.shader_material(SHADER)
+var _gust: float = 0.0
 
 
 func _init() -> void:
@@ -27,7 +28,8 @@ func reset(biome: Biome) -> void:
 	_material.set_shader_parameter("tint", biome.air_color)
 
 
-func update(storm: float, still: float) -> void:
+func update(storm: float, delta: float, still: float) -> void:
 	visible = not Juice.simple_effects
-	_material.set_shader_parameter("storm", storm)
+	_gust += storm * delta
+	_material.set_shader_parameter("gust", _gust)
 	_material.set_shader_parameter("still", still)

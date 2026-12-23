@@ -30,6 +30,8 @@ var auto_refresh: bool = true
 ## Fraction of the current tick that has passed, for smooth motion.
 var tick_alpha: float = 0.0
 var shake_offset: Vector2 = Vector2.ZERO
+## How fast the colony runs: 0 stopped, 1, 4 or 16.
+var speed: float = 1.0
 var worker_color: Color = Palette.ANT
 var soldier_color: Color = Palette.SOLDIER
 ## Index of the ant the player inspects, -1 for none.
@@ -62,9 +64,11 @@ var _food_version: int = -1
 var _shown_stock: int = -1
 var _food_timer: float = 0.0
 var _flood: float = 0.0
-var _storm: float = 0.0
-var _frost: float = 0.0
-var _bustle: float = 0.0
+var _storm: CalmFade = CalmFade.new(0.8)
+var _frost: CalmFade = CalmFade.new(1.2)
+## Food that comes in, and the glow of the nest that follows it.
+var _busy: float = 0.0
+var _bustle: CalmFade = CalmFade.new(1.6)
 var _delivered: int = 0
 ## Ticks whose ants and scents are on the graphics card.
 var _ants_tick: int = -1
@@ -252,22 +256,23 @@ func note() -> IdleNote:
 ## Uploads the state of the sim. Nothing else may step it meanwhile.
 func refresh(delta: float) -> void:
 	_flood = move_toward(_flood, 1.0 if sim.map.flooded else 0.0, delta * 1.5)
-	_storm = move_toward(_storm, 1.0 if sim.storm else 0.0, delta * 0.8)
+	_storm.update(1.0 if sim.storm else 0.0, delta, speed)
 	# Where winter never ends, the rime never quite leaves.
 	var rime: float = ENDLESS_RIME if sim.def.chill > 0.0 else 0.0
-	_frost = move_toward(_frost, 1.0 if sim.freezing else rime, delta * 1.2)
+	_frost.update(1.0 if sim.freezing else rime, delta, speed)
 	if _terrain_version != sim.map.terrain_version:
 		_update_terrain()
 	var fresh: int = sim.delivered - _delivered
 	_delivered = sim.delivered
-	_bustle = clampf(_bustle * exp(-delta * 1.6) + float(fresh) * 0.07, 0.0, 1.0)
+	_busy = clampf(_busy * exp(-delta * 1.6) + float(fresh) * 0.07, 0.0, 1.0)
+	_bustle.update(_busy, delta, speed)
 	var still: float = 1.0 if Juice.reduced_motion else 0.0
 	_ground_material.set_shader_parameter("flood", _flood)
-	_ground_material.set_shader_parameter("storm", _storm)
-	_ground_material.set_shader_parameter("bustle", _bustle)
+	_ground_material.set_shader_parameter("storm", _storm.value)
+	_ground_material.set_shader_parameter("bustle", _bustle.value)
 	_ground_material.set_shader_parameter("still", still)
 	_ground_material.set_shader_parameter("simple", Juice.simple_effects)
-	_ground_material.set_shader_parameter("frost", _frost)
+	_ground_material.set_shader_parameter("frost", _frost.value)
 	var far: float = far_away()
 	var now: float = float(sim.tick % AntBuffer.CLOCK) + tick_alpha
 	_tell_ants("now", now)
@@ -280,8 +285,8 @@ func refresh(delta: float) -> void:
 	_trail_material.set_shader_parameter("still", still)
 	_trail_material.set_shader_parameter("strength", sim.field.scale)
 	_trail_material.set_shader_parameter("simple", 1.0 if Juice.simple_effects else 0.0)
-	_nest.update(sim, _bustle, delta, still)
-	_air.update(_storm, still)
+	_nest.update(sim, _bustle.value, delta, still)
+	_air.update(_storm.value, delta, still)
 	_upload()
 	_foes.write(sim, delta)
 	_food_timer -= delta
@@ -292,8 +297,8 @@ func refresh(delta: float) -> void:
 	if Juice.reduced_motion:
 		camera.snap()
 	_place_layer()
-	_effects.storm = 0.0 if sim.def.frost_period > 0 else _storm
-	_effects.snow = _frost if sim.def.frost_period > 0 or sim.def.chill > 0.0 else 0.0
+	_effects.storm = 0.0 if sim.def.frost_period > 0 else _storm.value
+	_effects.snow = _frost.value if sim.def.frost_period > 0 or sim.def.chill > 0.0 else 0.0
 	_effects.advance(delta)
 
 

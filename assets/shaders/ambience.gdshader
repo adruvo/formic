@@ -6,7 +6,9 @@ uniform int kind = 0;
 uniform vec2 grid = vec2(96.0, 60.0);
 uniform vec4 tint : source_color = vec4(1.0, 0.9, 0.7, 0.5);
 uniform float still = 0.0;
-uniform float storm = 0.0;
+// Seconds of storm so far. The wind adds to the way of a flake, it is no factor of the time:
+// that made every flake race over the map while a storm came or went.
+uniform float gust = 0.0;
 
 varying vec4 rnd;
 varying float glow;
@@ -15,6 +17,7 @@ void vertex() {
 	rnd = INSTANCE_CUSTOM;
 	float t = TIME * (1.0 - still) + rnd.w * 60.0;
 	vec2 speed = vec2(0.5, -0.25);
+	vec2 wind = vec2(0.0);
 	float size = 0.35;
 	float sway = 1.2;
 	if (kind == 1) {
@@ -22,7 +25,8 @@ void vertex() {
 		size = 0.55;
 		sway = 3.0;
 	} else if (kind == 2) {
-		speed = vec2(1.1 + 7.0 * storm, 2.4 + 3.0 * storm);
+		speed = vec2(1.1, 2.4);
+		wind = vec2(7.0, 3.0) * gust;
 		size = 0.26;
 		sway = 1.0;
 	} else if (kind == 3) {
@@ -38,7 +42,7 @@ void vertex() {
 		size = 1.15;
 		sway = 2.6;
 	}
-	vec2 at = rnd.xy * (grid + 8.0) + speed * (0.5 + rnd.z) * t;
+	vec2 at = rnd.xy * (grid + 8.0) + (speed * t + wind) * (0.5 + rnd.z);
 	at += vec2(sin(t * 0.7 + rnd.x * 40.0), cos(t * 0.53 + rnd.y * 40.0)) * sway;
 	at = mod(at, grid + 8.0) - 4.0;
 	float turn = kind == 5 ? t * (0.6 + rnd.z) : 0.0;

@@ -329,6 +329,7 @@ func _set_speed(index: int) -> void:
 	if _speed_index > 0:
 		_last_running_speed = _speed_index
 	_runner.reset_meter()
+	_world.speed = float(SPEEDS[_speed_index])
 	_hud.show_speed(_speed_index)
 
 

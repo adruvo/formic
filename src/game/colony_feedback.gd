@@ -5,6 +5,8 @@ extends RefCounted
 
 const DELIVER_QUIET: float = 0.09
 const SOFT_GAP_MSEC: int = 140
+## Thunder and frost at 16x: once in a while says it all.
+const WEATHER_GAP_MSEC: int = 6000
 ## Seconds between two pulses of the food number, or it flickers at high speed.
 const PULSE_GAP: float = 1.0
 
@@ -48,7 +50,7 @@ func play_events(sim: ColonySim, delta: float) -> void:
 				Audio.play_sfx(&"crunch", 0.1)
 				Haptics.play(Haptics.Kind.MEDIUM)
 			ColonySim.EVENT_HATCH:
-				Audio.play_sfx(&"hatch", 0.1)
+				_soft(&"hatch", 0.1)
 			ColonySim.EVENT_ENEMY_ARRIVED, ColonySim.EVENT_STOLEN:
 				Audio.play_sfx(&"alarm", 0.05)
 			ColonySim.EVENT_SPOILED:
@@ -60,9 +62,9 @@ func play_events(sim: ColonySim, delta: float) -> void:
 			ColonySim.EVENT_ANT_DIED:
 				_soft(&"bite", 0.2)
 			ColonySim.EVENT_FROST:
-				Audio.play_sfx(&"frost", 0.04)
+				_soft(&"frost", 0.04, WEATHER_GAP_MSEC)
 			ColonySim.EVENT_FLOOD:
-				Audio.play_sfx(&"thunder")
+				_soft(&"thunder", 0.0, WEATHER_GAP_MSEC)
 
 
 ## The first one of its kind gets a big mark on the map. In the first chapter, and for rare
@@ -114,12 +116,12 @@ func follow(sim: ColonySim, hits: PackedInt32Array) -> void:
 	Audio.music.set_levels(ColonyMood.levels(sim.alive_count, trail_share, goal, danger))
 
 
-## Sounds of single ants: at most one of each kind in a short while, at 16x too.
-func _soft(sound: StringName, variation: float) -> void:
+## Sounds of single ants and of the weather: at most one of each kind in a short while, at 16x too.
+func _soft(sound: StringName, variation: float, gap: int = SOFT_GAP_MSEC) -> void:
 	var now: int = Time.get_ticks_msec()
 	if now < _soft_until.get(sound, 0):
 		return
-	_soft_until[sound] = now + SOFT_GAP_MSEC
+	_soft_until[sound] = now + gap
 	Audio.play_sfx(sound, variation)
 
 
