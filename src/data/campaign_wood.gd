@@ -242,16 +242,16 @@ static func gate() -> ScenarioDef:
 ## One soldier alone is lost in the web. Low stock is a signal that everybody gets at the same
 ## moment: the soldiers wait at home until the larder is full and then leave together.
 static func spider() -> ScenarioDef:
-	var def: ScenarioDef = Scenarios.base("spider", 81)
+	var def: ScenarioDef = Scenarios.base("spider", 106)
 	def.biome = "dusk"
 	def.nest = Vector2i(14, 30)
-	def.food = [Vector3i(41, 30, 3), Vector3i(82, 14, 3), Vector3i(82, 46, 3)]
+	def.food = [Vector3i(43, 30, 3), Vector3i(82, 14, 3), Vector3i(82, 46, 3)]
 	def.food_per_cell = 6
 	def.rock_rects = [Rect2i(48, 3, 4, 16), Rect2i(48, 26, 4, 9), Rect2i(48, 42, 4, 15)]
 	def.pebbles = 7
 	def.prey = 20
 	def.workers = 70
-	def.soldiers = 4
+	def.soldiers = 3
 	def.max_ants = 132
 	# Every third crumb raises a soldier. The stock is low until the last one has hatched.
 	def.brood_soldiers = true
@@ -261,9 +261,9 @@ static func spider() -> ScenarioDef:
 	def.goal_food = 213
 	def.card_limit = 20
 	def.goal_kills = 2
-	def.max_deaths = 22
+	def.max_deaths = 21
 	def.time_limit = 300
-	def.par_time = 170
+	def.par_time = 180
 	def.par_cards = 20
 	def.uses_soldiers = true
 	def.enemies = [

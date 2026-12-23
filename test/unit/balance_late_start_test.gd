@@ -3,9 +3,6 @@ extends GdUnitTestSuite
 ## not depend on a perfect start, and a late one must not turn a plain program into a good one.
 
 const SEEDS: int = 12
-## Where the program of the first hour, laid late, still slips through now and then: at most so
-## many of twelve. Everywhere else none.
-const LATE_LUCK: Dictionary[String, int] = {"spider": 2}
 
 var _sims: Array[ColonySim] = []
 var _names: PackedStringArray = PackedStringArray()
@@ -36,8 +33,7 @@ func test_the_first_hour_program_never_wins_late_either() -> void:
 	_cut_short = true
 	var wins: PackedInt32Array = _play_all_late()
 	for index: int in wins.size():
-		var most: int = LATE_LUCK.get(_names[index], 0)
-		assert_int(wins[index]).override_failure_message(_names[index]).is_less_equal(most)
+		assert_int(wins[index]).override_failure_message(_names[index]).is_equal(0)
 	_names.clear()
 
 
