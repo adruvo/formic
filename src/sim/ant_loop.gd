@@ -10,8 +10,13 @@ extends RefCounted
 
 const FACT_BITS: int = 16
 const FACTS: int = 1 << FACT_BITS
-const UNKNOWN: int = 254
 const NO_RULE: int = 255
+## An answer of the table in one number: the action, then the rule, the counter it goes to and
+## the marker (0 for none, else the channel + 1).
+const UNKNOWN: int = -1
+const PLAN_RULE: int = 6
+const PLAN_COUNTER: int = 14
+const PLAN_MARKER: int = 18
 const FACT_CARRYING: int = 1
 const FACT_EMPTY: int = 2
 const FACT_SEES_FOOD: int = 4
@@ -71,7 +76,7 @@ const LANE_PULL: float = 2.6
 ## How far (radians) the outermost ant walking home keeps to the right.
 const LANE_SWING: float = 0.42
 
-var _choice: PackedByteArray = PackedByteArray()
+var _plans: PackedInt32Array = PackedInt32Array()
 var _version: int = -1
 ## Per active rule: [needed facts, action, marker, rule index], caste after caste.
 var _needs: PackedInt32Array = PackedInt32Array()
@@ -99,8 +104,8 @@ func prepare(rules: RuleSet) -> void:
 	if rules.version == _version:
 		return
 	_version = rules.version
-	_choice.resize(RuleSet.CASTES * FACTS)
-	_choice.fill(UNKNOWN)
+	_plans.resize(RuleSet.CASTES * FACTS)
+	_plans.fill(UNKNOWN)
 	_needs.clear()
 	_first.clear()
 	_used_facts = 0
@@ -115,6 +120,23 @@ func prepare(rules: RuleSet) -> void:
 			_needs.append(need)
 			_needs.append(rule)
 	_first.append(_needs.size())
+
+
+## What an ant of a caste does when it perceives these facts, packed, and kept for the next one.
+func _plan(rules: RuleSet, kind: int, facts: int) -> int:
+	var plan: int = NO_RULE << PLAN_RULE | (kind * 7 + 6) << PLAN_COUNTER
+	for at: int in range(_first[kind], _first[kind + 1], 2):
+		if facts & _needs[at] != _needs[at]:
+			continue
+		var rule: int = _needs[at + 1]
+		plan = rules.card_at(kind, rule, RuleSet.SLOT_ACTION)
+		plan |= rule << PLAN_RULE | (kind * 7 + rule) << PLAN_COUNTER
+		var marker: int = rules.card_at(kind, rule, RuleSet.SLOT_MARKER)
+		if marker != Cards.NONE:
+			plan |= (marker - Cards.M_LAY_A + 1) << PLAN_MARKER
+		break
+	_plans[kind * FACTS + facts] = plan
+	return plan
 
 
 func run(sim: ColonySim, phase: int) -> void:
@@ -141,9 +163,8 @@ func run(sim: ColonySim, phase: int) -> void:
 	var food_near: PackedInt32Array = map.food_near
 	var home_angle: PackedFloat32Array = map.home_angle
 	var home_dist: PackedInt32Array = map.home_dist
-	var cards: PackedInt32Array = sim.rules.data
-	var choice: PackedByteArray = _choice
-	var needs: PackedInt32Array = _needs
+	var place: PackedInt32Array = map.place
+	var plans: PackedInt32Array = _plans
 	var smell_min: float = SMELL_THRESHOLD / sim.field.scale
 	var deposit: float = DEPOSIT / sim.field.scale
 	var cap: float = FIELD_CAP / sim.field.scale
@@ -171,10 +192,12 @@ func run(sim: ColonySim, phase: int) -> void:
 	var smells_a: bool = _used_facts & FACT_SMELLS_A != 0
 	var smells_bc: bool = _used_facts & (FACT_SMELLS_B | FACT_SMELLS_C) != 0
 	var moody: bool = _used_facts & FACT_CHANCE != 0
+	var scouts: bool = _used_facts & FACT_SCOUT != 0
 	var mood_tick: int = sim.tick >> 8
 	var spread: float = clampf(float(sim.alive_count) / FULL_LANES_AT, 0.12, 1.0)
 	var pull: float = LANE_PULL * spread
 	var swing: float = LANE_SWING * spread
+	var wounds: bool = sim.wounds
 	var random: int = sim.random_state
 	for i: int in range(phase, sim.count, ColonySim.PHASES):
 		if alive[i] == 0:
@@ -185,7 +208,7 @@ func run(sim: ColonySim, phase: int) -> void:
 		var cell: int = int(ay) * w + int(ax)
 		var load: int = carrying[i]
 		var kind: int = caste[i]
-		var facts: int = common + 2 - load
+		var facts: int = common + 2 - load + place[cell]
 
 		var enemy: int = -1
 		var enemy_dx: float = 0.0
@@ -208,6 +231,7 @@ func run(sim: ColonySim, phase: int) -> void:
 							sim.kill_ant(i, ColonySim.DeathCause.BITTEN)
 							continue
 						hp[i] -= bite
+						wounds = true
 
 		if hunger:
 			var fuel: float = sim.energy[i] - hunger_step
@@ -221,32 +245,28 @@ func run(sim: ColonySim, phase: int) -> void:
 			if fuel < HUNGRY_BELOW:
 				facts |= FACT_HUNGRY
 
-		var home_steps: int = home_dist[cell]
-		if cold and home_steps > SHELTER and warm[cell] == 0:
+		if cold and home_dist[cell] > SHELTER and warm[cell] == 0:
 			random = (random * 1103515245 + 12345) & 0x7fffffff
 			if float(random) * RANDOM_SCALE < freeze_chance:
 				if hp[i] <= 1:
 					sim.kill_ant(i, ColonySim.DeathCause.FROZEN)
 					continue
 				hp[i] -= 1
-		var health: int = hp[i]
-		if health < max_hp[kind]:
-			if health * 2 <= max_hp[kind]:
-				facts |= FACT_HURT
-			if home_steps <= SHELTER:
-				random = (random * 1103515245 + 12345) & 0x7fffffff
-				if float(random) * RANDOM_SCALE < HEAL_CHANCE:
-					hp[i] = health + 1
+				wounds = true
+		if wounds:
+			var health: int = hp[i]
+			if health < max_hp[kind]:
+				if health * 2 <= max_hp[kind]:
+					facts |= FACT_HURT
+				if home_dist[cell] <= SHELTER:
+					random = (random * 1103515245 + 12345) & 0x7fffffff
+					if float(random) * RANDOM_SCALE < HEAL_CHANCE:
+						hp[i] = health + 1
 
 		var target: int = food_near[cell]
 		if target >= 0:
 			facts |= FACT_SEES_FOOD
-		var outside: bool = home_steps > 2
-		if not outside:
-			facts |= FACT_AT_NEST
-		elif home_steps >= FAR_FROM:
-			facts |= FACT_FAR
-		if i % SCOUT_EVERY == 0:
+		if scouts and i % SCOUT_EVERY == 0:
 			facts |= FACT_SCOUT
 		if has_work and work_near[cell] >= 0:
 			facts |= FACT_BARRIER
@@ -260,20 +280,10 @@ func run(sim: ColonySim, phase: int) -> void:
 		if moody and ((i * 7919 + (mood_tick + i) * 104729) & 1023) < 256:
 			facts |= FACT_CHANCE
 
-		var chosen: int = choice[kind * FACTS + facts]
-		if chosen == UNKNOWN:
-			chosen = NO_RULE
-			for at: int in range(_first[kind], _first[kind + 1], 2):
-				if facts & needs[at] == needs[at]:
-					chosen = needs[at + 1]
-					break
-			choice[kind * FACTS + facts] = chosen
-		var action: int = 0
-		var marker: int = 0
-		if chosen != NO_RULE:
-			var card_at: int = kind * 24 + chosen * 4
-			action = cards[card_at + 2]
-			marker = cards[card_at + 3]
+		var plan: int = plans[kind * FACTS + facts]
+		if plan < 0:
+			plan = _plan(sim.rules, kind, facts)
+		var action: int = plan & 63
 
 		var pace: float = SPEED
 		var wary: bool = false
@@ -284,17 +294,17 @@ func run(sim: ColonySim, phase: int) -> void:
 			var ahead_x: float = cos(angle) * SENSE_DISTANCE
 			var ahead_y: float = sin(angle) * SENSE_DISTANCE
 			var front: float = scents[(int(ay + ahead_y) * w + int(ax + ahead_x)) * 3 + channel]
-			var near_x: float = ahead_x * SENSE_COS
-			var near_y: float = ahead_y * SENSE_COS
+			var near_x: float = ax + ahead_x * SENSE_COS
+			var near_y: float = ay + ahead_y * SENSE_COS
 			var side_x: float = ahead_y * SENSE_SIN
 			var side_y: float = ahead_x * SENSE_SIN
-			var left: float = scents[(
-				(int(ay + near_y - side_y) * w + int(ax + near_x + side_x)) * 3 + channel
-			)]
+			var left: float = scents[
+				(int(near_y - side_y) * w + int(near_x + side_x)) * 3 + channel
+			]
 			# Every ant prefers the right side of the trail, some more than others. That gives
 			# a trail its width, and ants that come the other way get a lane of their own.
 			var right: float = (
-				scents[(int(ay + near_y + side_y) * w + int(ax + near_x - side_x)) * 3 + channel]
+				scents[(int(near_y + side_y) * w + int(near_x - side_x)) * 3 + channel]
 				* (1.0 + lane[i] * pull)
 			)
 			if front < smell_min and left < smell_min and right < smell_min:
@@ -338,7 +348,7 @@ func run(sim: ColonySim, phase: int) -> void:
 				load = 0
 				carrying[i] = 0
 				angle += PI
-				if not outside:
+				if place[cell] & FACT_AT_NEST != 0:
 					if sim.tainted[i] != 0:
 						sim.spoil(ax, ay)
 					else:
@@ -393,13 +403,6 @@ func run(sim: ColonySim, phase: int) -> void:
 			var next_x: float = ax + cos(angle) * SPEED
 			var next_y: float = ay + sin(angle) * SPEED
 			var next_cell: int = int(next_y) * w + int(next_x)
-			if next_cell != cell and blocked[next_cell] != 0 and action == 23:
-				# On the way home ants slide along a rock instead of bouncing off it.
-				if blocked[int(ay) * w + int(next_x)] == 0:
-					next_y = ay
-				else:
-					next_x = ax
-				next_cell = int(next_y) * w + int(next_x)
 			if next_cell == cell:
 				# Rounding can put an ant a hair inside a rock. It walks out towards the nest.
 				if blocked[cell] != 0:
@@ -410,30 +413,64 @@ func run(sim: ColonySim, phase: int) -> void:
 					crowd[next_cell] += 1
 				x[i] = next_x
 				y[i] = next_y
-			elif (
-				blocked[next_cell] != 0 or (wary and terrain[next_cell] == 2 and terrain[cell] == 0)
-			):
-				random = (random * 1103515245 + 12345) & 0x7fffffff
-				angle += PI * 0.5 + float(random) * RANDOM_SCALE * PI
 			else:
-				x[i] = next_x
-				y[i] = next_y
-				crowd[cell] -= 1
-				crowd[next_cell] += 1
-				cell = next_cell
-				outside = home_dist[cell] > 2
+				if blocked[next_cell] != 0 and action == 23:
+					# On the way home ants slide along a rock instead of bouncing off it.
+					if blocked[int(ay) * w + int(next_x)] == 0:
+						next_y = ay
+					else:
+						next_x = ax
+					next_cell = int(next_y) * w + int(next_x)
+				if next_cell == cell:
+					if blocked[cell] != 0:
+						next_x = ax + cos(home_angle[cell]) * SPEED
+						next_y = ay + sin(home_angle[cell]) * SPEED
+						next_cell = int(next_y) * w + int(next_x)
+						crowd[cell] -= 1
+						crowd[next_cell] += 1
+					x[i] = next_x
+					y[i] = next_y
+				elif (
+					blocked[next_cell] != 0
+					or (wary and terrain[next_cell] == 2 and terrain[cell] == 0)
+				):
+					random = (random * 1103515245 + 12345) & 0x7fffffff
+					angle += PI * 0.5 + float(random) * RANDOM_SCALE * PI
+				else:
+					x[i] = next_x
+					y[i] = next_y
+					crowd[cell] -= 1
+					crowd[next_cell] += 1
+					cell = next_cell
 		heading[i] = angle
 
 		# A fresh streak of the same rule starts with a strong scent that then fades, so a
 		# trail is strongest where the ant began laying it. The scent goes where the ant
 		# now stands, so an ant that reacts to a scent by laying it keeps smelling it.
-		if marker != 0:
+		var chosen: int = plan >> PLAN_RULE & 255
+		if plan >= 1 << PLAN_MARKER:
 			var scent: float = charge[i] if chosen == rule_of[i] else 1.0
 			if home_dist[cell] > SCENTLESS:
-				var index: int = cell * 3 + marker - 40
+				var index: int = cell * 3 + (plan >> PLAN_MARKER) - 1
 				var stored: float = scents[index] + deposit * scent
 				scents[index] = stored if stored < cap else cap
 			charge[i] = scent * CHARGE_DECAY
 		rule_of[i] = chosen
-		rule_hits[kind * 7 + (chosen if chosen < 6 else 6)] += 1
+		rule_hits[plan >> PLAN_COUNTER & 15] += 1
 	sim.random_state = random
+	sim.wounds = wounds
+
+
+## The place facts of every cell from its steps to the nest, see WorldMap.place.
+static func places(dist: PackedInt32Array) -> PackedInt32Array:
+	var facts: PackedInt32Array = PackedInt32Array()
+	facts.resize(dist.size())
+	for cell: int in dist.size():
+		facts[cell] = place_of(dist[cell])
+	return facts
+
+
+static func place_of(steps: int) -> int:
+	if steps <= WorldMap.NEST_RADIUS:
+		return FACT_AT_NEST
+	return FACT_FAR if steps >= FAR_FROM else 0

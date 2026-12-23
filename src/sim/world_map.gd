@@ -49,11 +49,15 @@ var flooded: bool = false
 var blocked: PackedByteArray = PackedByteArray()
 var home_dist: PackedInt32Array = PackedInt32Array()
 var home_angle: PackedFloat32Array = PackedFloat32Array()
+## What an ant knows about its distance from the nest, as facts of AntLoop: home, far or none.
+var place: PackedInt32Array = PackedInt32Array()
 
 var _blocked_dry: PackedByteArray = PackedByteArray()
 var _blocked_wet: PackedByteArray = PackedByteArray()
 var _dist_dry: PackedInt32Array = PackedInt32Array()
 var _dist_wet: PackedInt32Array = PackedInt32Array()
+var _place_dry: PackedInt32Array = PackedInt32Array()
+var _place_wet: PackedInt32Array = PackedInt32Array()
 var _angle_dry: PackedFloat32Array = PackedFloat32Array()
 var _angle_wet: PackedFloat32Array = PackedFloat32Array()
 var _has_floodplain: bool = false
@@ -193,6 +197,8 @@ func _find_ways() -> void:
 	else:
 		_dist_wet = _dist_dry
 		_angle_wet = _angle_dry
+	_place_dry = AntLoop.places(_dist_dry)
+	_place_wet = AntLoop.places(_dist_wet) if _has_floodplain else _place_dry
 
 
 func _find_work() -> void:
@@ -317,6 +323,7 @@ func _relax(cell: int) -> void:
 		var anchor: int = far if _clear_line(changed, far, _blocked_dry) else next
 		_anchor_dry[changed] = anchor
 		_angle_dry[changed] = _angle_to(changed, anchor)
+		_place_dry[changed] = AntLoop.place_of(_dist_dry[changed])
 
 
 func _angle_to(cell: int, anchor: int) -> float:
@@ -359,6 +366,7 @@ func set_flooded(value: bool) -> bool:
 	flooded = value
 	blocked = _blocked_wet if flooded else _blocked_dry
 	home_dist = _dist_wet if flooded else _dist_dry
+	place = _place_wet if flooded else _place_dry
 	home_angle = _angle_wet if flooded else _angle_dry
 	return changed
 

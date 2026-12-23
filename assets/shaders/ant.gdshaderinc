@@ -25,9 +25,16 @@ uniform vec3 spot_color : source_color = vec3(1.0, 0.95, 0.8);
 
 varying vec4 data;
 varying float walking;
+// An ant is long and slim: its quad is cut down to what it covers. Only the ring of an
+// inspected ant and the glow of a lit rule need the whole of it.
+varying float slim;
+const float SLIM = 0.70;
 
 void vertex() {
 	data = INSTANCE_CUSTOM;
+	slim = (int(data.z + 0.5) & 2) != 0 || spot > 0.0 ? 1.0 : SLIM;
+	VERTEX.y *= slim;
+	UV.y = (UV.y - 0.5) * slim + 0.5;
 	float f = clamp(mod(now - data.y, 1024.0) / glide_ticks, 0.0, 1.0);
 	VERTEX *= 1.0 + far * 0.30;
 	VERTEX.x += data.x * (f - 1.0);
@@ -139,28 +146,33 @@ void fragment() {
 	ant.a = max(ant.a, max(bright * bright * shown * 0.8, around));
 	COLOR = vec4(ant.rgb * (1.0 - 0.45 * faded), ant.a * COLOR.a * (1.0 - 0.5 * faded));
 #else
+	// Both sides of an ant are alike, so only the legs on the side of this pixel are measured.
+	// Those of the other side end under the body.
+	float side = p.y >= 0.0 ? 1.0 : -1.0;
+	vec2 ground = p - drop * 0.8;
+	float ground_side = ground.y >= 0.0 ? 1.0 : -1.0;
 	float legs = 10.0;
 	float leg_shadow = 10.0;
-	for (int i = 0; i < 6; i++) {
-		float side = i < 3 ? 1.0 : -1.0;
-		float row = float(i % 3) - 1.0;
+	for (int i = 0; i < 3; i++) {
+		float row = float(i) - 1.0;
 		// Tripod gait: front and back of one side move with the middle of the other.
-		float turn = (i % 2 == 0) ? gait : -gait;
-		vec2 hip = vec2(0.03 + row * 0.10, 0.05 * side);
-		vec2 knee = hip + vec2(row * 0.13 + turn * 0.05, (0.23 + 0.02 * soldier) * side);
-		vec2 foot = knee + vec2(row * 0.14 + turn * 0.13, 0.20 * side);
-		float leg = min(segment(p, hip, knee) - 0.012, segment(p, knee, foot));
-		legs = min(legs, leg);
-		leg_shadow = min(leg_shadow, segment(p - drop * 0.8, knee, foot));
+		float turn = i == 1 ? -gait : gait;
+		vec2 hip = vec2(0.03 + row * 0.10, 0.05);
+		vec2 knee = hip + vec2(row * 0.13, 0.23 + 0.02 * soldier);
+		vec2 foot = knee + vec2(row * 0.14, 0.20);
+		vec2 here = vec2(p.x, p.y * side);
+		vec2 bent = knee + vec2(turn * side * 0.05, 0.0);
+		legs = min(legs, segment(here, hip, bent) - 0.012);
+		legs = min(legs, segment(here, bent, foot + vec2(turn * side * 0.18, 0.0)));
+		vec2 cast = vec2(ground.x, ground.y * ground_side);
+		float way = turn * ground_side;
+		leg_shadow = min(leg_shadow, segment(cast, knee + vec2(way * 0.05, 0.0), foot + vec2(way * 0.18, 0.0)));
 	}
 	float wave = sin(t * (5.0 + data.w * 4.0) + data.w * 30.0) * 0.05;
-	for (int i = 0; i < 2; i++) {
-		float side = i == 0 ? 1.0 : -1.0;
-		vec2 root = vec2(0.40, 0.06 * side);
-		vec2 bend = root + vec2(0.09, 0.15 * side + wave * 0.4);
-		legs = min(legs, segment(p, root, bend) - 0.004);
-		legs = min(legs, segment(p, bend, bend + vec2(0.19, 0.05 * side + wave * side)) + 0.004);
-	}
+	vec2 temple = vec2(0.40, 0.06 * side);
+	vec2 elbow = temple + vec2(0.09, 0.15 * side + wave * 0.4);
+	legs = min(legs, segment(p, temple, elbow) - 0.004);
+	legs = min(legs, segment(p, elbow, elbow + vec2(0.19, 0.05 * side + wave * side)) + 0.004);
 	float thick = 0.026;
 	float leg_mask = 1.0 - smoothstep(thick, thick + aa * 1.6, legs);
 
@@ -189,14 +201,11 @@ void fragment() {
 
 	// Jaws: small tongs for a worker, big hooks for a soldier.
 	float open = 0.03 + 0.03 * soldier + 0.02 * sin(t * 6.0 + data.w * 40.0) * (1.0 - carries);
-	float jaw = 10.0;
-	for (int i = 0; i < 2; i++) {
-		float side = i == 0 ? 1.0 : -1.0;
-		vec2 root = head + vec2(head_size.x * 0.75, 0.06 * side);
-		vec2 bend = root + vec2(0.08 + 0.06 * soldier, (open + 0.02) * side);
-		jaw = min(jaw, segment(p, root, bend));
-		jaw = min(jaw, segment(p, bend, bend + vec2(0.05 + 0.04 * soldier, -(open + 0.03) * side)));
-	}
+	float half_head = p.y >= bob ? 1.0 : -1.0;
+	vec2 cheek = head + vec2(head_size.x * 0.75, 0.06 * half_head);
+	vec2 hook = cheek + vec2(0.08 + 0.06 * soldier, (open + 0.02) * half_head);
+	float jaw = segment(p, cheek, hook);
+	jaw = min(jaw, segment(p, hook, hook + vec2(0.05 + 0.04 * soldier, -(open + 0.03) * half_head)));
 	float jaw_size = 0.018 + 0.012 * soldier;
 	float jaw_mask = 1.0 - smoothstep(jaw_size, jaw_size + aa * 1.5, jaw);
 	color = mix(color, dark, jaw_mask);

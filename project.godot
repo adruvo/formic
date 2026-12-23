@@ -131,6 +131,10 @@ pause={
 locale/translations=PackedStringArray("res://locale/strings.en.translation", "res://locale/strings.sk.translation")
 locale/fallback="en"
 
+[physics]
+
+common/max_physics_steps_per_frame=15
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

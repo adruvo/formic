@@ -42,3 +42,9 @@ func test_the_meter_tells_the_real_speed() -> void:
 	assert_float(runner.measured_speed()).is_equal_approx(4.0, 0.05)
 	runner.reset_meter()
 	assert_float(runner.measured_speed()).is_equal(0.0)
+
+
+func test_the_engine_does_not_cut_a_slow_frame_shorter_than_the_colony_makes_up_for() -> void:
+	var steps: int = ProjectSettings.get_setting("physics/common/max_physics_steps_per_frame")
+	var rate: int = ProjectSettings.get_setting("physics/common/physics_ticks_per_second")
+	assert_float(float(steps) / float(rate)).is_greater_equal(SimRunner.CATCH_UP)

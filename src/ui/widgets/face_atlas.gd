@@ -48,6 +48,31 @@ static func draw(
 	return true
 
 
+## Draws a white picture in a color and at a size of its own, its middle at `at`. For small
+## things that move. The canvas needs clear_material().
+static func stamp(
+	canvas: CanvasItem,
+	key: String,
+	size: Vector2,
+	at: Vector2,
+	radius: float,
+	tint: Color,
+	painter: Callable
+) -> bool:
+	if not has_atlas() or not canvas.is_inside_tree():
+		return false
+	if not _current._ready_cells.has(key):
+		_current._order(key, size, 0.0, painter)
+		return false
+	var wide: Vector2 = size * radius * 2.0 / size.x
+	var color: Color = Color(tint.r * tint.a, tint.g * tint.a, tint.b * tint.a, tint.a)
+	var sheet: Texture2D = _current.get_texture()
+	canvas.draw_texture_rect_region(
+		sheet, Rect2(at - wide * 0.5, wide), _current._cells[key], color
+	)
+	return true
+
+
 ## For pictures with see-through areas: their colors are already multiplied by their alpha.
 static func clear_material() -> CanvasItemMaterial:
 	if _clear == null:

@@ -12,6 +12,10 @@ const STRIDE: int = 16
 ## the rule the ant follows.
 const RULE_FLAG: int = 8
 const CASTE_SCALE: PackedFloat32Array = [1.0, 1.4]
+## From so many ants on several threads write at once, on a computer that has them. Every phase
+## has its own ants, so they never touch the same number.
+const SHARED_FROM: int = 600
+const SHARED_CORES: int = 6
 
 var data: PackedFloat32Array = PackedFloat32Array()
 var worker_color: Color = Palette.ANT
@@ -23,13 +27,18 @@ var body_scale: float = 1.0
 
 var _last_tick: int = -1
 var _last_selected: int = -1
+var _cores: int = OS.get_processor_count()
+## Size of every ant without the part that depends on its caste.
+var _bulk: PackedFloat32Array = PackedFloat32Array()
 
 
 func reset(sim: ColonySim) -> void:
 	data = PackedFloat32Array()
 	data.resize(sim.capacity * STRIDE)
+	_bulk.resize(sim.capacity)
 	for index: int in sim.capacity:
 		data[index * STRIDE + 15] = fmod(float(index) * 0.618, 1.0)
+		_bulk[index] = body_scale * (0.9 + 0.2 * data[index * STRIDE + 15])
 	_last_tick = -1
 	_last_selected = -1
 	selected = -1
@@ -54,14 +63,23 @@ func write(sim: ColonySim) -> void:
 	if tick == _last_tick:
 		return
 	var from: int = maxi(_last_tick + 1, tick - ColonySim.PHASES + 1)
-	for past: int in range(from, tick + 1):
-		_write_phase(sim, past)
+	var phases: int = tick - from + 1
+	if phases > 1 and sim.count >= SHARED_FROM and _cores >= SHARED_CORES:
+		var work: Callable = func(step: int) -> void: _write_phase(sim, from + step)
+		var task: int = WorkerThreadPool.add_group_task(work, phases, phases, true, "ants")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+	else:
+		for past: int in range(from, tick + 1):
+			_write_phase(sim, past)
 	_last_tick = tick
 
 
 ## Written flat for the same reason as AntLoop.
 func _write_phase(sim: ColonySim, tick: int) -> void:
 	var buffer: PackedFloat32Array = data
+	var bulk: PackedFloat32Array = _bulk
+	var scales: PackedFloat32Array = CASTE_SCALE
+	var picked: int = selected
 	var x: PackedFloat32Array = sim.x
 	var y: PackedFloat32Array = sim.y
 	var previous_x: PackedFloat32Array = sim.previous_x
@@ -79,7 +97,7 @@ func _write_phase(sim: ColonySim, tick: int) -> void:
 			buffer[at + 11] = 0.0
 			continue
 		var kind: int = caste[index]
-		var size: float = CASTE_SCALE[kind] * body_scale * (0.9 + 0.2 * buffer[at + 15])
+		var size: float = scales[kind] * bulk[index]
 		var angle: float = heading[index]
 		var ax: float = x[index]
 		var ay: float = y[index]
@@ -104,4 +122,4 @@ func _write_phase(sim: ColonySim, tick: int) -> void:
 		# rule_number() written out, a call per ant is too slow.
 		var flags: int = (kind * ColonySim.HIT_STRIDE + rule_of[index] + 1) * RULE_FLAG
 		flags += carrying[index] * (1 + 4 * tainted[index])
-		buffer[at + 14] = float(flags + (2 if index == selected else 0))
+		buffer[at + 14] = float(flags + (2 if index == picked else 0))

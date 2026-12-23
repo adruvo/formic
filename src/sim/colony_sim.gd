@@ -60,6 +60,8 @@ var delivered: int = 0
 var deaths: int = 0
 ## Deaths by DeathCause.
 var deaths_by: PackedInt32Array = [0, 0, 0, 0]
+## Dead ants by the rule they followed: HIT_STRIDE numbers for every caste.
+var deaths_under: PackedInt32Array = PackedInt32Array()
 ## Ants that lie in a bridge. They live, but they never walk again.
 var bridged: int = 0
 ## Food picked up, and food put down again outside the nest.
@@ -91,6 +93,8 @@ var tainted: PackedByteArray = PackedByteArray()
 var caste: PackedByteArray = PackedByteArray()
 var alive: PackedByteArray = PackedByteArray()
 var hp: PackedByteArray = PackedByteArray()
+## True once any ant was hurt. Until then the loop does not look for wounds.
+var wounds: bool = false
 var energy: PackedFloat32Array = PackedFloat32Array()
 var charge: PackedFloat32Array = PackedFloat32Array()
 ## 0..1 for every ant: how far out on the right side of a trail it likes to walk.
@@ -139,6 +143,7 @@ func _init(scenario: ScenarioDef, rule_set: RuleSet, seed_override: int = -1) ->
 		list.resize(capacity)
 	crowd.resize(WorldMap.CELLS)
 	rule_hits.resize(RuleSet.CASTES * HIT_STRIDE)
+	deaths_under.resize(RuleSet.CASTES * HIT_STRIDE)
 	_hits_taken.resize(RuleSet.CASTES * HIT_STRIDE)
 	_find_sources()
 	_queued[RuleSet.WORKER] = scenario.workers
@@ -390,6 +395,7 @@ func _remove(index: int) -> void:
 func kill_ant(index: int, cause: DeathCause) -> void:
 	_remove(index)
 	deaths_by[cause] += 1
+	deaths_under[caste[index] * HIT_STRIDE + mini(rule_of[index], RuleSet.MAX_RULES)] += 1
 	deaths += 1
 	add_event(EVENT_ANT_DIED, x[index], y[index])
 
