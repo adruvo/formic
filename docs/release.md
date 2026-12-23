@@ -36,6 +36,12 @@ true, `is_full_game()` false and no DLC is owned. Limit content in game code by 
 `is_full_game()`; do not ship content the demo must not reveal (exclude it with the
 preset's exclude filter).
 
+`export.cmd` throws `.godot\exported` away first: Godot keeps converted scenes there and can put a
+stale one, with the wrong script behind it, into a release. The release exe prints no script errors,
+so start the exported data once with the debug engine, from `build\windows`:
+`"%GODOT_BIN%" --headless --main-pack Formic.pck --quit-after 600`. It must not say `SCRIPT ERROR`;
+three errors about `godotsteam.gdextension` are expected there.
+
 Export templates for 4.7.2 must be installed (Editor > Manage Export Templates, or the
 official `.tpz` from the Godot GitHub release). CI installs them itself.
 

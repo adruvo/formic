@@ -8,6 +8,8 @@ call "%~dp0_godot.cmd" || exit /b 1
 rem Steam builds need the GodotSteam binaries. Without them the export still works, on NullBackend.
 call "%~dp0fetch_godotsteam.cmd" || echo WARNING: exporting without GodotSteam.
 "%GODOT_BIN%" --headless --path . --import >nul 2>&1
+rem Converted scenes are kept between exports and can be stale: a release once got a wrong script.
+if exist .godot\exported rmdir /s /q .godot\exported
 if /i "%~1"=="demo" goto demo
 
 if not exist build\windows mkdir build\windows
