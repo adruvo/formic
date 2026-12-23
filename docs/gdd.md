@@ -177,7 +177,9 @@ running colony without progress, and after a loss. A finished step resets it to 
 On a board that starts empty (from Empty Board on) it stays quiet until the player asks,
 because another program than the known one may be on its way; a click on "My last board" lays out
 the cards of the scenario before.
-When all rules are there in the wrong order it points at the arrow that moves one up.
+When all rules are there in the wrong order it points at the arrow that moves one up, and when the
+right program has one rule too many it points at that one. When nothing works the Hint button turns
+green; it carries its key.
 
 ### Why do they stand still
 
@@ -186,12 +188,24 @@ they sense, which condition fails and which rule to change; on the board that ru
 failing cards are crossed out. It stays while most of the colony stands and no food comes in, and
 is told once per board otherwise, because waiting is the plan in Beetle Road or A Few Brave Ants.
 
+### Why does it get nowhere
+
+A wrong rule that runs is told while it runs. When nothing at all has been achieved for seven
+seconds of colony time and a good part of the ants do the same thing in vain, they get a "!" and a
+note: "42 ants stay at home. Rule 3 sends them home, and they are there already." Rule and card in
+question glow on the board. It says what happens and which rule does it, never which card is
+missing. Ants that die in numbers are told at once with the rule they died under.
+
+A stopped colony moves a fifth of a second with the Step button (period, or the left stick of a
+pad), so a rule can be watched as it is followed.
+
 ### Why did it fail
 
 `ColonyDiagnosis` looks at the lost run (food picked up, dropped, delivered, causes of death,
 idle ants) and at the board and names the first thing that explains the result in one line,
 for example "Ants carry food, but no rule brings it home." The result stands beside the board,
-which stays bright, with the next open step in words and the hint hand on the slot.
+which stays bright, with the next open step in words and the hint hand on the slot. On a PC a curve
+shows the food over the time of the run beside the one before it.
 
 ### Why improve
 

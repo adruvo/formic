@@ -50,8 +50,11 @@ func _play() -> void:
 	await _shot("homeward_first_look")
 	# A wrong guess first: the action without its condition.
 	await _drag_card(Cards.A_GO_HOME, 2, RuleSet.SLOT_ACTION, "")
-	await _wait(5.0)
+	await _wait(12.0)
 	await _shot("homeward_wrong_guess")
+	var world: WorldView = get_tree().current_scene.call("world")
+	if not world.note().is_open():
+		_fail("nobody says what is wrong with the rule")
 	await _tap(_find("Speed16"))
 	await _until_result(60.0)
 	await _wait(1.2)
@@ -71,6 +74,10 @@ func _play() -> void:
 	await _tap(_result_button())
 	await _wait(1.8)
 	await _shot("highway_first_look")
+	# Stuck: what the button for help gives at once.
+	await _tap(_find("HintButton"))
+	await _wait(1.0)
+	await _shot("highway_hint")
 	await _drag_card(Cards.M_LAY_A, 2, RuleSet.SLOT_MARKER, "")
 	await _tap(_find("Speed4"))
 	await _wait(14.0)

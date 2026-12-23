@@ -129,7 +129,7 @@ device. `out/` is ignored by git and by Godot (`out/.gdignore`).
 `tools\newcomer.cmd [WxH] [en|sk|en-touch|sk-touch]` plays the first minutes like somebody who
 has never seen the game, with a pointer or a synthetic finger only: menu, first card, a wrong
 guess, the loss, the fix, two more scenarios, the sandbox with 2000 ants. It drags every card
-and prints the time until the first one lies on the board. 21 screenshots in `out\newcomer`.
+and prints the time until the first one lies on the board. 22 screenshots in `out\newcomer`.
 Both walks share `tools/playtest.gd`.
 
 `tools\autoplay.cmd WxH campaign` starts from an empty profile, lays the known program of every
@@ -140,10 +140,13 @@ would leave less room.
 
 `tools\look.cmd [WxH] [name]` steps colonies to fixed ticks and photographs them, so two versions
 can be compared at the same moment; `motion` saves frame sequences, `bench` measures 2000 ants
-without vsync (mean and p95, and sim, draw and graphics card separately), `weak` draws only 25
-and then 12 pictures a second and prints how much of 4x is left, `moments` saves frame
+without vsync (mean and p95, and sim, draw and graphics card separately), `bench_near` only the
+zoomed view, `weak` draws only 25, 12 and then 6 pictures a second and prints how much of 4x is
+left, `moments` saves frame
 sequences of the first food, a grown colony, a slain rival, a red nest that falls, a win and the
-last win. Set `FORMIC_OUT` to a folder to keep the pictures of all walks somewhere else than `out`.
+last win. `wrong` shows what a colony says about rules that lead nowhere, `calm` films the map at
+4x and 16x and prints how much its brightness jumps. `bench` also measures 16x, uncapped and at
+60 pictures a second. Set `FORMIC_OUT` to a folder to keep the pictures of all walks somewhere else than `out`.
 
 To cover a new screen add steps to `_smoke()` or a new scenario function.
 
@@ -161,6 +164,10 @@ known program has to win every seed, and so has the second program (`ScenarioDef
 every open board needs: twelve seeds where ants can die, three where nothing can go wrong. The
 star of Winter Larder must miss the known program and reward the second one. It is the slowest suite, several minutes; while tuning run only
 `tools\sim_probe.cmd <id>` and this suite at the end.
+
+`balance_late_start_test.gd` lays the cards 0.7 to 2.5 seconds after the start, while the ants
+already stand around: known program and second idea win all of twelve seeds, the program of the
+first hour none (The Web: at most two).
 
 The search answers two questions for each scenario: does one lucky card win it, and is the
 reference solution the only program that works.
@@ -192,7 +199,8 @@ average and worst frame time at 1x. Numbers measured on the development machine 
 3. export Windows and Linux (full and demo), start the Linux build headless for 120 frames
 4. upload test reports and builds as artifacts
 
-The cross play (`balance_cross_test.gd`) has its own job beside it: it plays thousands of colonies
+The cross play (`balance_cross_test.gd`, `balance_late_start_test.gd`)
+has two jobs of its own: it plays thousands of colonies
 and takes most of the time on the four cores of a runner. A failure there blocks like any other.
 
 `.github/workflows/mobile.yml` builds the Android debug APK, see `docs/mobile.md`.

@@ -7,6 +7,9 @@ extends "res://tools/playtest.gd"
 ## --look=motion   short frame sequences, for judging movement
 ## --look=moments  frame sequences of the big moments, from just before to just after
 ## --look=bench    frame times of the sandbox with 2000 ants, vsync off, mean and p95
+## --look=bench_near     only zoomed in, twice
+## --look=bench_simple   the same with simple effects
+## --look=calm     how much of the picture changes its brightness at 4x and 16x, see _calm()
 ## --look=<name>   only the moments whose name starts with that
 ##
 ## Run: tools\look.cmd [WxH] [name]
@@ -28,8 +31,14 @@ func _ready() -> void:
 	match argument:
 		"bench":
 			await _bench()
+		"bench_near":
+			await _bench_near()
+		"bench_simple":
+			await _bench_simple()
 		"weak":
 			await _weak()
+		"calm":
+			await _calm()
 		"motion":
 			await _motion()
 		"moments":
@@ -54,6 +63,8 @@ func _moments() -> void:
 		await _picture("board_full")
 	if _wants("idle"):
 		await _idle_ants()
+	if _wants("wrong"):
+		await _wrong_rules()
 	await _scene("trail", "scent", 5400)
 	await _scene("twoifs", "twoifs", 3600)
 	await _scene("beetle", "beetles", 1500)
@@ -171,9 +182,91 @@ func _idle_ants() -> void:
 	await _open("beetles", true, 0)
 	await _idle_board("sees_food not_carrying grab")
 	await _picture("idle_empty_board")
-	await _open("scouts", true, 2400)
-	await _wait(1.6)
+	# In small jumps: ants that die one by one must not look like a massacre.
+	await _open("scouts", true, 0)
+	for part: int in 10:
+		_step(240)
+		await _wait(0.6)
 	await _picture("idle_on_purpose")
+
+
+## Rules that run and get nobody anywhere.
+func _wrong_rules() -> void:
+	var carry: String = "sees_food not_carrying grab / carrying at_nest drop / "
+	await _wrong_rule("wrong_home", "homeward", "go_home", 600)
+	await _wrong_rule("wrong_deadly", "pits", carry + "wander", 780)
+	await _wrong_rule("wrong_strangers", "road", carry + "carrying go_home / follow_a", 1200)
+
+
+func _wrong_rule(label: String, id: String, program: String, ticks: int) -> void:
+	await _open(id, false, 0)
+	var game: Node = get_tree().current_scene
+	var rules: RuleSet = game.get("rules")
+	rules.apply_list(RuleLists.program(RuleSet.WORKER, program), false)
+	if id == "homeward":
+		rules.data = Scenarios.by_id(id).starting_rules().data
+		rules.place(RuleSet.WORKER, 2, RuleSet.SLOT_ACTION, Cards.A_GO_HOME)
+	var board: RulesPanel = game.call("panel")
+	board.refresh()
+	# The colony has to notice the new rules before the time jumps.
+	await _wait(0.9)
+	_step(ticks)
+	await _wait(5.0)
+	await _picture(label)
+
+
+## Films the map in small pictures and prints how much its brightness jumps from one to the
+## next: over the whole map, and in the worst tenth of it. In steps of 255.
+func _calm() -> void:
+	for id: String in ["storm", "frost", "beetles", "rivals", "island"]:
+		for keys: int in [1, 2]:
+			await _open(id, true, 1200)
+			for press: int in keys:
+				await _key(KEY_E)
+			await _wait(0.6)
+			await _film("%s %s" % [id, "4x" if keys == 1 else "16x"])
+
+
+func _film(label: String) -> void:
+	var before: PackedByteArray = PackedByteArray()
+	var whole: PackedFloat32Array = PackedFloat32Array()
+	var worst: PackedFloat32Array = PackedFloat32Array()
+	var low: float = 255.0
+	var high: float = 0.0
+	for shot: int in 90:
+		await RenderingServer.frame_post_draw
+		var image: Image = get_viewport().get_texture().get_image()
+		var area: Rect2i = Rect2i(_world().get_global_rect().grow(-60.0))
+		image = image.get_region(area)
+		image.convert(Image.FORMAT_L8)
+		image.resize(32, 20, Image.INTERPOLATE_TRILINEAR)
+		var now: PackedByteArray = image.get_data().slice(0, 640)
+		var sum: float = 0.0
+		var changes: PackedFloat32Array = PackedFloat32Array()
+		for index: int in now.size():
+			sum += float(now[index])
+			if not before.is_empty():
+				changes.append(absf(float(now[index]) - float(before[index])))
+		sum /= float(now.size())
+		low = minf(low, sum)
+		high = maxf(high, sum)
+		if not changes.is_empty():
+			changes.sort()
+			var total: float = 0.0
+			for change: float in changes:
+				total += change
+			whole.append(total / float(changes.size()))
+			worst.append(changes[changes.size() * 9 / 10])
+		before = now
+		await _wait(0.1)
+	whole.sort()
+	worst.sort()
+	print(
+		(
+			"CALM %-12s swing of the whole %.1f, change mean %.2f p95 %.2f, worst tenth p95 %.1f"
+			% [label, high - low, whole[45], whole[84], worst[84]]
+		)
+	)
 
 
 func _idle_board(program: String, ticks: int = 900) -> void:
@@ -303,16 +396,25 @@ func _bench() -> void:
 	_world().camera.look_at(Vector2(48.0, 30.0), 3.0)
 	await _measure("near 1x")
 	_world().camera.reset()
-	var settings: Node = Settings
-	if settings.has_method("set_simple_effects"):
-		settings.call("set_simple_effects", true)
-		await _measure("far 1x simple effects")
-		_world().camera.look_at(Vector2(48.0, 30.0), 3.0)
-		await _measure("near 1x simple effects")
-		_world().camera.reset()
-		settings.call("set_simple_effects", false)
 	await _key(KEY_E)
 	await _measure("far 4x")
+	await _key(KEY_E)
+	await _measure("far 16x")
+	# What a player sees: with sixty pictures a second.
+	Engine.max_fps = 60
+	await _measure("far 16x at 60 fps")
+
+
+## The same without the effects that move only for beauty.
+func _bench_simple() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	await _crowd()
+	Settings.set_simple_effects(true)
+	await _measure("far 1x simple effects")
+	_world().camera.look_at(Vector2(48.0, 30.0), 3.0)
+	await _measure("near 1x simple effects")
+	Settings.set_simple_effects(false)
 
 
 ## The real speed on a machine that draws slowly: how much of 4x is left at 25 and at 12
@@ -321,10 +423,20 @@ func _weak() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await _crowd()
 	await _key(KEY_E)
-	for pictures: int in [25, 12]:
+	for pictures: int in [25, 12, 6]:
 		Engine.max_fps = pictures
 		await _measure("4x at %d fps" % pictures)
 	Engine.max_fps = 0
+
+
+## Zoomed in only, the view that costs the graphics chip most. Short, to run versions in turns.
+func _bench_near() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	await _crowd()
+	_world().camera.look_at(Vector2(48.0, 30.0), 3.0)
+	await _measure("near 1x")
+	await _measure("near 1x again")
 
 
 func _measure(label: String) -> void:

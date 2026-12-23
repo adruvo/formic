@@ -172,7 +172,8 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
   (each ant thinks at 15 Hz), with an inline random generator seeded from `SimRng`. What an
   ant perceives becomes a bit mask (one bit per condition card); which rule that mask
   triggers is looked up in a table that fills itself and is thrown away when the board
-  changes. Card ids are literals in that loop; `cards_rule_set_test.gd` pins them to `Cards`.
+  changes. The table holds the whole decision in one number (action, marker, counter), and facts
+  that depend only on the place come from `WorldMap.place`. Card ids are literals in that loop; `cards_rule_set_test.gd` pins them to `Cards`.
 - Lanes: every ant has a personal offset. Going home it swings to one side, following a
   trail it prefers the other, and the spread grows with the size of the colony. `crowd`
   counts ants per cell; in a full cell ants step aside.
@@ -205,6 +206,10 @@ The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from expo
 - `IdleReason.find` explains ants that stand still while the colony runs: which caste, how many,
   what they sense (`AntSenses`, the readable twin of the bit mask in `AntLoop`) and which rule to
   change: turn it on, swap a condition, or fill a free one. It only reads the sim.
+- `RuleTrouble` finds a rule that runs and gets nobody anywhere: ants that go home at home, carry
+  food past the nest, follow a trail nobody lays or walk into their death. It names the rule and
+  what happens, never the missing card. `ColonySim.deaths_under` counts the dead by rule.
+- `RunLog` keeps food and ants of a run in at most a few dozen points for the curve of the result.
 - `ColonyDiagnosis` explains a lost run in one translated line. `HintLadder` finds the next
   open step towards the reference solution. Both are plain classes with tests.
 - `ColonyCode` packs a program into base 32 with a checksum and treats every text it reads
@@ -237,11 +242,21 @@ looks at it: only a red nest that falls moves it, one soft swing of at most 5 px
   the shelf and fills it, the game puts it under the map. A rule can be dragged by its number.
 - A shelf with more cards than two rows hold has two pages and opens the one that fits the
   focused slot.
-- `IdleWatch` decides when the player hears about standing ants, `IdleNote` is the note over them
-  on the map: how many, what they sense with a tick or a cross on each condition, and the rule to
-  change. The same rule glows on the board with the unmet cards crossed out. Most of a colony
-  standing without food coming in keeps the note open; a smaller group is told once per board,
-  because waiting can be the plan.
+- `ColonyVoice` decides what the ants have to say, one thing at a time. `IdleWatch` listens for
+  standing ants: most of a colony standing without food coming in keeps the note open, a smaller
+  group is told once per board, because waiting can be the plan. `TroubleWatch` listens for rules
+  that lead nowhere, only after seven seconds of colony time without any progress, or when ants
+  die in numbers: half of the allowed losses within twelve seconds, or three quarters of them
+  while nothing got done. No winning run of the known, lean and second programs was told (684
+  runs, looked at as often as at 4x and as rarely as at 16x).
+- `AntNotice` is what the note says, `AntNote` how it looks, `NotePlace` where it lies: the place
+  that hides the fewest ants, never the ones it talks about, and it stays there while it can.
+  Rings and signs stand on those ants (`WorldEffects.mark_ants`), and the same rule glows on the
+  board with the unmet or doubtful cards marked.
+- `CalmFade` moves whatever covers the whole map (storm, frost, dusk) with a limited speed, in real
+  seconds, so weather does not blink at 16x. `AmbienceLayer` adds up the wind itself: a time that is
+  multiplied by a changing speed makes every flake jump.
+- `game.gd` steps a stopped colony by a fifth of a second (`step_once`).
 - `BoardHeader` is the head of the board: castes, card count against par, star, share.
 - Texts over the map stand on dark signs (`Materials.make_sign`) with outlined letters and drawn
   icons (`HudIcon`), so snow and sand cannot swallow them.

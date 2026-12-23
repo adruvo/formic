@@ -117,7 +117,7 @@ tools\steam_check.cmd                check the Steam adapter against the running
   in `Cards`, the branch in the loop, art in `CardArt`, `CARD_X` and `CARD_X_TIP` in the CSV,
   and the id check in `test/unit/cards_rule_set_test.gd`.
 - A new scenario needs an idea of its own: no program that won an earlier one may win it
-  (`balance_cross_test.gd`), and on an open board better a second idea in `other`.
+  (`balance_cross_test.gd`, laid late too: `balance_late_start_test.gd`), and on an open board better a second idea in `other`.
 - It also needs a reference `solution`, `par_losses`, a picture
   (`tools\map_pictures.cmd`) and a line in `balance_test.gd` or `balance_late_test.gd`.
   They demand that the starting board loses and the solution wins on three seeds (`lean` too).
