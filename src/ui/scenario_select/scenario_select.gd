@@ -15,6 +15,8 @@ var _tiles: Array[ScenarioTile] = []
 var _sandbox: ScenarioTile
 ## The tile a finger has chosen: the first tap shows it, the second one starts it.
 var _chosen: ScenarioTile
+## The queen looks at the chamber that was filled last. Her words lie where the plate is.
+var _queen: Speech
 
 
 func _ready() -> void:
@@ -40,9 +42,15 @@ func _ready() -> void:
 	_plate.play_pressed.connect(func() -> void: _start(_plate.shown))
 	_content.add_child(_plate)
 	resized.connect(_place_plate)
+	var done: int = ColonyProgress.chapters_done(Save.data)
+	_nest.celebrates = done > ColonyProgress.told(Save.data)
 	_fill()
+	if _nest.celebrates:
+		_nest.celebrates = false
+		_tell_chapter(done)
 	_place_plate()
 	Audio.set_ambience(0.7, 0.1, 0.0)
+	Audio.set_place("")
 	Audio.music.play(MusicBook.MENU)
 	Juice.fade_in(_content, 0.25)
 
@@ -147,6 +155,46 @@ func _place_plate() -> void:
 	var height: float = 176.0
 	_plate.size = Vector2(size.x * 0.45, height)
 	_plate.position = Vector2(size.x * 0.195, size.y - height - 20.0)
+	if _queen != null:
+		# She may need more lines than the plate has.
+		_queen.size = Vector2(_plate.size.x, 0.0)
+		_queen.position = Vector2(_plate.position.x, size.y - _queen.size.y - 20.0)
+
+
+## A chapter is done: its chamber fills up, the queen has a word about it, and one press leads
+## on. The map stays free all the time, so nobody has to listen.
+func _tell_chapter(done: int) -> void:
+	ColonyProgress.set_told(Save.data, done)
+	Save.save_game()
+	_queen = Speech.new()
+	_content.add_child(_queen)
+	_queen.say(Story.chapter_done(done - 1))
+	var next: Button = Button.new()
+	next.name = "Next"
+	next.text = "RESULT_NEXT"
+	next.theme_type_variation = &"PrimaryButton"
+	next.custom_minimum_size = Vector2(170.0, 80.0)
+	PhonePage.touch(next)
+	_queen.add_beside(next)
+	next.pressed.connect(_on_queen_heard.bind(_plate.shown if done < Scenarios.CHAPTERS else null))
+	_plate.visible = false
+	_place_plate()
+	# It is as tall as its words, which are known only after the text was laid out.
+	_queen.minimum_size_changed.connect(_place_plate, CONNECT_DEFERRED)
+	_queen.sound()
+	UiOverlay.focus(next)
+
+
+func _on_queen_heard(next: ScenarioTile) -> void:
+	_queen.queue_free()
+	_queen = null
+	_plate.visible = true
+	if next != null:
+		_start(next)
+
+
+func queen() -> Speech:
+	return _queen
 
 
 func _show_numbers() -> void:
@@ -178,6 +226,7 @@ func _fill() -> void:
 	_sandbox = _make_sandbox()
 	groups.append([_sandbox])
 	_nest.open_chapters = open
+	_nest.full_chapters = ColonyProgress.chapters_done(data)
 	_nest.fill(groups, not _sandbox.locked)
 	var newest: int = mini(ColonyProgress.next_index(data, ids), ids.size() - 1)
 	if Platform.entitlements.is_demo():

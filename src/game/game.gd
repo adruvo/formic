@@ -83,6 +83,9 @@ func _ready() -> void:
 	# On a phone a finished board needs no cards, so the map is free.
 	_panel.shelf.set_open(_guide.has_next_step() or rules.card_count() == 0)
 	Juice.fade_in(_content, 0.3)
+	var story: StoryLine = Story.before(def)
+	if story != null and ColonyProgress.stars(Save.data, def.id) == 0:
+		_hud.show_story(story)
 
 
 ## The sim may run on a worker thread between two frames. finish() comes first, so the rest
@@ -336,7 +339,7 @@ func _leave(to_next: bool) -> void:
 	var demo_over: bool = Platform.entitlements.is_demo()
 	if demo_over and next != null:
 		demo_over = not Scenarios.in_demo(next)
-	if not to_next:
+	if not to_next or (not demo_over and RunEnd.leads_to_nest(def)):
 		SceneRouter.go_to_scenarios()
 	elif demo_over:
 		SceneRouter.go_to_demo_end()
@@ -360,6 +363,7 @@ func _set_speed(index: int) -> void:
 
 
 func _on_rules_changed() -> void:
+	_hud.end_story()
 	ColonyProgress.save_rules(Save.data, def.id, rules)
 	_guide.update(rules)
 	_update_hud()
@@ -424,57 +428,26 @@ func _let_ants_tell(delta: float) -> void:
 	_world.show_note(_voice.notice, _hud.signs(), delta)
 
 
-func _diagnosis() -> String:
-	var found: ColonyDiagnosis = ColonyDiagnosis.of(sim)
-	return tr(found.key).format(found.values)
-
-
 func _finish() -> void:
 	_finished = true
 	_log.note(sim, true)
 	_update_hud()
-	var won: bool = sim.outcome == ColonySim.Outcome.WON
-	var seconds: int = int(sim.seconds())
-	var cards: int = rules.card_count()
-	var losses: int = sim.losses()
-	var leaf: bool = ScenarioScore.leaf(def, won, losses)
-	var before: Array[int] = ColonyProgress.bests(Save.data, def.id)
-	var stars: int = ScenarioScore.stars(def, won, float(seconds), cards, sim.stock)
-	var gain: int = 0
-	if not won:
-		_guide.count_loss()
-	ColonyProgress.save_rules(Save.data, def.id, rules)
-	if won:
-		gain = ColonyProgress.record_win(Save.data, def.id, stars, cards, seconds, losses, leaf)
-	Save.save_game()
-	Audio.play_sfx(&"hatch" if won else &"lose")
-	var made: ResultOverlay = ResultOverlay.new()
-	made.def = def
-	made.won = won
-	made.stars = stars
-	made.seconds = seconds
-	made.cards = cards
-	made.losses = losses
-	made.stock = sim.stock
-	made.leaf = leaf
+	_hud.end_story()
+	var end: RunEnd = RunEnd.settle(sim, rules, _guide)
+	Audio.play_sfx(&"hatch" if end.won else &"lose")
+	var made: ResultOverlay = end.overlay
 	made.run = _log
 	made.run_before = _last_log
-	made.best_before = before
-	made.jelly_gain = gain
-	made.lose_reason = sim.lose_reason
-	if not won:
-		made.diagnosis = _diagnosis()
-		made.next_step = _guide.text() if _guide.has_next_step() else ""
+	if not end.won:
 		made.beside = _panel
 		made.above = _panel.shelf
-	made.has_next = true
 	made.retry_requested.connect(_on_result_retry)
 	made.map_requested.connect(_on_result_leave.bind(false))
 	made.next_requested.connect(_on_result_leave.bind(true))
-	if not won:
+	if not end.won:
 		_open_result(made)
 		return
-	WinReport.send(def, sim.delivered, cards, _on_score_submitted)
+	WinReport.send(def, sim.delivered, end.cards, _on_score_submitted)
 	_feedback.victory(sim)
 	_waiting = made
 	_finale = create_tween()

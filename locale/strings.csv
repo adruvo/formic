@@ -375,9 +375,9 @@ CREDITS_TOOLS,Libraries,Knižnice
 CREDITS_TOOLS_TEXT,"GodotSteam, MIT license, GP Garcia, Chris Ridenour and contributors. FreeType, HarfBuzz and the other libraries inside Godot under their own licenses.","GodotSteam, licencia MIT, GP Garcia, Chris Ridenour a prispievatelia. FreeType, HarfBuzz a ďalšie knižnice v Godote pod vlastnými licenciami."
 CREDITS_THANKS,Thank you,Ďakujeme
 CREDITS_THANKS_TEXT,To everybody who ever stopped on a path to let the ants go first.,"Každému, kto sa niekedy na chodníku zastavil, aby mravce prešli prvé."
-ENDING_1,Morning. Nothing stands at the gates any more.,Ráno. Pred bránami už nikto nestojí.
-ENDING_2,No ant was ever told where to go.,Ani jeden mravec nikdy nedostal rozkaz kam ísť.
-ENDING_3,They were given a few rules. The colony is what came out of them.,"Dostali len zopár pravidiel. Kolónia je to, čo z nich vzišlo."
+ENDING_1,My sister asked for one warm chamber. I gave her the second warmest.,Sestra poprosila o jednu teplú komoru. Dala som jej druhú najteplejšiu.
+ENDING_2,I walked the old trail this morning. It leads somewhere again.,Dnes ráno som prešla starú stopu. Zase niekam vedie.
+ENDING_3,"You never told an ant where to go. You gave them a few rules, and the rest came of it. One card is still free. It is mine. What should an old scout do?","Žiadnemu mravcovi si nepovedal, kam má ísť. Dal si im zopár pravidiel a ostatné z nich vyšlo. Jedna karta je ešte voľná. Moja. Čo má robiť stará prieskumníčka?"
 ENDING_STATS,"{stars} of {max} stars, {leaves} of {most} leaves","Hviezdy: {stars} z {max}, listy: {leaves} z {most}"
 ENDING_MAP,Back to the colony,Späť ku kolónii
 RESULT_LOSSES,Ants lost,Straty
@@ -421,3 +421,80 @@ TROUBLE_DEADLY_WHY,They were following rule {rule}: {card}.,Riadili sa pravidlom
 CHART_FOOD,Food in the nest,Jedlo v hniezde
 CHART_FOES,Beaten foes,Porazení votrelci
 CHART_BEFORE,the attempt before,predošlý pokus
+STORY_MAGDA,"Magda, scout","Magda, prieskumníčka"
+STORY_QUEEN,The queen,Kráľovná
+STORY_RED_QUEEN,The Red Queen,Červená kráľovná
+STORY_CRUMBS_BEFORE,"I am Magda. Five legs, one feeler. The queen has thirty ants who do exactly what the board says and nothing else. So write carefully.","Som Magda. Päť nôh, jedno tykadlo. Kráľovná má tridsať mravcov, ktorí robia presne to, čo stojí na doske, a nič iné. Tak píš opatrne."
+STORY_CRUMBS_AFTER,Forty crumbs. Yesterday we were discussing whom to eat first. Nobody had volunteered.,"Štyridsať omrviniek. Včera sme sa radili, koho zjeme prvého. Nikto sa nehlásil."
+STORY_HOMEWARD_BEFORE,"They find food now. Then they stand there and hold it, like guests who do not know where to put the glass.","Jedlo už nájdu. Potom ho držia ako hostia, ktorí nevedia, kam s pohárom."
+STORY_HOMEWARD_AFTER,The queen has eaten. She says it tasted of dust. She had seconds.,Kráľovná sa najedla. Vraj to chutilo ako prach. Pridala si.
+STORY_HIGHWAY_BEFORE,"The good pile is far, and every ant has to find it all over again. A colony that leaves nothing on the ground remembers nothing.","Dobrá kopa je ďaleko a každý mravec ju hľadá odznova. Kolónia, čo po sebe nič nenechá na zemi, si nič nepamätá."
+STORY_HIGHWAY_AFTER,A road. Nobody planned it and everybody uses it. It was the same at home.,Cesta. Nikto ju neplánoval a všetci po nej chodia. Doma to bolo takisto.
+STORY_SCENT_BEFORE,"We lay a perfect trail, and then everybody walks around it. I have known families like that.",Stopu kladieme ukážkovú a potom ju všetci obchádzajú. Poznala som také rodiny.
+STORY_SCENT_AFTER,"Follow your nose, my mother used to say. She walked into a lake. In principle she was right.","Choď za nosom, vravievala mama. Vošla do jazera. V zásade mala pravdu."
+STORY_ORDER_BEFORE,The same cards in the wrong order. It is always the order. Our soldiers had all the right cards too.,Tie isté karty v zlom poradí. Vždy je to poradie. Aj naši vojaci mali všetky karty správne.
+STORY_ORDER_AFTER,"First things first. Carve that above the gate, if we ever have a gate again.","Najprv to, čo je prvé. Vytešme to nad bránu, ak ešte niekedy nejakú budeme mať."
+STORY_TWOIFS_BEFORE,The red ones with white dots are not food. My uncle found that out. There is a small plaque.,Tie červené s bielymi bodkami nie sú jedlo. Zistil to môj strýko. Má tam tabuľku.
+STORY_TWOIFS_AFTER,Nobody was poisoned. By our standards that was a banquet.,Nikto sa neotrávil. Na naše pomery to bola hostina.
+STORY_ROAD_BEFORE,Do not take trail A. It leads to a house where nobody lives any more. And do not ask how I know.,"Po stope A nechoď. Vedie k domu, kde už nikto nebýva. A nepýtaj sa, odkiaľ to viem."
+STORY_ROAD_AFTER,It used to lead to our old nest. I was the last one out. Well. The food is in.,Viedla do nášho starého hniezda. Odchádzala som posledná. No nič. Jedlo je doma.
+STORY_SCRATCH_BEFORE,An empty board. The queen calls it trust. In fact somebody ate the last scribe.,Prázdna doska. Kráľovná tomu hovorí dôvera. V skutočnosti niekto zjedol posledného pisára.
+STORY_SCRATCH_AFTER,"Made from nothing, and it walks. Remind me of this when I complain later.","Z ničoho, a chodí to. Pripomeň mi to, keď budem neskôr frflať."
+STORY_RESTLESS_BEFORE,"Seeds fall where they like, and we have wood for eight cards. Say less. I have lived by that. Mostly.","Semienka padajú, kde chcú, a dreva máme na osem kariet. Hovor menej. Sama sa toho držím. Väčšinou."
+STORY_RESTLESS_AFTER,Eight cards. I have sat through speeches that achieved less.,"Osem kariet. Presedela som prejavy, ktoré dokázali menej."
+STORY_BREADCRUMBS_BEFORE,Fog. Nobody knows the way home from here. It is best to think about the way back before one needs it.,"Hmla. Cestu domov odtiaľto nepozná nikto. Na cestu späť je dobré myslieť skôr, než ju treba."
+STORY_BREADCRUMBS_AFTER,"They all came back. The last time I counted who came back, I counted to one.","Vrátili sa všetci. Keď som naposledy rátala, kto sa vrátil, narátala som jednu."
+STORY_BEETLES_BEFORE,"The way back leads through the wood, and the wood has beetles. They are not evil. They just have no other hobbies.",Cesta späť vedie lesom a v lese sú chrobáky. Nie sú zlé. Len nemajú iné záľuby.
+STORY_BEETLES_AFTER,The soldiers are content. They would like it on record that it was heavy.,"Vojaci sú spokojní. Chcú, aby sa zapísalo, že to bolo ťažké."
+STORY_ALARM_BEFORE,Now they come from all sides. That last autumn nobody called for help until it was over.,"Teraz idú zo všetkých strán. Vlani na jeseň nikto nezavolal o pomoc, kým nebolo po všetkom."
+STORY_ALARM_AFTER,"Somebody shouted, and somebody came. You would be surprised how rare that is.","Niekto zakričal a niekto prišiel. Neveril by si, aké je to vzácne."
+STORY_GATE_BEFORE,"Stag beetles. Enormous, in armour, and always walking straight ahead. I have known princes like that.","Roháče. Obrovské, v brnení a idú stále rovno za nosom. Takých princov som poznala."
+STORY_GATE_AFTER,We are keeping one horn. The queen wants it in the hall. She says it opens the room up.,Jeden roh si necháme. Kráľovná ho chce do siene. Vraj tú miestnosť opticky zväčší.
+STORY_SPIDER_BEFORE,"My other feeler is in this gap somewhere. If you find it, leave it. We have both moved on.","V tejto medzere je niekde moje druhé tykadlo. Ak ho nájdeš, nechaj ho tam. Už žijeme každý zvlášť."
+STORY_SPIDER_AFTER,I sat down in front of the web for a while. Beautiful work. Terrible neighbours.,Chvíľu som sedela pred pavučinou. Krásna práca. Hrozní susedia.
+STORY_HAUL_BEFORE,"Beyond the wood it is dry and far, and there is nothing to look at. Who does not eat at home does not eat.","Za lesom je sucho, ďaleko a nič na pozeranie. Kto sa nenaje doma, nenaje sa vôbec."
+STORY_HAUL_AFTER,"I have walked this bank once before, the other way, with all of the queen's luggage. It was one egg.","Týmto brehom som už raz šla, opačným smerom a s celou batožinou kráľovnej. Bolo to jedno vajíčko."
+STORY_PITS_BEFORE,You see those neat round holes? That is not craftsmanship. That is a mouth.,Vidíš tie pekné okrúhle jamky? To nie je remeslo. To sú ústa.
+STORY_PITS_AFTER,The antlions are disappointed in us. I have been called worse by better.,Mravcolevy sú z nás sklamané. Mne už nadávali aj lepší.
+STORY_LEASH_BEFORE,There is food by the door and death behind the hill. The young always want to see the hill.,Jedlo je pri dverách a smrť za kopcom. Mladí vždy chcú vidieť ten kopec.
+STORY_LEASH_AFTER,Nobody saw the hill. They are disappointed and alive. It is a good combination.,Kopec nevidel nikto. Sú sklamaní a živí. To je dobrá kombinácia.
+STORY_SCOUTS_BEFORE,"Every search costs somebody, so not everybody goes. That is what scouts are for. There were twelve of us.","Každé hľadanie niekoho stojí, preto nejdú všetci. Na to sú prieskumníci. Bolo nás dvanásť."
+STORY_SCOUTS_AFTER,I asked the ones who went for their names. Somebody should know them.,"Tých, čo šli, som sa spýtala na mená. Niekto by ich mal vedieť."
+STORY_CLAY_BEFORE,The rain has walled us in. Clay. It tastes exactly the way you imagine.,"Dážď nás zamuroval. Hlina. Chutí presne tak, ako si myslíš."
+STORY_CLAY_AFTER,We are out. Everybody is orange. Nobody mentions it.,Sme vonku. Všetci sú oranžoví. Nikto to nespomína.
+STORY_BRIDGE_BEFORE,"The stream will not move for us, and whoever lies down in it does not get up. I will not tell you that it is fair.","Potok nám neuhne, a kto si doň ľahne, už nevstane. Nebudem ti tvrdiť, že je to spravodlivé."
+STORY_BRIDGE_AFTER,"When you walk across them, walk softly.","Keď po nich pôjdeš, kráčaj zľahka."
+STORY_STORM_BEFORE,"When the sky goes quiet, the river is about to say something. Do not stay and listen.","Keď obloha stíchne, rieka sa chystá niečo povedať. Nečakaj, kým to dopovie."
+STORY_STORM_AFTER,My feet stayed dry. All five of them.,Nohy mi ostali suché. Všetkých päť.
+STORY_ISLAND_BEFORE,"One pile behind water, one behind clay. Whoever planned this valley did not care for ants.","Jedna kopa za vodou, druhá za hlinou. Kto plánoval toto údolie, nemal rád mravce."
+STORY_ISLAND_AFTER,You can see the old stump from here. It is smaller than I remember. Or there are more of us.,"Odtiaľto už vidno starý peň. Je menší, než si pamätám. Alebo je nás viac."
+STORY_FROST_BEFORE,"It was in this very week that we lost the nest. First came the frost, then they did. Be inside before the sky turns white.","Presne v tomto týždni sme prišli o hniezdo. Najprv prišiel mráz, potom oni. Buďme dnu, kým obloha zbelie."
+STORY_FROST_AFTER,Last year this night took forty of us. I have counted again. I like this number better.,Vlani si táto noc vzala štyridsať našich. Rátala som znova. Toto číslo sa mi páči viac.
+STORY_LARDER_BEFORE,Winter. All we have to do is not die. It is harder than it sounds. I have done it twice.,"Zima. Stačí neumrieť. Je to ťažšie, než to znie. Robila som to už dvakrát."
+STORY_LARDER_AFTER,The worst is over. The queen opened one eye and asked about breakfast.,Najhoršie je za nami. Kráľovná otvorila jedno oko a spýtala sa na raňajky.
+STORY_RIVALS_BEFORE,The red ones have built a nest across our road. It is the last thing between us and the stump. I would like it gone.,"Červení si postavili hniezdo rovno na našej ceste. Medzi nami a pňom už nestojí nič iné. Bola by som rada, keby zmizlo."
+STORY_RIVALS_AFTER,One of them asked if I was the scout who got away. I told him there had been no scout.,"Jeden z nich sa ma pýtal, či som tá prieskumníčka, čo im ušla. Povedala som, že žiadna nebola."
+STORY_SIEGE_BEFORE,Behind this clay is our east gate. There used to be a crack in it. That is how I left.,Za touto hlinou je naša východná brána. Bývala v nej škára. Tou som odišla.
+STORY_SIEGE_AFTER,The gate is ours again. It was always too narrow. We complained about it for years.,Brána je zase naša. Vždy bola priúzka. Sťažovali sme sa na ňu roky.
+STORY_NIGHTFALL_BEFORE,They will come with the frost. That is how they did it last time. Last time we were asleep.,Prídu s mrazom. Tak to urobili aj vtedy. Vtedy sme spali.
+STORY_NIGHTFALL_AFTER,I ran away from this night once. It was shorter than I remembered.,"Pred touto nocou som raz utiekla. Bola kratšia, než som si ju pamätala."
+STORY_QUEEN_BEFORE,"The Red Queen is her sister. Same mother, same summer. One of them took the soldiers, the other one took me. We will see who chose better.","Červená kráľovná je jej sestra. Tá istá matka, to isté leto. Jedna si vzala vojakov, druhá mňa. Uvidíme, ktorá si vybrala lepšie."
+STORY_QUEEN_AFTER,I had every soldier in this valley. What did she have?,Mala som všetkých vojakov v tomto údolí. Čo mala ona?
+STORY_LOST_TIME_1,"The sun went down on us. It does that every day, and every day it surprises us.",Slnko nám zapadlo. Robí to každý deň a každý deň nás to prekvapí.
+STORY_LOST_TIME_2,"Slow is not the same as wrong. The larder cannot tell the difference, though.",Pomaly neznamená zle. Špajza však ten rozdiel nevidí.
+STORY_LOST_TIME_3,"I have been late all my life. I can recommend it, only not today.","Meškám celý život. Môžem to odporučiť, len nie dnes."
+STORY_LOST_LOSSES_1,"I will not read out the names now. Look at the board first, then we go again.",Mená teraz čítať nebudem. Najprv sa pozri na dosku a potom ideme znova.
+STORY_LOST_LOSSES_2,They did what the board said. That is the terrible thing about them.,"Urobili, čo stálo na doske. To je na nich to hrozné."
+STORY_LOST_LOSSES_3,I have buried better plans than this one. Change one thing.,Pochovala som už aj lepšie plány. Zmeň jednu vec.
+STORY_LOST_EXTINCT_1,So it is just you and me. I know this part. We start again.,Takže už len ty a ja. Túto časť poznám. Začneme znova.
+STORY_CHAPTER_1,"The first chamber is full of seeds. I counted them twice, for pleasure. Dig on. I intend to be a mother again.","Prvá komora je plná semien. Prepočítala som ich dvakrát, pre radosť. Kopte ďalej. Mienim byť zase matkou."
+STORY_CHAPTER_2,"Moss for the cradles. Magda showed me where the old trail ends. We will go back for it. Not today, today I have laid two hundred eggs.","Mach do kolísok. Magda mi ukázala, kam vedie stará stopa. Vrátime sa tam. Nie dnes, dnes som zniesla dvesto vajíčok."
+STORY_CHAPTER_3,I had the shells and the horn put where everybody bumps into them. A home needs something to bump into.,"Krovky a roh som dala tam, kde do nich každý vrazí. Domov potrebuje niečo, do čoho sa vráža."
+STORY_CHAPTER_4,"We have enough grain to be generous. I tried it. It felt odd, so I took a little back.","Zrna máme toľko, že môžem byť štedrá. Skúsila som to. Bol to zvláštny pocit, tak som si trochu vzala späť."
+STORY_CHAPTER_5,"Those from the stream have a wall of their own now. Fresh clay, every name. I pressed the letters in myself.","Tí z potoka už majú svoju stenu. Čerstvá hlina, každé meno. Písmená som vtláčala sama."
+STORY_CHAPTER_6,By now she knows that I am alive. My sister never liked unfinished work. Take the glowing mushrooms along. It gets dark from here.,"Teraz už vie, že žijem. Moja sestra nemala nikdy rada nedokončenú prácu. Vezmite si svietiace huby. Odtiaľto je tma."
+STORY_CHAPTER_7,"We are home. It is draughty, and somebody has moved the furniture. I have never seen anything so beautiful.",Sme doma. Ťahá tu a niekto poprestavoval nábytok. Nič krajšie som v živote nevidela.
+STORY_SKIP,Close,Zavrieť
+ENDING_HOME,Home. I was never any good at it. I will practise.,Domov. Nikdy mi to nešlo. Budem cvičiť.
+ENDING_WANDER,Wander. So you have been paying attention. Do not wait for me with dinner.,Túlať sa. Takže si dával pozor. S večerou na mňa nečakajte.
+ENDING_FOLLOW,"Behind all the others, for once. You have no idea how nice it is not to have to know the way.","Pre zmenu za všetkými ostatnými. Netušíš, aké je pekné nemusieť poznať cestu."

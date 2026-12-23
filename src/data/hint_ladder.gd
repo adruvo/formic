@@ -22,10 +22,11 @@ var card: int = Cards.NONE
 ## On a board that starts empty the help says nothing by itself: the player is inventing, and
 ## another program than the known one may be on its way.
 var quiet: bool = false
+## Runs that were lost on this board.
+var losses: int = 0
 
 var _asked: bool = false
 var _waited: float = 0.0
-var _losses: int = 0
 
 
 func _init(scenario: ScenarioDef) -> void:
@@ -44,7 +45,7 @@ func update(rules: RuleSet) -> bool:
 	if level == Level.NONE or before.slice(1) != [kind, caste, rule, slot, card]:
 		level = _first_level() if found else Level.CARD
 		# A rule of one's own may work as well, so nobody is told before it failed.
-		quiet = _losses == 0 if not found else def.is_open_board()
+		quiet = losses == 0 if not found else def.is_open_board()
 		quiet = quiet and not _asked
 		_waited = 0.0
 	return before != [level, kind, caste, rule, slot, card]
@@ -75,7 +76,7 @@ func ask() -> bool:
 
 ## After a loss the help starts one level higher.
 func count_loss() -> bool:
-	_losses += 1
+	losses += 1
 	if def.is_open_board():
 		return false
 	if kind == Kind.TAKE_AWAY and quiet:
@@ -85,7 +86,7 @@ func count_loss() -> bool:
 
 func _first_level() -> Level:
 	return (
-		maxi(def.hint_level, Level.SLOT if _losses > 1 and not def.is_open_board() else Level.NUDGE)
+		maxi(def.hint_level, Level.SLOT if losses > 1 and not def.is_open_board() else Level.NUDGE)
 		as Level
 	)
 

@@ -30,6 +30,8 @@ var next_step: String = ""
 ## How this run went, and the attempt before it (null for none).
 var run: RunLog
 var run_before: RunLog
+## What the old scout has to say to it, null for nothing.
+var says: StoryLine
 ## After a loss this control stays free and bright: the board that has to be changed.
 var beside: Control
 ## The shelf with the cards for it, free as well.
@@ -70,6 +72,10 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.text = "RESULT_WON" if won else "RESULT_LOST"
 	column.add_child(title)
+	if says != null:
+		var speech: Speech = Speech.new(true)
+		column.add_child(speech)
+		speech.say(says)
 	if won:
 		_build_win(column)
 	else:

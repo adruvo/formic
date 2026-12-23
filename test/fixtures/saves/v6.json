@@ -1,0 +1,38 @@
+{
+	"version": 6,
+	"profile": {
+		"best_score": 9,
+		"runs": 3,
+		"pickups": 21
+	},
+	"unlocked": [],
+	"daily": {},
+	"colony": {
+		"stars": {
+			"crumbs": 3,
+			"highway": 2
+		},
+		"best_cards": {
+			"crumbs": 9,
+			"highway": 12
+		},
+		"best_time": {
+			"crumbs": 21,
+			"highway": 140
+		},
+		"rules": {},
+		"bought": [
+			"skin_ember"
+		],
+		"skin": "skin_ember",
+		"last": "highway",
+		"best_losses": {
+			"alarm": 3
+		},
+		"leaves": {
+			"alarm": true
+		},
+		"finished": false,
+		"told": 0
+	}
+}

@@ -11,6 +11,8 @@ uniform float surface = 0.0;
 // Middle and half size of each chamber, and how far it is dug (0..1).
 uniform vec4 chambers[MOST];
 uniform float dug[MOST];
+// How full of its stores each chamber is (0..1). Every chapter leaves something else.
+uniform float stores[MOST];
 // From, to; the tunnel is dug as far as the chamber it leads to.
 uniform vec4 tunnels[MOST];
 uniform int count = 0;
@@ -86,6 +88,125 @@ vec3 sky(vec2 p) {
 	return color;
 }
 
+// Grains thrown on a heap: color number in x, light on the grain in y, 0 in z for a gap.
+vec3 grains(vec2 p, float cell_size, vec2 shape) {
+	vec2 g = p / cell_size;
+	vec2 base = floor(g);
+	vec3 best = vec3(0.0);
+	float top = -1.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 c = base + vec2(float(x), float(y));
+			vec2 middle = c + 0.2 + 0.6 * vec2(hash(c + 1.7), hash(c + 5.3));
+			float turn = hash(c + 8.1) * 6.2832;
+			vec2 d = g - middle;
+			vec2 r = vec2(cos(turn) * d.x + sin(turn) * d.y, cos(turn) * d.y - sin(turn) * d.x) / shape;
+			float inside = dot(r, r);
+			float order = hash(c + 3.9);
+			if (inside < 1.0 && order > top) {
+				top = order;
+				float lit = 0.62 - 0.5 * d.y / shape.x + 0.25 * sqrt(1.0 - inside) - 0.35 * smoothstep(0.55, 1.0, inside);
+				best = vec3(hash(c + 11.0), lit, 1.0);
+			}
+		}
+	}
+	return best;
+}
+
+vec3 heap(int kind, vec2 p, float depth) {
+	vec3 g;
+	vec3 color;
+	if (kind == 1) {
+		// Moss, with the first eggs in it.
+		color = mix(vec3(0.10, 0.17, 0.05), vec3(0.42, 0.56, 0.17), noise(p * vec2(0.5, 0.22)) * noise(p * 0.11) * 1.7);
+		color *= 1.15 - 0.6 * smoothstep(0.0, 26.0, depth);
+		g = grains(p + 40.0, 19.0, vec2(0.40, 0.25));
+		return mix(color, vec3(0.93, 0.87, 0.74) * g.y * 1.15, g.z * step(0.62, g.x) * step(depth, 17.0));
+	}
+	if (kind == 2) {
+		// Wing cases of beetles.
+		g = grains(p, 25.0, vec2(0.66, 0.42));
+		color = mix(vec3(0.17, 0.07, 0.13), vec3(0.07, 0.13, 0.14), g.x) * (0.35 + g.y * 1.2);
+		color += vec3(0.42, 0.46, 0.44) * pow(clamp(g.y, 0.0, 1.0), 9.0) * 0.55;
+	} else if (kind == 4) {
+		// A wall of clay tablets with letters pressed into them.
+		vec2 brick = p / vec2(37.0, 17.0);
+		brick.x += 0.5 * mod(floor(brick.y), 2.0);
+		vec2 q = fract(brick);
+		vec2 id = floor(brick);
+		float edge = smoothstep(0.0, 0.07, q.x) * smoothstep(1.0, 0.93, q.x) * smoothstep(0.0, 0.14, q.y) * smoothstep(1.0, 0.86, q.y);
+		color = mix(vec3(0.62, 0.33, 0.19), vec3(0.76, 0.45, 0.27), hash(id)) * (0.55 + 0.45 * edge) * (1.12 - 0.3 * q.y);
+		vec2 mark = vec2(q.x * 9.0, q.y);
+		float stroke = step(0.35, hash(id + floor(mark.x) * 7.0)) * step(0.30, abs(fract(mark.x + (q.y - 0.5) * (hash(id + floor(mark.x)) - 0.5) * 1.6) - 0.5) * 2.0);
+		color *= 1.0 - 0.45 * (1.0 - stroke) * step(1.0, mark.x) * step(mark.x, 8.0) * step(0.28, q.y) * step(q.y, 0.72);
+		return color;
+	} else if (kind == 3) {
+		g = grains(p, 11.0, vec2(0.68, 0.34));
+		color = mix(vec3(0.78, 0.54, 0.20), vec3(0.95, 0.76, 0.38), g.x) * g.y * 1.15;
+	} else if (kind == 5) {
+		// White threads of the mushrooms.
+		float thread = abs(noise(p * vec2(0.09, 0.14)) - 0.5) * abs(noise(p * 0.23 + 8.0) - 0.5);
+		color = mix(vec3(0.42, 0.46, 0.44), vec3(0.19, 0.145, 0.12), smoothstep(0.0, 0.05, thread));
+		return color * (1.0 - 0.5 * smoothstep(0.0, 30.0, depth));
+	} else if (kind == 6) {
+		// Cocoons, and warm light on them.
+		g = grains(p, 21.0, vec2(0.62, 0.33));
+		color = mix(vec3(0.90, 0.77, 0.55), vec3(0.98, 0.90, 0.74), g.x) * g.y * 1.12;
+	} else {
+		g = grains(p, 14.0, vec2(0.58, 0.40));
+		vec3 pale = mix(vec3(0.60, 0.50, 0.30), vec3(0.50, 0.58, 0.22), step(0.62, g.x));
+		color = mix(pale, vec3(0.42, 0.25, 0.14), step(0.86, g.x)) * g.y * 1.2;
+	}
+	return mix(vec3(0.07, 0.04, 0.025), color, g.z) * (1.0 - 0.45 * smoothstep(4.0, 60.0, depth));
+}
+
+// Lays the stores of a chamber on its floor. place: from its middle, in pixels.
+vec3 furnish(vec3 wall, int kind, vec2 p, vec2 place, vec2 reach, float full) {
+	float across = abs(place.x) / reach.x;
+	float bottom = reach.y * pow(max(1.0 - pow(min(across, 1.0), 3.2), 0.0), 1.0 / 2.6);
+	float side = smoothstep(0.66, 1.0, across);
+	float high = 13.0 + 74.0 * side + (noise(vec2(p.x * 0.045, 3.0 + float(kind))) - 0.5) * (12.0 + 18.0 * side);
+	if (kind == 4) {
+		high = floor(high / 17.0) * 17.0 + 8.0;
+	}
+	// Towards the tunnel the heap runs out.
+	float out_there = smoothstep(0.93, 1.12, across);
+	float line = bottom + 6.0 - high * full + 150.0 * out_there * out_there;
+	float depth = place.y - line;
+	vec3 color = wall;
+	// Light that the stores give back to the room.
+	vec3 glow = kind == 5 ? vec3(0.05, 0.15, 0.15) : vec3(0.34, 0.20, 0.07);
+	glow *= kind == 5 || kind == 6 ? 0.85 : 0.35;
+	color += glow * full * exp(-max(-depth, 0.0) / 46.0) * (1.0 - out_there);
+	color *= 1.0 - 0.45 * full * exp(-max(-depth, 0.0) / 7.0) * step(depth, 0.0);
+	if (kind == 5) {
+		// Mushrooms with a light of their own.
+		float pitch = 31.0;
+		for (int n = -1; n <= 1; n++) {
+			float slot = floor(p.x / pitch) + float(n);
+			float tall = (15.0 + 30.0 * hash(vec2(slot, 4.0))) * full * (0.55 + 0.75 * side);
+			float foot = (slot + 0.25 + 0.5 * hash(vec2(slot, 9.0))) * pitch;
+			vec2 m = vec2(p.x - foot, -depth);
+			float stem = smoothstep(2.6, 1.4, abs(m.x - sin(m.y * 0.09) * 2.0)) * step(-4.0, m.y) * step(m.y, tall);
+			vec2 c = (m - vec2(0.0, tall)) / vec2(6.0 + tall * 0.26, 4.0 + tall * 0.17);
+			float cap = smoothstep(1.06, 0.94, length(c)) * step(-0.25, c.y);
+			color += vec3(0.05, 0.20, 0.20) * exp(-dot(c, c) * 0.35) * full * (1.0 - out_there);
+			color = mix(color, vec3(0.62, 0.74, 0.68), stem * 0.9);
+			color = mix(color, mix(vec3(0.16, 0.42, 0.42), vec3(0.66, 0.90, 0.80), clamp(c.y + 0.2 - c.x * 0.3, 0.0, 1.0)), cap);
+		}
+	}
+	if (kind == 2) {
+		// The horn of the stag beetle leans in the corner.
+		vec2 h = place - vec2(reach.x * 0.965, bottom * 0.0 + 6.0);
+		float bend = length(h + vec2(46.0, 4.0)) - 50.0;
+		float along_horn = clamp((h.y + 58.0) / 92.0, 0.0, 1.0);
+		float horn = 1.0 - smoothstep(-1.0, 1.0, abs(bend) - 1.5 - 9.0 * along_horn);
+		horn *= step(-58.0, h.y) * step(h.x, 40.0) * step(-30.0, h.x) * full;
+		color = mix(color, mix(vec3(0.16, 0.07, 0.04), vec3(0.80, 0.50, 0.32), smoothstep(7.0, -7.0, bend + 3.0) * 0.85), horn);
+	}
+	return mix(color, heap(kind, p, depth), smoothstep(-1.0, 1.0, depth) * step(0.001, full));
+}
+
 void fragment() {
 	vec2 p = at * area;
 	vec3 color = soil(p);
@@ -129,6 +250,13 @@ void fragment() {
 	float deep = clamp(-hollow / 80.0, 0.0, 1.0);
 	vec3 wall = mix(vec3(0.13, 0.075, 0.045), vec3(0.40, 0.245, 0.135), sqrt(deep));
 	wall *= 0.82 + 0.36 * fbm(p * 0.03 + 9.0);
+	for (int i = 0; i < count; i++) {
+		vec2 place = p - chambers[i].xy;
+		vec2 reach = chambers[i].zw;
+		if (stores[i] > 0.0 && abs(place.x) < reach.x + 60.0 && abs(place.y) < reach.y + 30.0) {
+			wall = furnish(wall, i, p, place, reach, stores[i]);
+		}
+	}
 	color *= 1.0 + 0.34 * (1.0 - smoothstep(0.0, 16.0, hollow)) * (1.0 - mask);
 	color = mix(color, vec3(0.86, 0.62, 0.38), (1.0 - smoothstep(0.0, 4.0, abs(hollow - 2.0))) * 0.55 * step(0.5, float(count)));
 	color = mix(color, wall, mask);

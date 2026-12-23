@@ -41,6 +41,9 @@ var _hint_cap: PanelContainer
 var _hint_key: Label
 var _speed_buttons: Array[Button] = []
 var _key_hints: Control
+## Magda over the lower edge of the map, null while she is silent.
+var _story: StoryNote
+var _shelf: CardShelf
 
 
 func _init() -> void:
@@ -80,12 +83,14 @@ func build(def: ScenarioDef, speeds: PackedInt32Array) -> void:
 func build_phone(shelf: CardShelf) -> void:
 	stage.add_child(goal)
 	stage.add_child(shelf)
+	_shelf = shelf
 	shelf.is_drawer = true
 	_drawer_button = _small_button(stage, "Drawer", "GAME_CARDS")
 	_drawer_button.custom_minimum_size = Vector2(190.0, 84.0)
 	_drawer_button.pressed.connect(shelf.set_open.bind(true))
 	_drawer_button.visible = false
 	shelf.opened_changed.connect(func(open: bool) -> void: _drawer_button.visible = not open)
+	shelf.opened_changed.connect(func(_open: bool) -> void: _place_story())
 	stage.resized.connect(_place_phone.bind(shelf))
 	# The leaf is as tall as its words, which are known only after the text was laid out.
 	goal.minimum_size_changed.connect(_fit_goal, CONNECT_DEFERRED)
@@ -116,6 +121,39 @@ func hang(foot: BoardFoot) -> void:
 	foot.position = Vector2(
 		area.position.x + (area.size.x - wide) * 0.5, area.end.y - foot.size.y - SIGN_GAP
 	)
+
+
+## Somebody speaks over the map until the player does something.
+func show_story(line: StoryLine) -> void:
+	end_story()
+	_story = StoryNote.new()
+	_story.say(line)
+	stage.add_child(_story)
+	# The note is as tall as its words, which are known only after the text was laid out.
+	_story.minimum_size_changed.connect(_place_story, CONNECT_DEFERRED)
+	world.resized.connect(_place_story, CONNECT_DEFERRED)
+	_place_story()
+
+
+func end_story() -> void:
+	if is_instance_valid(_story):
+		_story.leave()
+	_story = null
+
+
+func story() -> StoryNote:
+	return _story if is_instance_valid(_story) else null
+
+
+func _place_story() -> void:
+	if not is_instance_valid(_story):
+		return
+	var area: Rect2 = world.window_rect()
+	if _shelf != null and _shelf.is_open:
+		area.end.y = minf(area.end.y, stage.size.y - _shelf.get_combined_minimum_size().y - 8.0)
+	elif _shelf != null:
+		area.end.y = minf(area.end.y, _drawer_button.position.y)
+	_story.place(area)
 
 
 func food_label() -> Label:

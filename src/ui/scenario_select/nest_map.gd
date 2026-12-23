@@ -2,7 +2,8 @@ class_name NestMap
 extends Control
 ## The colony map: a cut through the growing nest. Every chapter is a chamber, tunnels lead
 ## from one to the next, and ants walk them as far as the player has come. A chamber is dug
-## when its first scenario opens; the others are only damp spots in the soil.
+## when its first scenario opens; the others are only damp spots in the soil. A chapter that
+## is done leaves its stores on the floor of its chamber.
 
 ## Chamber of each chapter and of the sandbox: middle as a share of the width, and the row.
 const PLACES: Array[Vector2] = [
@@ -20,7 +21,10 @@ const SURFACE: float = 150.0
 const HALF_HEIGHT: float = 88.0
 ## Room a scenario takes inside a chamber.
 const PITCH: float = 146.0
+## Free room at both ends of a chamber, where its stores pile up.
+const ENDS: float = 62.0
 const DIG_SECONDS: float = 1.6
+const STORE_SECONDS: float = 1.8
 const ANTS: int = 26
 const ANT_SPEED: float = 58.0
 
@@ -31,10 +35,15 @@ static var seen_open: int = -1
 var groups: Array = []
 ## Number of dug chambers among the chapters.
 var open_chapters: int = 1
+## Chapters that are done, so their chambers are full.
+var full_chapters: int = 0
+## The last full chamber fills while the player looks on, before the next one is dug.
+var celebrates: bool = false
 
 var _soil: SoilBackdrop
 var _names: Array[Label] = []
 var _dug: PackedFloat32Array = PackedFloat32Array()
+var _stores: PackedFloat32Array = PackedFloat32Array()
 var _walks: Array[Curve2D] = []
 var _time: float = 0.0
 
@@ -54,6 +63,7 @@ func _init() -> void:
 		title.add_theme_constant_override(&"outline_size", 10)
 		_names.append(title)
 	_dug.resize(PLACES.size())
+	_stores.resize(PLACES.size())
 	resized.connect(layout)
 
 
@@ -74,11 +84,18 @@ func fill(tiles: Array, sandbox_open: bool) -> void:
 			_names[chamber].text = "MAP_SANDBOX"
 		_names[chamber].modulate.a = 1.0 if is_open else 0.82
 		_dug[chamber] = 1.0 if is_open else 0.0
+		_stores[chamber] = 1.0 if chamber < full_chapters else 0.0
 	layout()
 	var fresh: bool = seen_open >= 0 and open_chapters > seen_open
+	fresh = fresh or (celebrates and open_chapters > full_chapters)
 	seen_open = open_chapters
-	if fresh and not Juice.reduced_motion:
-		_dig(open_chapters - 1)
+	if Juice.reduced_motion:
+		return
+	var tween: Tween = create_tween() if fresh or celebrates else null
+	if celebrates:
+		_store(tween, full_chapters - 1)
+	if fresh:
+		_dig(tween, open_chapters - 1)
 
 
 func chamber_center(chamber: int) -> Vector2:
@@ -96,7 +113,7 @@ func layout() -> void:
 	for chamber: int in PLACES.size():
 		var middle: Vector2 = chamber_center(chamber)
 		var group: Array = groups[chamber]
-		var half: float = float(group.size()) * PITCH * 0.5 + 34.0
+		var half: float = float(group.size()) * PITCH * 0.5 + ENDS
 		rooms.append(Vector4(middle.x, middle.y, half, HALF_HEIGHT))
 		_names[chamber].size = Vector2(half * 2.0, 34.0)
 		_names[chamber].position = middle - Vector2(half, HALF_HEIGHT + 36.0)
@@ -122,22 +139,46 @@ func layout() -> void:
 
 func _show_dug() -> void:
 	_soil.paint.set_shader_parameter("dug", _dug)
+	_soil.paint.set_shader_parameter("stores", _stores)
 	_soil.repaint()
 
 
 ## The colony digs a new chamber: the tunnel first, then the room.
-func _dig(chamber: int) -> void:
+func _dig(tween: Tween, chamber: int) -> void:
+	_dug[chamber] = 0.0
+	_show_dug()
 	for tile: ScenarioTile in groups[chamber]:
 		tile.modulate.a = 0.0
-	var tween: Tween = create_tween()
+	tween.tween_callback(_sound_of_digging)
 	tween.tween_method(_set_dug.bind(chamber), 0.02, 1.0, DIG_SECONDS)
 	tween.tween_callback(Audio.play_sfx.bind(&"hatch"))
 	for tile: ScenarioTile in groups[chamber]:
 		tween.tween_property(tile, "modulate:a", 1.0, 0.14)
+
+
+func _sound_of_digging() -> void:
 	for grain: int in 5:
 		get_tree().create_timer(0.12 + 0.3 * float(grain)).timeout.connect(
 			Audio.play_sfx.bind(&"dig", 0.16)
 		)
+
+
+## What the chapter brought in piles up in its chamber.
+func _store(tween: Tween, chamber: int) -> void:
+	_set_stores(0.0, chamber)
+	tween.tween_interval(0.5)
+	(
+		tween
+		. tween_method(_set_stores.bind(chamber), 0.0, 1.0, STORE_SECONDS)
+		. set_trans(Tween.TRANS_SINE)
+		. set_ease(Tween.EASE_OUT)
+	)
+	tween.tween_callback(Audio.play_sfx.bind(&"leaf"))
+
+
+func _set_stores(value: float, chamber: int) -> void:
+	_stores[chamber] = value
+	_show_dug()
 
 
 func _set_dug(value: float, chamber: int) -> void:

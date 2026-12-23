@@ -174,8 +174,17 @@ func _campaign() -> void:
 	await _key(KEY_ENTER)
 	await _wait(3.0)
 	_expect_scene("Ending")
-	await _wait(14.0)
+	# Two presses hear the queen and Magda out, then one card is laid.
+	await _key(KEY_SPACE)
+	await _key(KEY_SPACE)
+	await _wait(1.0)
+	await _shot("campaign_last_card")
+	await _key(KEY_ENTER)
+	await _wait(3.0)
 	await _shot("campaign_ending")
+	await _key(KEY_SPACE)
+	await _wait(1.0)
+	await _shot("campaign_farewell")
 	if _failed:
 		return
 	print(

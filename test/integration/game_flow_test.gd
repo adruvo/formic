@@ -375,6 +375,49 @@ func test_the_plate_of_the_map_describes_the_chosen_chamber() -> void:
 	assert_bool(play.is_visible_in_tree()).is_true()
 
 
+func test_the_scout_speaks_first_and_never_holds_anything_up() -> void:
+	var runner: GdUnitSceneRunner = await _start("crumbs")
+	var hud: GameHud = runner.scene().get("_hud")
+	var note: StoryNote = hud.story()
+	assert_object(note).is_not_null()
+	assert_str(note.line().key).is_equal(Story.before(Scenarios.by_id("crumbs")).key)
+	# Two presses solve the first scenario although she is still speaking, and then she stops.
+	await _key(runner, KEY_ENTER)
+	await _key(runner, KEY_ENTER)
+	assert_bool(is_instance_valid(note)).is_false()
+	var result: ResultOverlay = await _finish(runner)
+	assert_str(result.says.key).is_equal(Story.after_win(Scenarios.by_id("crumbs")).key)
+
+
+func test_who_has_won_a_scenario_is_not_told_its_story_again() -> void:
+	ColonyProgress.record_win(Save.data, "crumbs", 2, 9, 30)
+	var runner: GdUnitSceneRunner = await _start("crumbs")
+	var hud: GameHud = runner.scene().get("_hud")
+	assert_object(hud.story()).is_null()
+
+
+func test_the_queen_speaks_once_about_a_finished_chapter() -> void:
+	for def: ScenarioDef in Scenarios.of_chapter(0):
+		assert_bool(RunEnd.leads_to_nest(def)).is_false()
+		ColonyProgress.record_win(Save.data, def.id, 2, 9, 30)
+	assert_bool(RunEnd.leads_to_nest(Scenarios.of_chapter(0)[0])).is_true()
+	var runner: GdUnitSceneRunner = scene_runner(MAP)
+	await runner.simulate_frames(4)
+	var queen: Speech = runner.scene().call("queen")
+	assert_object(queen).is_not_null()
+	assert_str(queen.line().key).is_equal(Story.chapter_done(0).key)
+	assert_int(ColonyProgress.told(Save.data)).is_equal(1)
+	# Everything around her stays in reach, and her button leads to the next chapter.
+	var screen: Rect2 = Rect2(Vector2.ZERO, runner.scene().get_viewport().get_visible_rect().size)
+	assert_bool(screen.encloses(queen.get_global_rect())).is_true()
+	var map: Control = runner.scene()
+	var next: ScenarioTile = map.call("tile", 5)
+	assert_bool(next.disabled).is_false()
+	var again: GdUnitSceneRunner = scene_runner(MAP)
+	await again.simulate_frames(4)
+	assert_object(again.scene().call("queen")).is_null()
+
+
 func test_a_ribbon_names_a_moment_and_leaves() -> void:
 	var ribbon: MomentRibbon = auto_free(MomentRibbon.new())
 	add_child(ribbon)
@@ -423,13 +466,27 @@ func test_colony_map_turns_its_pages() -> void:
 	assert_object(get_viewport().gui_get_focus_owner()).is_same(map.call("tile", 5))
 
 
-func test_the_ending_tells_its_story_and_can_be_skipped() -> void:
+func test_the_last_card_is_laid_and_the_ending_can_be_skipped() -> void:
 	var runner: GdUnitSceneRunner = scene_runner(ENDING)
 	await runner.simulate_frames(3)
 	var stats: Label = runner.find_child("Stats")
-	assert_float(stats.modulate.a).is_less(0.5)
+	var cards: Control = runner.find_child("Cards")
+	assert_bool(stats.visible).is_false()
+	for line: int in Story.ending().size() - 1:
+		assert_bool(cards.visible).is_false()
+		await _key(runner, KEY_SPACE)
+	assert_bool(cards.visible).is_true()
+	# Go home has the focus. Magda obeys it like every ant did.
+	var magda: int = runner.scene().call("scout")
+	var backdrop: MenuBackdrop = runner.find_child("Backdrop")
+	assert_int(magda).is_greater_equal(0)
+	await _key(runner, KEY_ENTER)
+	assert_bool(cards.visible).is_false()
+	var rules: RuleSet = backdrop.colony().rules
+	assert_int(rules.card_at(RuleSet.SOLDIER, 0, RuleSet.SLOT_ACTION)).is_equal(Cards.A_GO_HOME)
+	assert_bool(stats.visible).is_false()
 	await _key(runner, KEY_SPACE)
-	assert_float(stats.modulate.a).is_equal(1.0)
+	assert_bool(stats.visible).is_true()
 	assert_str(stats.text).contains("84")
 	var credits: Button = runner.find_child("Credits")
 	credits.pressed.emit()

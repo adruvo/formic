@@ -30,6 +30,7 @@ static func defaults() -> Dictionary:
 		"best_losses": {},
 		"leaves": {},
 		"finished": false,
+		"told": 0,
 		"rules": {},
 		"bought": [],
 		"skin": "",
@@ -75,6 +76,26 @@ static func is_finished(data: Dictionary) -> bool:
 static func set_finished(data: Dictionary) -> void:
 	var colony: Dictionary = _colony(data)
 	colony["finished"] = true
+	data[KEY] = colony
+
+
+## Chapters whose last scenario was won, counted from the first one.
+static func chapters_done(data: Dictionary) -> int:
+	for chapter: int in Scenarios.CHAPTERS:
+		var group: Array[ScenarioDef] = Scenarios.of_chapter(chapter)
+		if stars(data, group[group.size() - 1].id) <= 0:
+			return chapter
+	return Scenarios.CHAPTERS
+
+
+## Chapters after which the queen has already spoken.
+static func told(data: Dictionary) -> int:
+	return _number(_colony(data).get("told", 0))
+
+
+static func set_told(data: Dictionary, chapters: int) -> void:
+	var colony: Dictionary = _colony(data)
+	colony["told"] = chapters
 	data[KEY] = colony
 
 

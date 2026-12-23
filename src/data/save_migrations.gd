@@ -10,8 +10,13 @@ extends RefCounted
 ## v3: {version, profile: {best_score, runs, pickups}, unlocked: [], daily: {}}
 ## v4: adds colony: {stars, best_cards, best_time, rules, bought, skin, last}
 ## v5: colony gains best_losses, leaves and finished
+## v6: colony gains told, the chapters after which the queen has spoken
 
-const CURRENT_VERSION: int = 5
+const CURRENT_VERSION: int = 6
+## The last scenario of every chapter when version 6 began.
+const V6_CHAPTER_ENDS: PackedStringArray = [
+	"order", "breadcrumbs", "spider", "scouts", "island", "rivals", "queen"
+]
 
 
 static func defaults() -> Dictionary:
@@ -59,6 +64,8 @@ static func migrate(data: Dictionary) -> Dictionary:
 				result = _v3_to_v4(result)
 			4:
 				result = _v4_to_v5(result)
+			5:
+				result = _v5_to_v6(result)
 		version += 1
 		result["version"] = version
 	return _fill_missing(result, defaults())
@@ -95,6 +102,22 @@ static func _v4_to_v5(data: Dictionary) -> Dictionary:
 		colony["best_losses"] = {}
 		colony["leaves"] = {}
 		colony["finished"] = false
+	return data
+
+
+## Who has come far already hears the queen about the latest chamber, not about all of them.
+static func _v5_to_v6(data: Dictionary) -> Dictionary:
+	var raw: Variant = data.get("colony")
+	if raw is Dictionary:
+		var colony: Dictionary = raw
+		var stars: Variant = colony.get("stars")
+		var won: Dictionary = {}
+		if stars is Dictionary:
+			won = stars
+		var done: int = 0
+		while done < V6_CHAPTER_ENDS.size() and _int_of(won.get(V6_CHAPTER_ENDS[done], 0)) > 0:
+			done += 1
+		colony["told"] = done if done == V6_CHAPTER_ENDS.size() else maxi(done - 1, 0)
 	return data
 
 

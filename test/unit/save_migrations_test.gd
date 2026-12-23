@@ -90,10 +90,28 @@ func test_v3_gains_an_empty_colony() -> void:
 func test_v4_gains_leaves_and_keeps_its_stars() -> void:
 	var colony: Dictionary = {"stars": {"crumbs": 3}, "last": "crumbs"}
 	var data: Dictionary = SaveMigrations.migrate({"version": 4, "colony": colony})
-	assert_int(SaveMigrations.version_of(data)).is_equal(5)
+	assert_int(SaveMigrations.version_of(data)).is_equal(SaveMigrations.CURRENT_VERSION)
 	assert_int(ColonyProgress.total_stars(data)).is_equal(3)
 	assert_int(ColonyProgress.total_leaves(data)).is_equal(0)
 	assert_int(ColonyProgress.best_losses(data, "crumbs")).is_equal(-1)
 	assert_bool(ColonyProgress.is_finished(data)).is_false()
 	# A broken section does not stop the upgrade.
 	assert_dict(SaveMigrations.migrate({"version": 4, "colony": 3})).is_not_empty()
+
+
+func test_v5_learns_what_the_queen_has_said() -> void:
+	# Two chapters are done: she speaks about the second one, not about both.
+	var stars: Dictionary = {"crumbs": 3, "order": 2, "breadcrumbs": 1}
+	var data: Dictionary = SaveMigrations.migrate({"version": 5, "colony": {"stars": stars}})
+	assert_int(SaveMigrations.version_of(data)).is_equal(6)
+	assert_int(ColonyProgress.told(data)).is_equal(1)
+	assert_int(ColonyProgress.chapters_done(data)).is_equal(2)
+	assert_int(ColonyProgress.total_stars(data)).is_equal(6)
+	# Who has finished everything is not told anything a second time.
+	for id: String in SaveMigrations.V6_CHAPTER_ENDS:
+		stars[id] = 1
+	data = SaveMigrations.migrate({"version": 5, "colony": {"stars": stars}})
+	assert_int(ColonyProgress.told(data)).is_equal(Scenarios.CHAPTERS)
+	ColonyProgress.set_told(data, 3)
+	assert_int(ColonyProgress.told(data)).is_equal(3)
+	assert_dict(SaveMigrations.migrate({"version": 5, "colony": 3})).is_not_empty()

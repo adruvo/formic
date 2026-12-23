@@ -39,6 +39,11 @@ func advance(delta: float) -> void:
 		show()
 
 
+## Runs that were lost on this board.
+func losses() -> int:
+	return ladder.losses
+
+
 func count_loss() -> void:
 	ladder.count_loss()
 	show()
